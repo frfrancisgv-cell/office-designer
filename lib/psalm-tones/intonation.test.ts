@@ -23,6 +23,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { parseGabcToneCounts, pointPsalm } from './psalm-tone-engine';
+import { getGabcTones, splitGabcIntonation } from './psalmtone-wrapper';
 import { PSALM_TONES } from './tone-data';
 
 test('the intonation length is read off the formula', () => {
@@ -32,6 +33,17 @@ test('the intonation length is read off the formula', () => {
 
   // A formula with no reciting group has no intonation to speak of.
   assert.equal(parseGabcToneCounts('').intonation, 0);
+});
+
+test('every Gregorian tone can be reduced to the same melody without its intonation', () => {
+  for (const [name, spec] of Object.entries(PSALM_TONES)) {
+    const original = getGabcTones(spec.mediant, undefined, false, spec.clef);
+    const split = splitGabcIntonation(spec.mediant, spec.clef);
+    const laterVerse = getGabcTones(split.remainder, undefined, false, spec.clef);
+    assert.equal(laterVerse.tones?.[0]?.open, true, `${name} does not begin on an open tenor after the split`);
+    assert.equal(laterVerse.toneTenor, original.toneTenor, `${name} changed reciting note`);
+    if (original.intonation) assert.ok(split.intonation, `${name} lost its opening figures`);
+  }
 });
 
 test('the intonation is not marked in the text of any strophe', () => {

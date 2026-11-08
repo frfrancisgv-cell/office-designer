@@ -76,8 +76,37 @@ test('a psalm engraved from its own score is not given a tone to point to', () =
   assert.equal(psalm.psalmTone, undefined);
 });
 
+test('bare Roman divisions of a Readings psalm retain the titled psalm number', () => {
+  const blocks = propagateTones([
+    block({ type: 'rubric', content: 'Psalm 50\nGenuine love of God' }),
+    block({ type: 'rubric', content: 'I' }),
+    block({ type: 'psalm', content: 'First portion' }),
+    block({ type: 'rubric', content: 'II' }),
+    block({ type: 'psalm', content: 'Second portion' }),
+    block({ type: 'rubric', content: 'III' }),
+    block({ type: 'psalm', content: 'Third portion' }),
+  ]);
+  assert.deepEqual(
+    blocks.filter(item => item.type === 'psalm').map(item => item.psalmNumber),
+    ['50', '50', '50'],
+  );
+});
+
+test('a canticle title remains detectable after an instruction in the same rubric', () => {
+  const blocks = propagateTones([
+    block({
+      type: 'rubric',
+      content: 'The following canticle is said with the Alleluia when Evening Prayer is sung.\nCanticle: See Revelation 19:1-7\nThe wedding of the Lamb',
+    }),
+    block({ type: 'psalm', content: 'Alleluia. Salvation, glory, and power to our God.' }),
+  ]);
+  assert.equal(blocks[1].psalmNumber, 'NT 12');
+});
+
 test('a real offline Vespers is no longer tone 8 from end to end', async () => {
-  const date = new Date(Date.UTC(2026, 8, 8));
+  // Use a psalter day: feasts correctly require proper/Common psalmody, and
+  // the offline proper-psalm corpus is intentionally still reported missing.
+  const date = new Date(Date.UTC(2026, 8, 7));
   const context = await getLiturgicalContext(date, 'vespers');
   const raw = await generateCanonicalOffice({ date, hour: 'vespers', lang: 'en' });
   const occasionCode = getCommonOccasionCode(context) || context.ferialOccasionCode;

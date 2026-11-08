@@ -63,21 +63,18 @@ test('a weekday of Ordinary Time has a collect', async () => {
 /**
  * The psalter files say `PRAYER: of Sunday` and carry no Sunday collect of
  * their own; the 34 of them live in `seasons/Psalter`, which nothing used to
- * open. Terce has no section in these books at all, so it exercises the
- * fallback; Sext, which does, keeps its own collect — asserted below.
+ * open. That major-hour fallback must not leak into Terce: each daytime hour
+ * has its own collect in the Latin psalter. Sext, which this English source
+ * does carry, keeps its own collect.
  */
-test('an Ordinary Time hour with no collect of its own takes the Sunday\'s', async () => {
+test('an Ordinary Time daytime hour does not borrow the Sunday collect', async () => {
   const { context, proper } = await properFor('2026-01-20', 'terce');
   assert.equal(context.season, 'ordinary');
   assert.equal(context.seasonWeek, 2, 'expected the second week of Ordinary Time');
-  assert.match(
-    proper.prayer || '',
-    /Almighty ever-living God, who govern all things, both in heaven and on earth/,
-    'not the collect of the 2nd Sunday of Ordinary Time',
-  );
-  assert.ok(proper.sourceFiles.includes('seasons/Psalter'), proper.sourceFiles.join(', '));
+  assert.equal(proper.prayer, undefined);
+  assert.ok(!proper.sourceFiles.includes('seasons/Psalter'), proper.sourceFiles.join(', '));
 
-  // And the fallback does not override an hour that has its own.
+  // The source text for Sext remains usable and is not replaced.
   const sext = await properFor('2026-01-20', 'sext');
   assert.match(sext.proper.prayer || '', /you made known to Peter/, sext.proper.prayer || '(empty)');
 });

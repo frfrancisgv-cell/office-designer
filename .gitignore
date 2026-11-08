@@ -30,3 +30,8 @@ tsconfig.tsbuildinfo
 # the local PDF in a minute. A chapel booklet is one thing; a
 # machine-readable corpus is another, and this is the second.
 /liturgia-horarum/
+
+# Tested production release; the previous .next build is retained for rollback.
+.next-oco-release/
+
+.next-releases/

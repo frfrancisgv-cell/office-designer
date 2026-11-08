@@ -30,17 +30,20 @@ interface Entry extends SystemTone {
   build(samples: Record<Cadence, string>, lang: 'en' | 'la', probes: string[]): { examples: Record<Cadence, ToneExample>; warnings: string[] };
 }
 
-/** The one complete conditional tone supplied so far. */
-function discernedEntry(): Entry {
+/** One of the brother's conditional rules, with Gregorian defaults only where he supplied no melody. */
+function discernedEntry(tone: string, variant: string, clef: string, rule: DiscernedToneRule): Entry {
+  const slug = tone.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+  const variantSlug = variant.toLowerCase().replace(/-/g, '-minus').replace(/\*/g, '-star')
+    .replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'only';
   return {
-    id: 'system:discerned:english:tone-1',
-    name: 'Conditional Tone 1',
+    id: `system:discerned:english:${slug}:${variantSlug}`,
+    name: `Conditional Tone ${tone}${variant ? ` ${variant}` : ''}`,
     backend: 'discerned',
     family: 'English — phrase stress',
-    tone: '1',
-    variant: '',
-    clef: 'c4',
-    discerned: DEFAULT_DISCERNED_RULE,
+    tone,
+    variant,
+    clef,
+    discerned: rule,
     build(samples, lang) {
       if (lang !== 'en') throw new Error('Conditional stress-and-distance tones currently support English only.');
       const examples = Object.fromEntries(CADENCES.map(key => [
@@ -50,6 +53,78 @@ function discernedEntry(): Entry {
       return { examples, warnings: [] };
     },
   };
+}
+
+function flexFormulaFor(spec: ToneSpec): string {
+  if (spec.flex) return spec.flex;
+  const { toneTenor, toneFlex } = getGabcTones(spec.mediant, undefined, undefined, spec.clef);
+  return toneTenor && toneFlex ? `${toneTenor}r '${toneFlex} ${toneFlex}r ${toneFlex}.` : spec.mediant;
+}
+
+/**
+ * Start with the editable pitches for a mode, then attach the exact Gregorian
+ * formula selected in the catalogue. `useRule` says which cadence the brother
+ * actually described; every other cadence remains the authoritative formula.
+ */
+function conditionalRule(
+  kind: DiscernedToneRule['kind'], spec: ToneSpec, ending: string,
+  useRule: { mediation: boolean; ending: boolean },
+): DiscernedToneRule {
+  const templates: Record<DiscernedToneRule['kind'], Pick<DiscernedToneRule, 'reciting' | 'mediation' | 'ending'>> = {
+    'tone-1': { reciting: 'h', mediation: { previous: 'ixi', return: 'h', passing: 'g' }, ending: { preparations: ['g', 'f'], final: 'd' } },
+    'tone-2': { reciting: 'h', mediation: { previous: 'i', return: 'h', passing: 'e' }, ending: { preparations: ['g', 'e'], final: 'f' } },
+    'tone-3': { reciting: 'j', mediation: { previous: 'i', return: 'j', passing: 'h' }, ending: { preparations: ['h', 'j'], final: 'g' } },
+    'tone-4': { reciting: 'h', mediation: { previous: 'i', return: 'h', passing: 'g' }, ending: { preparations: ['g', 'f'], final: 'g' } },
+    'tone-5': { reciting: 'h', mediation: { previous: 'i', return: 'h', passing: 'g' }, ending: { preparations: ['i', 'h'], final: 'f' } },
+    'tone-6': { reciting: 'h', mediation: { previous: 'ixi', return: 'h', passing: 'g' }, ending: { preparations: ['f', 'g'], final: 'f' } },
+    'tone-7': { reciting: 'i', mediation: { previous: 'k', return: 'i', passing: 'j', close: 'j' }, ending: { preparations: ['j', 'h'], final: 'g' } },
+    'tone-8': { reciting: 'j', mediation: { previous: 'k', return: 'j', passing: 'h' }, ending: { preparations: ['i', 'j'], final: 'g' } },
+    peregrinus: { reciting: 'h', mediation: { previous: 'ixi', return: 'g', passing: 'f' }, ending: { preparations: ['d', 'f'], final: 'e' } },
+  };
+  const base = templates[kind];
+  const tenor = getGabcTones(spec.mediant, undefined, undefined, spec.clef).toneTenor;
+  return {
+    kind,
+    reciting: tenor || base.reciting,
+    mediation: { ...base.mediation }, ending: { ...base.ending, preparations: [...base.ending.preparations] },
+    stress: { ...DEFAULT_DISCERNED_RULE.stress!, overrides: {}, occurrences: {} },
+    minorAnchors: { mediation: false, ending: false },
+    distance: { ...DEFAULT_DISCERNED_RULE.distance!, longFinal: [...DEFAULT_DISCERNED_RULE.distance!.longFinal] },
+    placement: { ...DEFAULT_DISCERNED_RULE.placement!, preferredFromEnd: [...DEFAULT_DISCERNED_RULE.placement!.preferredFromEnd] },
+    shortLine: 'compress', useRule,
+    fallback: {
+      mediation: spec.mediant,
+      ending: spec.terminations?.[ending] ?? spec.termination ?? spec.mediant,
+      flex: flexFormulaFor(spec),
+    },
+  };
+}
+
+function conditionalEntries(): Entry[] {
+  const result: Entry[] = [];
+  const add = (tone: string, source: string, kind: DiscernedToneRule['kind'], mediation: boolean, ending = false) => {
+    const spec = PSALM_TONES[source];
+    const variants = spec.terminations ? Object.keys(spec.terminations) : [''];
+    for (const variant of variants) result.push(discernedEntry(tone, variant, spec.clef,
+      conditionalRule(kind, spec, variant, { mediation, ending })));
+  };
+  // Stress analysis is upstream of every Gregorian formula. The supplied
+  // spacing algorithm replaces the common mediation only where it was
+  // described; named endings remain their exact Gregorian melodies, applied
+  // to the same printed stresses. Dictionary-derived secondary stresses stay
+  // candidates until a pointed lesson demonstrates that they are anchors.
+  add('1', '1.', 'tone-1', true);
+  add('2', '2.', 'tone-2', false); add('2 monasticus', '2. monasticus', 'tone-2', false);
+  add('3', '3.', 'tone-3', true);
+  add('3 antiquo', '3. antiquo', 'tone-3', true);
+  add('4', '4.', 'tone-4', false); add('4 antiquo', '4. antiquo', 'tone-4', false);
+  add('4 alt', '4. alt', 'tone-4', false); add('4 antiquo alt', '4. antiquo alt', 'tone-4', false);
+  add('5', '5.', 'tone-5', false);
+  add('6', '6.', 'tone-6', false); add('6 alt', '6. alt', 'tone-6', false);
+  add('7', '7.', 'tone-7', true);
+  add('8', '8.', 'tone-8', false);
+  add('Peregrinus', 'per.', 'peregrinus', false); add('Peregrinus alt', 'per.-alt', 'peregrinus', false);
+  return result;
 }
 
 /** psautier/french is byte-identical to psautier/modes, so it is not listed twice. */
@@ -240,7 +315,12 @@ function gabcEntry(name: string, spec: ToneSpec, ending: string): Entry {
         const settled = again && gabcFormula({ syllables: again.syllables, anchor: 'end' }) === drawn;
         if (!settled) warnings.push(`${key}: jgabc lays this cadence out differently from the tone it came from; the staff shows what it sings.`);
         warnings.push(...read.simplified.map(w => `${key}: ${w}.`));
-        examples[key] = { syllables: settled ? again.syllables : read.syllables, anchor: 'end' };
+        // Some catalogue distinctions cannot be reconstructed from one
+        // engraved model line: repeated open groups, and an accent sung on
+        // the tenor, can look identical on that line but govern other verse
+        // shapes differently. Keep the authoritative formula until the user
+        // actually edits this cadence; the staff remains its visual model.
+        examples[key] = { syllables: settled ? again.syllables : read.syllables, anchor: 'end', formula };
       }
       return { examples, warnings };
     },
@@ -260,7 +340,7 @@ function entries(): Map<string, Entry> {
     const endings = spec.terminations ? Object.keys(spec.terminations) : [''];
     for (const ending of endings) all.push(gabcEntry(name, spec, ending));
   }
-  all.push(discernedEntry());
+  all.push(...conditionalEntries());
   catalogue = new Map(all.map(entry => [entry.id, entry]));
   return catalogue;
 }
@@ -297,7 +377,7 @@ export function copySystemTone(id: string, samples: Record<Cadence, string>, lan
       backend: entry.backend,
       clef: entry.clef,
       examples,
-      ...(entry.discerned ? { discerned: entry.discerned } : {}),
+      ...(entry.discerned ? { discerned: structuredClone(entry.discerned) } : {}),
     },
     warnings,
   };

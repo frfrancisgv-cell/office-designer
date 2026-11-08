@@ -348,7 +348,7 @@ export function getOfflineProper(context: LiturgicalContext, hour: OfficeHour): 
   // Compline is excluded: its collects are a weekly cycle of its own, not the
   // day's. The books here carry no Compline section at all, so that hour stays
   // an honest gap rather than borrowing a prayer that is not its.
-  if (!result.prayer && hour !== 'compline'
+  if (!result.prayer && ['lauds', 'vespers', 'readings'].includes(hour)
       && context.season === 'ordinary' && context.seasonWeek
       && (context.rank === 'FERIAL' || context.rank === 'SUNDAY')) {
     const collect = sundayCollects().get(context.seasonWeek);

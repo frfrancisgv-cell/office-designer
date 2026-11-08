@@ -167,6 +167,95 @@ function opensOnSpokenRubric(part: string): boolean {
   return !!opening && /\p{L}{2,}/u.test(cheerio.load(opening[1]).text());
 }
 
+/**
+ * Keep paragraph breaks inside a red rubric from cutting its span in half.
+ *
+ * iBreviary normally places a psalm's title and commentary in one `rubrica`
+ * span. Psalm 119 titles are an exception: they can contain a double `<br>`
+ * between the strophe name and "A meditation on God's law". Splitting the
+ * outer paragraph there leaves an unmatched closing `</span>`, so the
+ * commentary is parsed as a short, unnumbered psalm before the real verses.
+ * A line break still preserves the title's readable layout while allowing
+ * the complete span to be classified as the one rubric it is.
+ */
+function preserveRubricSpans(html: string): string {
+  return html.replace(
+    /<span\b[^>]*class=["'][^"']*rubrica[^"']*["'][^>]*>[\s\S]*?<\/span>/gi,
+    span => span.replace(/(?:<br\b[^>]*>\s*){2,}/gi, '<br>'),
+  );
+}
+
+type DaytimeHour = 'terce' | 'sext' | 'none';
+
+const DAYTIME_LABELS: Record<DaytimeHour, RegExp> = {
+  terce: /^(?:AT\s+)?MIDMORNING(?:\s*\[TERCE\])?|^AD TERTIAM$|^TERCE$|^ORA TERZA$/i,
+  sext: /^(?:AT\s+)?MIDDAY(?:\s*\[SEXT\])?|^AD SEXTAM$|^SEXT$|^ORA SESTA$/i,
+  none: /^(?:AT\s+)?MIDAFTERNOON(?:\s*\[NONE\])?|^AD NONAM$|^NONE$|^ORA NONA$/i,
+};
+
+function daytimeHourForLabel(text: string): DaytimeHour | null {
+  const label = text.replace(/\s+/g, ' ').trim();
+  for (const hour of ['terce', 'sext', 'none'] as const) {
+    if (DAYTIME_LABELS[hour].test(label)) return hour;
+  }
+  return null;
+}
+
+/**
+ * iBreviary serves Terce, Sext, and None as one page: a common introduction
+ * and psalmody, three alternative hymns, then three separate reading/prayer
+ * conclusions. The editor asks for one office, so prune the other two before
+ * parsing. Keeping the combined page made every comparison report all three
+ * readings and all six hymns in each individual hour.
+ */
+export function selectDaytimeOffice($: cheerio.CheerioAPI, hour: DaytimeHour): void {
+  const inner = $('#contenuto .inner');
+
+  // Keep only the selected conclusion paragraph. Its first small-cap span is
+  // the hour label in every supported language.
+  inner.children('p').each((_, element) => {
+    const headings = $(element).find('.capolettera_piccolo, .titoletto').toArray();
+    const labelledElement = headings.find(node => daytimeHourForLabel($(node).text()) !== null);
+    if (!labelledElement) return;
+    const labelled = daytimeHourForLabel($(labelledElement).text());
+    if (labelled === hour) return;
+
+    // On solemnities iBreviary prints three complete hour paragraphs. The
+    // first also carries the common INTRODUCTION before its MIDMORNING label;
+    // preserve that prefix when Sext or None was requested.
+    const html = $(element).html() || '';
+    const markerHtml = $.html(labelledElement);
+    const markerAt = markerHtml ? html.indexOf(markerHtml) : -1;
+    if (markerAt > 0 && /INTRODUCTION|INTRODUZIONE|adiut[oó]rium/i.test(html.slice(0, markerAt))) {
+      $(element).html(html.slice(0, markerAt));
+    } else {
+      $(element).remove();
+    }
+  });
+
+  // The three hymns share one paragraph. Retain its introduction/HYMN prefix
+  // and exactly the segment beginning at the requested hour marker.
+  inner.children('p').each((_, element) => {
+    const html = $(element).html() || '';
+    if (!/HYMN|HYMNUS|INNO/i.test(html)) return;
+
+    const marker = /<span\b[^>]*class=["'][^"']*rubrica[^"']*["'][^>]*>([\s\S]*?)<\/span>/gi;
+    const matches = [...html.matchAll(marker)]
+      .map(match => ({
+        index: match.index ?? 0,
+        hour: daytimeHourForLabel(cheerio.load(match[1]).text()),
+      }))
+      .filter((match): match is { index: number; hour: DaytimeHour } => match.hour !== null);
+    if (matches.length < 3) return;
+
+    const selected = matches.findIndex(match => match.hour === hour);
+    if (selected < 0) return;
+    const start = matches[selected].index;
+    const end = matches[selected + 1]?.index ?? html.length;
+    $(element).html(html.slice(0, matches[0].index) + html.slice(start, end));
+  });
+}
+
 export function parseBlocks(
   $: cheerio.CheerioAPI,
   dateText: string,
@@ -187,10 +276,12 @@ export function parseBlocks(
     if (tagName === 'h1' || tagName === 'h2') {
        // handled globally usually
     } else {
-       let elHtml = $(el).html() || '';
+       let elHtml = preserveRubricSpans($(el).html() || '');
        // Split only on double (or more) <br> — paragraph/stanza boundaries.
        // Single <br> within a stanza (verse half) is preserved and converted to \n inside the block.
-       const parts = elHtml.split(/(?:<br\s*\/?>){2,}/gi);
+       // Attributes on the break are legitimate HTML too: Sunday Lauds can
+       // write `<br class="rubrica">` between an antiphon and Psalm 118.
+       const parts = elHtml.split(/(?:<br\b[^>]*>\s*){2,}/gi);
        // Scoped to this element, so the alternative opening can only swallow
        // the rest of its own paragraph — never the hymn that follows it.
        let droppingInvitatoryAlternative = false;
@@ -268,6 +359,9 @@ export function parseBlocks(
             else if (up.includes('INTERCESSIONS') || up.includes('INTERCESSIONI') || up.includes('PRECES')) currentSection = 'INTERCESSIONS';
             else if (up.includes('CONCLUDING') || up.includes("LORD'S PRAYER") || up.includes('BLESSING') || up.includes('ORAZIONE') || up.includes('CONCLUSIO')) currentSection = 'CONCLUSION';
             else if (up.includes('INTRODUCTION') || up.includes('INTRODUZIONE')) currentSection = 'INTRODUCTION';
+            else if (daytimeHourForLabel(rawText.split(/HYMN|HYMNUS|INNO|READING|LECTIO/i)[0])) {
+              currentSection = /HYMN|HYMNUS|INNO/i.test(rawText) ? 'HYMN' : 'DAYTIME';
+            }
 
             // Split "READINGJames 1:19-22" → heading + citation rubric (no
             // duplicate push). The longest keyword wins, which is what keeps a
@@ -283,11 +377,17 @@ export function parseBlocks(
             }
           } else if (part.includes('class="ritornello"') || part.includes('class="versetto"') || part.includes('class="refrain"')) {
             // Responsory-specific elements — always text
-            const cleanHtml2 = part.replace(/<br\s*\/?>/gi, '\n');
+            const cleanHtml2 = part.replace(/<br\b[^>]*>/gi, '\n');
             const rt = cheerio.load(cleanHtml2).text().trim();
             if (rt) parsedBlocks.push({ id: generateId(), type: 'text', content: rt });
           } else if (part.includes('class="antifona"') || rawText.toLowerCase().startsWith('ant.')) {
             nextIsPsalmPrayer = false;
+            // Solemnities print each daytime hour as a self-contained block
+            // without a PSALMODY small-cap heading. The first antiphon is the
+            // unambiguous boundary between its hymn and its psalms.
+            if (currentSection === 'HYMN' && /MIDMORNING|MIDDAY|MIDAFTERNOON|TERTIAM|SEXTAM|NONAM/i.test(
+              $(el).text(),
+            )) currentSection = 'PSALMODY';
             const digitMatch = rawText.match(/^Ant\.?\s*(\d+)/i);
             if (digitMatch) {
               currentAntNum = parseInt(digitMatch[1], 10);
@@ -300,9 +400,26 @@ export function parseBlocks(
               place: currentAntNum > 0 ? currentAntNum.toString() : null
             });
           } else {
-            const cleanHtml = part.replace(/<br\s*\/?>/gi, '\n');
+            const cleanHtml = part.replace(/<br\b[^>]*>/gi, '\n');
             const clean$ = cheerio.load(cleanHtml);
             const finalText = clean$.text().trim();
+
+            if (currentSection === 'DAYTIME' && /^(?:HYMN(?:US)?|INNO)\b/i.test(finalText)) {
+              currentSection = 'HYMN';
+              const hymn = finalText.replace(/^(?:HYMN(?:US)?|INNO)\s*/i, '').trim();
+              if (hymn) parsedBlocks.push({ id: generateId(), type: 'hymn', content: hymn });
+              continue;
+            }
+
+            // The same self-contained daytime layout runs READING into a red
+            // rubric rather than a small-cap section heading. End psalmody at
+            // that rubric so the reading, versicle, and prayer are not typed
+            // as additional psalm verses.
+            if (currentSection === 'PSALMODY' && /^(?:READING|LECTIO BREVIS|LETTURA)\b/i.test(finalText)) {
+              currentSection = 'DAYTIME';
+              parsedBlocks.push({ id: generateId(), type: 'rubric', content: finalText });
+              continue;
+            }
 
             if (part.includes('class="citazione"')) {
                nextIsPsalmPrayer = isPsalmPrayerLabel(finalText);
@@ -327,6 +444,14 @@ export function parseBlocks(
                if (finalText) parsedBlocks.push({ id: generateId(), type: 'text', content: finalText });
             } else if (currentSection === 'INVITATORY' && VERSICLE.test(finalText)) {
                // "Lord, open my lips" — a versicle, not a verse of Psalm 95.
+               parsedBlocks.push({ id: generateId(), type: 'text', content: finalText });
+            } else if (currentSection === 'PSALMODY'
+                && parsedBlocks[parsedBlocks.length - 1]?.type === 'antiphon'
+                && /\n\s*(?:—|℟|R\.)\s*/.test(finalText)) {
+               // The Office of Readings ends its psalmody with a versicle and
+               // response before the READINGS heading. iBreviary leaves that
+               // pair inside the psalmody wrapper, where it otherwise looks
+               // like a fourth, unnumbered psalm to the structural comparator.
                parsedBlocks.push({ id: generateId(), type: 'text', content: finalText });
             } else if (currentSection === 'PSALMODY' || currentSection === 'CANTICLE' || currentSection === 'INVITATORY') {
                 // Detect canticle name from any text element if not yet determined
@@ -414,8 +539,12 @@ export function parseBlocks(
      }
      if (blocks.length > 0) {
         const last = blocks[blocks.length - 1];
-        // If a text block follows a Psalm Prayer rubric, classify it as a psalm-prayer
-        if (b.type === 'text' && last.type === 'rubric' && isPsalmPrayerLabel(last.content)) {
+        // A psalm prayer is printed while the page is still inside PSALMODY,
+        // so depending on its HTML wrapper it can initially arrive as either
+        // text or psalm. In both cases the immediately preceding label is the
+        // authoritative boundary.
+        if ((b.type === 'text' || b.type === 'psalm')
+            && last.type === 'rubric' && isPsalmPrayerLabel(last.content)) {
            b.type = 'psalm-prayer';
         }
         // If both are psalms, hymns, or text, we can merge them
@@ -427,6 +556,33 @@ export function parseBlocks(
         }
      }
      blocks.push(b);
+  }
+
+  // Some solemnities offer an alternate middle complementary psalm. The page
+  // prints both in sequence ("Or: Psalm 129"), but an individual rendered
+  // office must contain one psalmody, not four psalms. Keep iBreviary's first
+  // printed/default choice and remove the optional branch and its instruction.
+  for (let i = blocks.length - 1; i >= 0; i--) {
+    if (blocks[i].type === 'rubric' && /may be (?:said|used) in place of this psalm/i.test(blocks[i].content)) {
+      // On some pages the instruction and the following default psalm title
+      // share one rubric span. Remove only the instruction line; deleting the
+      // whole block would orphan the default psalm and make the optional
+      // Psalm 129 look like the appointed middle psalm.
+      const withoutInstruction = blocks[i].content.replace(
+        /^\[?Psalm(?:us)?\s+\d+,?\s+below,?\s+may be (?:said|used) in place of this [Pp]salm\]?\s*/i,
+        '',
+      ).trim();
+      if (withoutInstruction) blocks[i].content = withoutInstruction;
+      else blocks.splice(i, 1);
+      continue;
+    }
+    if (blocks[i].type !== 'rubric' || !/^Or:\s*(?:\n\s*)?(?:Psalm(?:us)?\s+\d)?/i.test(blocks[i].content)) continue;
+    const optionalTitleIsInline = /^Or:\s*\n\s*Psalm(?:us)?\s+\d/i.test(blocks[i].content);
+    if (!optionalTitleIsInline
+      && (blocks[i + 1]?.type !== 'rubric' || !/^Psalm(?:us)?\s+\d/i.test(blocks[i + 1].content))) continue;
+    const nextDefault = blocks.findIndex((block, index) => index > i + 1
+      && block.type === 'rubric' && /^Psalm(?:us)?\s+\d/i.test(block.content));
+    if (nextDefault > i) blocks.splice(i, nextDefault - i);
   }
 
   return blocks.filter(b => 

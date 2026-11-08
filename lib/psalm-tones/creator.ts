@@ -1,4 +1,4 @@
-/** Serializable visual examples. Formulas are always derived, never trusted from storage. */
+/** Serializable visual examples. */
 export const CADENCES = ['first', 'termination', 'flex'] as const;
 export type Cadence = typeof CADENCES[number];
 export const MARKS = ['', '+', '-', '=', '++', '+-', '-+', '--'] as const;
@@ -64,24 +64,87 @@ export type Crowding = typeof CROWDING[number];
  * drawn and has to be said.
  */
 export interface ToneSyllable { text: string; join: boolean; mark: Mark; pitch: string; role: 'fixed' | 'recite' | 'accent'; atStart?: boolean; accent?: number; crowded?: Crowding; hold?: string }
-export interface ToneExample { syllables: ToneSyllable[]; anchor: 'end' | 'accent' }
+export interface ToneExample {
+  syllables: ToneSyllable[];
+  anchor: 'end' | 'accent';
+  /** Exact catalogue formula, retained until this cadence is edited. */
+  formula?: string;
+}
 /**
- * Editable pitches for the conditional stress-and-distance rule described
- * for Tone 1.  Each value is GABC notation for exactly one sounding note;
+ * Editable pitches for the conditional stress-and-distance rules. Each value
+ * is GABC notation for exactly one sounding note;
  * `mediation.previous + mediation.return` becomes the two-note neume used
  * when only one syllable lies between the final stresses.
  */
 export interface DiscernedToneRule {
-  kind: 'tone-1';
+  kind: 'tone-1' | 'tone-2' | 'tone-3' | 'tone-4' | 'tone-5' | 'tone-6' | 'tone-7' | 'tone-8' | 'peregrinus';
   reciting: string;
-  mediation: { previous: string; return: string; passing: string };
+  mediation: { previous: string; return: string; passing: string; close?: string };
   ending: { preparations: [string, string]; final: string };
+  /** How secondary phrase stresses are inferred between dictionary stresses. */
+  stress?: {
+    /** Add a secondary stress only when more than this many syllables intervene. */
+    minorAfter: number;
+    prefer: 'word' | 'center';
+    allowGlue: boolean;
+    /** Optional WYSIWYG corrections, keyed by word and syllable number. */
+    overrides?: Record<string, 'none' | 'minor' | 'major'>;
+    /** Contextual corrections, keyed by normalized half-line and syllable. */
+    occurrences?: Record<string, 'none' | 'minor' | 'major'>;
+  };
+  /** Whether a dictionary-inferred secondary stress is a melodic anchor. */
+  minorAnchors?: { mediation: boolean; ending: boolean };
+  /** Editable realization of the Tone 1 / Tone 7 spacing branches. */
+  distance?: {
+    oneGap: 'slur' | 'step';
+    twoGap: 'return-passing' | 'passing-return';
+    longFinal: [number, number];
+    longNonfinal: number;
+  };
+  /** Shared from-the-end controls used by the Tone 3 and Tone 8 endings. */
+  placement?: {
+    preferredFromEnd: [number, number];
+    strongFromEnd: number;
+    avoidReturnStress: boolean;
+  };
+  shortLine?: 'compress' | 'recite';
+  /** Which halves use the stress/distance algorithm rather than the exact Gregorian formula. */
+  useRule?: { mediation: boolean; ending: boolean };
+  /** Gregorian formulae used only for portions the supplied rule leaves open. */
+  fallback: { mediation: string; ending: string; flex: string };
+  /** Pointings the learned rule must reproduce exactly before it may be saved. */
+  lessons?: {
+    cadence: 'mediation' | 'ending';
+    text: string;
+    notes: string[];
+    /** The opening intonation belongs only to the first sung half-line. */
+    intoned?: boolean;
+  }[];
 }
+export const DEFAULT_DISCERNED_STRESS = { minorAfter: 2, prefer: 'word' as const, allowGlue: false, overrides: {}, occurrences: {} };
+export const DEFAULT_DISCERNED_DISTANCE = {
+  oneGap: 'slur' as const,
+  twoGap: 'return-passing' as const,
+  longFinal: [2, 1] as [number, number],
+  longNonfinal: 1,
+};
+export const DEFAULT_DISCERNED_PLACEMENT = { preferredFromEnd: [4, 5] as [number, number], strongFromEnd: 6, avoidReturnStress: true };
 export const DEFAULT_DISCERNED_RULE: DiscernedToneRule = {
   kind: 'tone-1',
   reciting: 'h',
   mediation: { previous: 'ixi', return: 'h', passing: 'g' },
   ending: { preparations: ['g', 'f'], final: 'd' },
+  stress: { ...DEFAULT_DISCERNED_STRESS },
+  minorAnchors: { mediation: false, ending: false },
+  distance: { ...DEFAULT_DISCERNED_DISTANCE, longFinal: [...DEFAULT_DISCERNED_DISTANCE.longFinal] },
+  placement: { ...DEFAULT_DISCERNED_PLACEMENT, preferredFromEnd: [...DEFAULT_DISCERNED_PLACEMENT.preferredFromEnd] },
+  shortLine: 'compress',
+  useRule: { mediation: true, ending: true },
+  fallback: {
+    mediation: "f gh hr 'ixi hr 'g hr h.",
+    ending: "hr g f 'gh gr gvFED.",
+    flex: "hr 'g gr g.",
+  },
 };
 export interface CreatedTone {
   version: 1; id: string; name: string; backend: 'lyps' | 'jgabc' | 'discerned'; clef: string;
@@ -163,16 +226,81 @@ export function validateTone(value: unknown): CreatedTone {
     !['lyps', 'jgabc', 'discerned'].includes(t.backend) || !/^[cf][1-4]$/.test(t.clef)) throw new Error('Invalid tone details.');
   if (t.backend === 'discerned') {
     const rule = t.discerned;
+    // Tone 1 copies saved before inherited flexes were introduced remain valid.
+    if (rule?.kind === 'tone-1' && !rule.fallback) rule.fallback = { ...DEFAULT_DISCERNED_RULE.fallback };
     const pitches = rule && [rule.reciting, rule.mediation?.previous, rule.mediation?.return,
-      rule.mediation?.passing, ...(rule.ending?.preparations ?? []), rule.ending?.final];
-    if (!rule || rule.kind !== 'tone-1' || !pitches || pitches.length !== 7 ||
+      rule.mediation?.passing, ...(rule.mediation?.close ? [rule.mediation.close] : []),
+      ...(rule.ending?.preparations ?? []), rule.ending?.final];
+    const fallbacks = rule && [rule.fallback?.mediation, rule.fallback?.ending, rule.fallback?.flex];
+    const expectedPitches = rule?.mediation?.close ? 8 : 7;
+    if (!rule || !['tone-1', 'tone-2', 'tone-3', 'tone-4', 'tone-5', 'tone-6', 'tone-7', 'tone-8', 'peregrinus'].includes(rule.kind) || !pitches || pitches.length !== expectedPitches ||
       pitches.some(pitch => typeof pitch !== 'string' || !validPitch(pitch) || noteCount(pitch) !== 1)) {
       throw new Error('The conditional tone needs one valid GABC note in every rule field.');
     }
+    if (!fallbacks || fallbacks.some(formula => typeof formula !== 'string' || !formula.trim() || formula.length > 500 || /[<>{}\\()]/.test(formula))) {
+      throw new Error('The conditional tone needs valid inherited cadence formulas.');
+    }
+    const stress = rule.stress ?? DEFAULT_DISCERNED_STRESS;
+    const distance = rule.distance ?? DEFAULT_DISCERNED_DISTANCE;
+    const placement = rule.placement ?? DEFAULT_DISCERNED_PLACEMENT;
+    const minorAnchors = rule.minorAnchors ?? { mediation: false, ending: false };
+    const lessons = rule.lessons ?? [];
+    if (!Number.isInteger(stress.minorAfter) || stress.minorAfter < 0 || stress.minorAfter > 12
+      || !['word', 'center'].includes(stress.prefer) || typeof stress.allowGlue !== 'boolean'
+      || stress.overrides === null || typeof (stress.overrides ?? {}) !== 'object'
+      || Object.entries(stress.overrides ?? {}).length > 500
+      || Object.entries(stress.overrides ?? {}).some(([key, value]) => !/^[a-z']{1,60}:\d{1,2}$/.test(key)
+        || typeof value !== 'string' || !['none', 'minor', 'major'].includes(value))
+      || stress.occurrences === null || typeof (stress.occurrences ?? {}) !== 'object'
+      || Object.entries(stress.occurrences ?? {}).length > 1000
+      || Object.entries(stress.occurrences ?? {}).some(([key, value]) => !/^[a-z0-9'-]{1,360}:\d{1,3}$/.test(key)
+        || typeof value !== 'string' || !['none', 'minor', 'major'].includes(value))) {
+      throw new Error('The conditional stress policy is invalid.');
+    }
+    if (!['slur', 'step'].includes(distance.oneGap) || !['return-passing', 'passing-return'].includes(distance.twoGap)
+      || !Array.isArray(distance.longFinal) || distance.longFinal.length !== 2
+      || distance.longFinal.some(n => !Number.isInteger(n) || n < 1 || n > 12)
+      || !Number.isInteger(distance.longNonfinal) || distance.longNonfinal < 1 || distance.longNonfinal > 12) {
+      throw new Error('The conditional distance policy is invalid.');
+    }
+    if (!Array.isArray(placement.preferredFromEnd) || placement.preferredFromEnd.length !== 2
+      || placement.preferredFromEnd.some(n => !Number.isInteger(n) || n < 2 || n > 12)
+      || !Number.isInteger(placement.strongFromEnd) || placement.strongFromEnd < 2 || placement.strongFromEnd > 12
+      || typeof placement.avoidReturnStress !== 'boolean') {
+      throw new Error('The conditional placement policy is invalid.');
+    }
+    if (typeof minorAnchors.mediation !== 'boolean' || typeof minorAnchors.ending !== 'boolean') {
+      throw new Error('The conditional secondary-anchor policy is invalid.');
+    }
+    if (!['compress', 'recite'].includes(rule.shortLine ?? 'compress')) throw new Error('The conditional short-line policy is invalid.');
+    if (!Array.isArray(lessons) || lessons.length > 40 || lessons.some(lesson => !lesson
+      || !['mediation', 'ending'].includes(lesson.cadence)
+      || typeof lesson.text !== 'string' || !lesson.text.trim() || lesson.text.length > 1000 || /[<>{}\\()]/.test(lesson.text)
+      || !Array.isArray(lesson.notes) || !lesson.notes.length || lesson.notes.length > 150
+      || lesson.notes.some(note => typeof note !== 'string' || !validPitch(note))
+      || (lesson.intoned !== undefined && typeof lesson.intoned !== 'boolean'))) {
+      throw new Error('A learned pointing example is invalid.');
+    }
+    const useRule = rule.useRule ?? {
+      mediation: ['tone-1', 'tone-3', 'tone-7'].includes(rule.kind),
+      ending: ['tone-1', 'tone-3', 'tone-8'].includes(rule.kind),
+    };
+    if (typeof useRule.mediation !== 'boolean' || typeof useRule.ending !== 'boolean') throw new Error('The conditional cadence strategy is invalid.');
+    rule.stress = { ...stress, overrides: { ...(stress.overrides ?? {}) }, occurrences: { ...(stress.occurrences ?? {}) } };
+    rule.distance = { ...distance, longFinal: [...distance.longFinal] };
+    rule.placement = { ...placement, preferredFromEnd: [...placement.preferredFromEnd] };
+    rule.minorAnchors = { ...minorAnchors };
+    rule.shortLine = rule.shortLine ?? 'compress';
+    rule.useRule = { ...useRule };
+    rule.lessons = lessons.map(lesson => ({ ...lesson, notes: [...lesson.notes] }));
   }
   for (const key of CADENCES) {
     const e = t.examples?.[key];
     if (!e || !['end', 'accent'].includes(e.anchor) || !Array.isArray(e.syllables) || !e.syllables.length || e.syllables.length > 150) throw new Error(`Add a ${key} example (up to 150 syllables).`);
+    if (e.formula !== undefined && (t.backend !== 'jgabc' || typeof e.formula !== 'string' || !e.formula.trim()
+      || e.formula.length > 500 || !/^[a-mA-Mrxy#vVwWoOsS~_.'!/,|()\s-]+$/.test(e.formula))) {
+      throw new Error(`The preserved ${key} formula is not valid GABC tone notation.`);
+    }
     for (const s of e.syllables) {
       if (!s || typeof s.text !== 'string' || s.text.length > 100 || /[<>{}\\]/.test(s.text) || typeof s.join !== 'boolean' || !MARKS.includes(s.mark) || !validPitch(s.pitch) || !['fixed', 'recite', 'accent'].includes(s.role) || (s.atStart !== undefined && typeof s.atStart !== 'boolean')
         || (s.accent !== undefined && (!Number.isInteger(s.accent) || s.accent < 1 || s.accent > 20))
@@ -236,6 +364,7 @@ export function holdNote(example: ToneExample, index: number): string | null {
   return openNote(s.hold || example.syllables[index + 1]?.pitch || s.pitch);
 }
 export function gabcFormula(example: ToneExample): string {
+  if (example.formula) return example.formula;
   const tokens: string[] = [];
   for (const [index, s] of example.syllables.entries()) {
     const token = `${s.role === 'accent' ? "'" : ''}${s.pitch}${s.role === 'recite' ? 'r' : ''}`;
@@ -250,6 +379,149 @@ export function gabcFormula(example: ToneExample): string {
   const last = example.syllables.at(-1);
   if (last?.role === 'recite') tokens.push(last.pitch);
   return tokens.join(' ') + '.';
+}
+
+export interface DiscernedLessonSyllable {
+  text: string;
+  join: boolean;
+  stress: 'none' | 'minor' | 'major';
+  notes: string;
+}
+
+/**
+ * Learn the reusable mediation rule expressed by one line the user has
+ * pointed with actual notes. Stress remains evidence supplied by the text;
+ * it is never a musical choice the user has to name.
+ *
+ * The three supplied stress-and-distance mediations are read into their
+ * compact branch rules. Other modes are read exactly as the GABC editor reads
+ * a model line: the elastic opening becomes the reciting note, stressed notes
+ * in the cadence become accent notes, and the remaining notes are fixed.
+ * Presenting a contrasting line next is what tests whether that reading was
+ * general enough.
+ */
+export function learnDiscernedCadence(
+  rule: DiscernedToneRule,
+  lesson: readonly DiscernedLessonSyllable[],
+  cadence: 'mediation' | 'ending',
+  context?: { text?: string; intoned?: boolean },
+): DiscernedToneRule {
+  if (!lesson.length || lesson.some(s => !validPitch(s.notes))) return rule;
+  const next: DiscernedToneRule = {
+    ...rule,
+    mediation: { ...rule.mediation },
+    ending: { ...rule.ending, preparations: [...rule.ending.preparations] },
+    distance: { ...(rule.distance ?? DEFAULT_DISCERNED_DISTANCE), longFinal: [...(rule.distance ?? DEFAULT_DISCERNED_DISTANCE).longFinal] },
+    useRule: { ...(rule.useRule ?? { mediation: false, ending: false }) },
+    minorAnchors: { ...(rule.minorAnchors ?? { mediation: false, ending: false }) },
+    fallback: { ...rule.fallback },
+    lessons: [...(rule.lessons ?? [])],
+  };
+  const lessonText = context?.text ?? lesson.map((s, i) => `${s.join ? '' : i ? ' ' : ''}${s.text}`).join('');
+  const learnedExample = { cadence, text: lessonText, notes: lesson.map(s => s.notes), ...(context?.intoned ? { intoned: true } : {}) };
+  next.lessons = [...(next.lessons ?? []).filter(item => !(item.cadence === cadence && item.text === lessonText)), learnedExample];
+  const majorAccents = lesson.flatMap((s, i) => s.stress === 'major' ? [i] : []);
+  const provisionalLast = majorAccents.at(-1) ?? lesson.length - 1;
+  const provisionalPrevious = majorAccents.at(-2);
+  const prefixEnd = provisionalPrevious ?? Math.max(1, provisionalLast - 2);
+  const candidates = lesson.slice(0, Math.max(1, prefixEnd)).map(s => s.notes)
+    .filter(notes => noteCount(notes) === 1);
+  const counts = new Map<string, number>();
+  candidates.forEach(note => counts.set(note, (counts.get(note) ?? 0) + 1));
+  const tenor = [...counts].sort((a, b) => b[1] - a[1])[0]?.[0] ?? rule.reciting;
+  if (validPitch(tenor) && noteCount(tenor) === 1) next.reciting = tenor;
+
+  // A printed acute is always an anchor. A dictionary/spacing suggestion is
+  // only a candidate: promote it for this cadence when the pointing gives it
+  // a melodic departure from the reciting note. A candidate sung on the tenor
+  // supplies no musical evidence that it should behave like a printed accent.
+  const minorCandidates = lesson.filter(s => s.stress === 'minor');
+  if (minorCandidates.length) {
+    next.minorAnchors![cadence] = minorCandidates.some(s => s.notes !== next.reciting);
+  }
+  const isAnchor = (s: DiscernedLessonSyllable) => s.stress === 'major'
+    || (s.stress === 'minor' && next.minorAnchors![cadence]);
+  const accented = lesson.flatMap((s, i) => isAnchor(s) ? [i] : []);
+  const last = accented.at(-1) ?? lesson.length - 1;
+  const previous = accented.at(-2);
+
+  const single = (notes: string, fallback: string) => validPitch(notes) && noteCount(notes) === 1 ? notes : fallback;
+  const finalNote = single(lesson[last]?.notes ?? '', rule.mediation.return);
+
+  const learnFormula = (key: 'mediation' | 'ending') => {
+    // Read a general Gregorian formula from the notes just supplied.
+    // Everything before the first melodic departure is elastic recitation;
+    // the nearest preceding textual stress opens the cadence.
+    const firstChange = lesson.findIndex(s => s.notes !== next.reciting);
+    const start = firstChange < 0 ? last : Math.max(0, lesson.findLastIndex((s, i) => i <= firstChange && isAnchor(s)));
+    const example: ToneExample = {
+      anchor: 'accent',
+      syllables: lesson.map((s, i) => ({
+        text: s.text,
+        join: s.join,
+        mark: '',
+        pitch: s.notes,
+        role: i < start ? 'recite' : isAnchor(s) ? 'accent' : 'fixed',
+      })),
+    };
+    next.fallback[key] = gabcFormula(example);
+    next.useRule![key] = false;
+    return next;
+  };
+
+  // Endings are learned as actual Gregorian formulae. This preserves every
+  // note the user placed and lets the next structurally different ending test
+  // the inferred accent anchors, rather than forcing one of the hard-coded
+  // Tone 1/3/8 placement branches on the user.
+  if (cadence === 'ending') return learnFormula('ending');
+
+  if (['tone-1', 'tone-3', 'tone-7'].includes(rule.kind)) {
+    next.useRule!.mediation = true;
+    if (rule.kind === 'tone-3') {
+      next.mediation.return = finalNote;
+      if (last >= 1) next.mediation.passing = single(lesson[last - 1].notes, next.mediation.passing);
+      if (last >= 2) next.mediation.previous = single(lesson[last - 2].notes, next.mediation.previous);
+      return next;
+    }
+
+    next.mediation.return = finalNote;
+    if (previous === undefined) return next;
+    const before = lesson[previous].notes;
+    if (noteCount(before) === 1) next.mediation.previous = before;
+    else if (before.endsWith(finalNote)) {
+      const head = before.slice(0, -finalNote.length);
+      if (validPitch(head) && noteCount(head) === 1) next.mediation.previous = head;
+    }
+    const between = last - previous - 1;
+    const interior = lesson.slice(previous + 1, last);
+    const passing = interior.map(s => s.notes).find(note => note !== next.reciting && note !== finalNote && noteCount(note) === 1);
+    if (passing) next.mediation.passing = passing;
+    if (between === 1) next.distance!.oneGap = noteCount(before) > 1 ? 'slur' : 'step';
+    if (between === 2) {
+      next.distance!.twoGap = interior[0]?.notes === finalNote ? 'return-passing' : 'passing-return';
+    } else if (between >= 3) {
+      const passingAt = interior.findIndex(s => s.notes === next.mediation.passing);
+      if (passingAt >= 0) {
+        const offset = last - (previous + 1 + passingAt);
+        if (last === lesson.length - 1) next.distance!.longFinal = [offset, Math.max(1, offset - 1)];
+        else next.distance!.longNonfinal = offset;
+      }
+    }
+    if (rule.kind === 'tone-7' && last + 1 < lesson.length) {
+      next.mediation.close = single(lesson[last + 1].notes, next.mediation.close ?? next.mediation.passing);
+    }
+    return next;
+  }
+
+  return learnFormula('mediation');
+}
+
+/** Backwards-compatible convenience for callers teaching only a mediation. */
+export function learnDiscernedMediation(
+  rule: DiscernedToneRule,
+  lesson: readonly DiscernedLessonSyllable[],
+): DiscernedToneRule {
+  return learnDiscernedCadence(rule, lesson, 'mediation');
 }
 /**
  * Where one mark of the model belongs on a line of any length. Every mark
@@ -543,11 +815,17 @@ export function markRules(example: ToneExample): MarkPlacement[] {
 export function formulaPreview(tone: CreatedTone): string {
   if (tone.backend === 'discerned') {
     const r = tone.discerned ?? DEFAULT_DISCERNED_RULE;
-    return [
+    const useRule = r.useRule ?? {
+      mediation: ['tone-1', 'tone-3', 'tone-7'].includes(r.kind),
+      ending: ['tone-1', 'tone-3', 'tone-8'].includes(r.kind),
+    };
+    const supplied = [
       `reciting: ${r.reciting}`,
-      `mediation: previous stress ${r.mediation.previous}; return ${r.mediation.return}; passing ${r.mediation.passing}`,
-      `ending: preparations ${r.ending.preparations.join(' ')}; final stress ${r.ending.final}`,
-    ].join('\n');
+      ...(useRule.mediation ? [`mediation: previous stress ${r.mediation.previous}; return ${r.mediation.return}; passing ${r.mediation.passing}${r.mediation.close ? `; close ${r.mediation.close}` : ''}`] : []),
+      ...(useRule.ending ? [`ending: preparations ${r.ending.preparations.join(' ')}; final stress ${r.ending.final}`] : []),
+    ];
+    const inherited = [...(!useRule.mediation ? ['mediation'] : []), ...(!useRule.ending ? ['ending'] : []), 'flex'].join(', ');
+    return [`conditional ${r.kind.replace('-', ' ')}`, ...supplied, `Gregorian melody from stress map: ${inherited}`].join('\n');
   }
   return CADENCES.map(key => {
     const example = tone.examples[key];

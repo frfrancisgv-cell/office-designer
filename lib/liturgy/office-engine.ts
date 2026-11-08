@@ -15,10 +15,10 @@
  */
 
 import type { Block } from '@/lib/types';
-import { PSALTER_SCHEMA, COMPLINE_PSALMS, MINOR_HOUR_PSALMS } from './data/psalter-schema';
+import { COMPLEMENTARY_PSALMODY, DAYTIME_PSALTER, OFFICE_OF_READINGS_PSALTER, PSALTER_SCHEMA, COMPLINE_PSALMS, SUNDAY_FIRST_VESPERS } from './data/psalter-schema';
 import { getPsalmText, getCanticleText } from '@/lib/psalm-tones/psalm-index';
 import { getProperHymn } from './data/hymns';
-import { getLatinPsalmText, getLatinCanticleText, getLatinGospelCanticleText, abbeyNumberForSlot } from './latin-texts';
+import { getLatinPsalmText, getLatinCanticleText, getLatinGospelCanticleText } from './latin-texts';
 import { getEnglishGospelCanticleText } from './english-canticles';
 import type { GospelCanticle } from './english-canticles';
 import { getLiturgicalContext } from './calendar-context';
@@ -27,6 +27,20 @@ import { getOfflineProper } from './offline-propers';
 import { buildInvitatoryBlocks } from './invitatory';
 import type { InvitatoryChant } from './invitatory';
 import { defaultTonePointing } from './default-tone';
+import { resolveProperPsalmody } from './proper-psalmody';
+import {
+  COMPLINE_GOSPEL_ANTIPHON,
+  COMPLINE_ORDINARY,
+  COMPLINE_RESPONSORY,
+  COMPLINE_TRANSLATION_NOTICE,
+  COMPLINE_WEEKDAY_SOLEMNITY_PRAYER,
+  TE_DEUM,
+  complineMarianAntiphon,
+  type ComplineDay,
+} from './data/ordinary';
+import { getLatinOfficeReadings } from './latin-office-readings';
+import { getMachineEnglishOfficeReadings } from './machine-office-readings';
+import { getLatinDaytimeText } from './latin-daytime';
 
 export interface OfficeSpec {
   date: Date;
@@ -37,16 +51,33 @@ export interface OfficeSpec {
   rank?: 'SOLEMNITY' | 'SUNDAY' | 'FEAST' | 'MEMORIAL' | 'FERIAL';
   saintName?: string;
   /**
+   * The one daytime hour normally uses the four-week psalter. When another
+   * daytime hour is also celebrated, set this to `complementary` for that
+   * additional hour (GILH 81–82).
+   */
+  daytimePsalmody?: 'psalter' | 'complementary';
+  /**
+   * The Invitatory begins whichever of Lauds or the Office of Readings is
+   * celebrated first (GILH 35). For compatibility, omission means Lauds is
+   * the first office; pass true for Readings-first or false for Lauds-after-
+   * Readings.
+   */
+  includeInvitatory?: boolean;
+  /**
    * The day's invitatory antiphon and its psalm tone, already resolved from
    * OCO and Gregobase. The engine assembles the Invitatory but does not look
    * it up: the chant indexes live under `app/api/ibreviary`, and `lib/` is
-   * not to reach into them. Absent, Lauds prints the section with the gap
-   * named rather than an invented psalm.
+   * not to reach into them. If the office begins with the Invitatory and this
+   * is absent, the section names the gap rather than inventing a psalm.
    */
   invitatory?: InvitatoryChant | null;
 }
 
 const generateId = () => Math.random().toString(36).substring(2, 11);
+
+const WEEKDAY_KEYS = [
+  'sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday',
+] as const satisfies readonly ComplineDay[];
 
 // ── Liturgical Day Name ───────────────────────────────────────────────────────
 
@@ -220,39 +251,6 @@ function getGospelCanticleText(canticleName: GospelCanticle, lang: 'en' | 'la'):
   return lang === 'la' ? fallback.la : fallback.en;
 }
 
-// ── Short Reading texts (varied by hour) ─────────────────────────────────────
-
-const SHORT_READINGS: Record<string, { en: string; la: string }> = {
-  lauds: {
-    en: 'Is it not to share your bread with the hungry, and bring the homeless poor into your house? Then your light shall break forth like the dawn, and your healing shall spring up speedily. (Is 58:7-8)',
-    la: 'Frange esurienti panem tuum, et egenos vagosque induc in domum tuam; et tunc erumpet quasi aurora lux tua, et sanitas tua cito orietur. (Is 58,7-8)',
-  },
-  vespers: {
-    en: 'Bless the Lord, O my soul, and do not forget all his benefits. He forgives all your iniquity, he heals all your diseases, he redeems your life from the Pit. (Ps 103:2-4)',
-    la: 'Bénedic, ánima mea, Dóminum, et noli oblivísci omnes retributiónes eius; qui propítius fit ómnibus iniquitátibus tuis, qui sanat omnes infirmitátes tuas. (Ps 102,2-3)',
-  },
-  terce: {
-    en: 'I will pour water on the thirsty land, and streams on the dry ground; I will pour my Spirit upon your descendants, and my blessing on your offspring. (Is 44:3)',
-    la: 'Effúndam aquas super sitientem et fluénta super áridam; effúndam Spíritum meum super semen tuum. (Is 44,3)',
-  },
-  sext: {
-    en: 'The Lord is faithful in all his words, and gracious in all his deeds. The Lord upholds all who are falling, and raises up all who are bowed down. (Ps 145:13-14)',
-    la: 'Fidélis Dóminus in ómnibus verbis suis et sanctus in ómnibus opéribus suis. Erigit Dóminus omnes qui cádunt. (Ps 144,13-14)',
-  },
-  none: {
-    en: 'The Lord, the God of Israel, says: Return to me with all your heart. Rend your hearts and not your clothing. Return to the Lord your God, for he is gracious and merciful, slow to anger, and abounding in steadfast love. (Joel 2:12-13)',
-    la: 'Convertímini ad me in toto corde vestro; scíndite corda vestra et convertímini ad Dóminum Deum vestrum, quia benígnus et miséricors est. (Ioel 2,12-13)',
-  },
-  compline: {
-    en: 'You, O Lord, are in the midst of us, and we are called by your name; do not forsake us! (Jer 14:9)',
-    la: 'Tu autem in nobis es, Dómine, et nomen sanctum tuum invocátum est super nos; ne derelínquas nos, Dómine Deus noster. (Ier 14,9)',
-  },
-  readings: {
-    en: 'Happy are those whose way is blameless, who walk in the law of the Lord. Happy are those who keep his decrees, who seek him with their whole heart. (Ps 119:1-2)',
-    la: 'Beáti immaculáti in via, qui ámbulant in lege Dómini. Beáti qui scrutántur testimónia eius, in toto corde exquírunt eum. (Ps 118,1-2)',
-  },
-};
-
 // ── Main Generator ────────────────────────────────────────────────────────────
 
 /**
@@ -261,16 +259,42 @@ const SHORT_READINGS: Record<string, { en: string; la: string }> = {
 export async function generateCanonicalOffice(spec: OfficeSpec): Promise<Block[]> {
   const { hour, lang = 'en', collection = 'grail' } = spec;
 
-  // Resolve one authoritative calendar context. Saturday Vespers belongs to
-  // Sunday, which is why the context is asked for the hour and not just the date.
+  // Resolve one authoritative calendar context. Evening precedence can move
+  // Vespers and Compline to a coming Sunday or solemnity, so the hour is part
+  // of context resolution rather than an after-the-fact Saturday adjustment.
   const calendar = await getLiturgicalContext(spec.date, hour);
   const proper = lang === 'en' ? getOfflineProper(calendar, hour) : { sourceFiles: [] };
+  const longReadings = hour === 'readings'
+    ? lang === 'la'
+      ? getLatinOfficeReadings(calendar)
+      : getMachineEnglishOfficeReadings(calendar)
+    : null;
+  const translationNotice = longReadings
+    && 'translationNotice' in longReadings
+    && typeof longReadings.translationNotice === 'string'
+    ? longReadings.translationNotice
+    : null;
   const rank = spec.rank || calendar.rank;
   // A Latin office names its day in Latin. An explicit spec.saintName still wins.
   const saintName = spec.saintName || (lang === 'la' ? calendar.latinName : calendar.name);
   const isSolemnityOrFeast = rank === 'SOLEMNITY' || rank === 'FEAST';
+  const civilDay = WEEKDAY_KEYS[calendar.celebrationDate.getUTCDay()] ?? 'sunday';
+  const complineDay: ComplineDay | null = hour === 'compline'
+    ? calendar.vespersKind === 'first'
+      ? 'saturday'
+      : calendar.vespersKind === 'second'
+        ? 'sunday'
+        : civilDay
+    : null;
+  const complineOrdinary = complineDay ? COMPLINE_ORDINARY[complineDay] : null;
+  const latinDaytime = lang === 'la' && (hour === 'terce' || hour === 'sext' || hour === 'none')
+    ? getLatinDaytimeText(calendar, hour)
+    : null;
 
-  // GILH Rule #136: On Solemnities and Feasts, Lauds & Vespers use Sunday Week 1 psalms
+  // Lauds of solemnities and feasts uses Sunday Week I psalmody. Their Vespers
+  // and Office of Readings resolve a proper/Common/seasonal corpus below; an
+  // unsupported celebration remains an explicit gap rather than being given
+  // Sunday psalmody.
   const effectiveDayOfWeek = isSolemnityOrFeast ? 0 : calendar.celebrationDate.getUTCDay();
   const effectivePsalterWeek: 1 | 2 | 3 | 4 = isSolemnityOrFeast
     ? 1
@@ -311,27 +335,91 @@ export async function generateCanonicalOffice(spec: OfficeSpec): Promise<Block[]
   };
   blocks.push({ id: generateId(), type: 'subheading', content: serviceNames[hour] || hour });
 
+  if (hour === 'compline' && lang === 'en') {
+    blocks.push({
+      id: generateId(), type: 'rubric', content: COMPLINE_TRANSLATION_NOTICE,
+    });
+  }
+
+  // Easter Sunday does not use the ordinary hymn–psalmody–two-lesson shape.
+  // The book says that this office begins immediately with four readings
+  // from the Paschal Vigil, with their chants and prayers. Model that order
+  // directly; an unavailable language gets visible gaps in the same shape.
+  if (hour === 'readings' && calendar.key === 'easter_sunday') {
+    if (translationNotice) {
+      blocks.push({
+        id: generateId(), type: 'rubric',
+        content: translationNotice,
+      });
+    }
+    blocks.push({
+      id: generateId(), type: 'rubric',
+      content: longReadings?.introductoryRubric
+        ?? (lang === 'la'
+          ? '[Vigilia Officii lectionis dominicæ Paschæ in fontibus localibus nondum adest.]'
+          : '[The four-reading Easter Vigil form of the Office of Readings is not yet present in the English offline corpus.]'),
+    });
+    const labels = ['I', 'II', 'III', 'IV'];
+    for (let index = 0; index < 4; index++) {
+      const lesson = longReadings?.structure === 'easterVigil'
+        ? longReadings.lessons?.[index]
+        : undefined;
+      blocks.push({ id: generateId(), type: 'heading', content: `READING ${labels[index]}` });
+      blocks.push({
+        id: generateId(), type: lesson?.reading ? 'text' : 'rubric',
+        content: lesson?.reading
+          ?? (lang === 'la' ? '[Lectio vigiliæ paschalis nondum adest.]' : '[Easter Vigil reading not present.]'),
+      });
+      if (index < 3) {
+        blocks.push({ id: generateId(), type: 'heading', content: 'RESPONSE' });
+        blocks.push({
+          id: generateId(), type: lesson?.response ? 'text' : 'rubric',
+          content: lesson?.response
+            ?? (lang === 'la' ? '[Canticum post lectionem nondum adest.]' : '[Canticle after the reading not present.]'),
+        });
+      }
+      if (index < 2) {
+        blocks.push({ id: generateId(), type: 'heading', content: 'PRAYER' });
+        blocks.push({
+          id: generateId(), type: lesson?.prayer ? 'text' : 'rubric',
+          content: lesson?.prayer
+            ?? (lang === 'la' ? '[Oratio post canticum nondum adest.]' : '[Prayer after the canticle not present.]'),
+        });
+      }
+    }
+    blocks.push({ id: generateId(), type: 'heading', content: 'TE DEUM' });
+    blocks.push({ id: generateId(), type: 'text', content: TE_DEUM[lang] });
+    blocks.push({ id: generateId(), type: 'heading', content: 'CONCLUDING PRAYER' });
+    blocks.push({
+      id: generateId(), type: longReadings?.concludingPrayer ? 'text' : 'rubric',
+      content: longReadings?.concludingPrayer
+        ?? (lang === 'la' ? '[Oratio conclusiva nondum adest.]' : '[Concluding prayer not present.]'),
+    });
+    return blocks;
+  }
+
   // ── 2. Opening Verse ─────────────────────────────────────────────────────
-  // Lauds is the first hour of the day, so it opens with the Invitatory, and
-  // the Invitatory *replaces* the "Deus in adiutorium" rather than following
-  // it — GILH 34. Every other hour keeps the ordinary opening.
-  if (hour === 'lauds') {
+  // The Invitatory opens whichever of Lauds or the Office of Readings is said
+  // first and *replaces* "Deus in adiutorium" (GILH 34–35). The historical
+  // default remains Lauds-first, but callers can designate Readings instead.
+  const includeInvitatory = spec.includeInvitatory ?? hour === 'lauds';
+  if (includeInvitatory && (hour === 'lauds' || hour === 'readings')) {
     blocks.push(...buildInvitatoryBlocks(lang, spec.invitatory, generateId));
   } else {
     blocks.push({ id: generateId(), type: 'heading', content: 'INTRODUCTION' });
+    const alleluia = calendar.season === 'lent' ? '' : lang === 'la' ? ' Allelúia.' : ' Alleluia.';
+    const introText = (lang === 'la'
+      ? 'V. Deus, in adiutórium meum inténde.\nR. Dómine, ad adiuvándum me festína.\nGlória Patri, et Fílio, et Spirítui Sancto: sicut erat in princípio, et nunc et semper, et in sǽcula sæculórum. Amen.'
+      : 'God, + come to my assistance. — Lord, make haste to help me. Glory to the Father, and to the Son, and to the Holy Spirit: as it was in the beginning, is now, and will be for ever. Amen.') + alleluia;
+    blocks.push({ id: generateId(), type: 'text', content: introText });
     if (hour === 'compline') {
-      // Compline uses a different opening
+      blocks.push({ id: generateId(), type: 'heading', content: 'EXAMINATION OF CONSCIENCE' });
       blocks.push({
         id: generateId(), type: 'rubric',
         content: lang === 'la'
-          ? 'V. Convérte nos, Deus, salutáris noster.\nR. Et avérte iram tuam a nobis.'
-          : 'V. Convert us, O God our savior.\nR. And let your anger cease from us.',
+          ? 'Fit conscientiæ discussio vel inseritur actus pænitentialis.'
+          : 'An examination of conscience is made. In a communal celebration a penitential rite may follow.',
       });
-    } else {
-      const introText = lang === 'la'
-        ? 'V. Deus, in adiutórium meum inténde.\nR. Dómine, ad adiuvándum me festína.\nGlória Patri, et Fílio, et Spirítui Sancto: sicut erat in princípio, et nunc et semper, et in sǽcula sæculórum. Amen. Allelúia.'
-        : 'God, + come to my assistance. — Lord, make haste to help me. Glory to the Father, and to the Son, and to the Holy Spirit: as it was in the beginning, is now, and will be for ever. Amen. Alleluia.';
-      blocks.push({ id: generateId(), type: 'text', content: introText });
     }
   }
 
@@ -345,25 +433,28 @@ export async function generateCanonicalOffice(spec: OfficeSpec): Promise<Block[]
   // ── 4. Psalmody ──────────────────────────────────────────────────────────
   blocks.push({ id: generateId(), type: 'heading', content: 'PSALMODY' });
 
-  const dayNames = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
-  const dayName = dayNames[effectiveDayOfWeek] || 'sunday';
+  const dayName = WEEKDAY_KEYS[effectiveDayOfWeek] || 'sunday';
 
   if (hour === 'compline') {
-    // Compline: fixed psalms by day
-    const compUnits = COMPLINE_PSALMS[dayName] || COMPLINE_PSALMS.sunday;
+    // After First Vespers use Sunday I Compline (Pss 4, 134); after Second
+    // Vespers use Sunday II (Ps 91), regardless of the civil weekday on which
+    // a solemnity falls. Other nights retain the weekday cycle.
+    const compUnits = COMPLINE_PSALMS[complineDay!] || COMPLINE_PSALMS.sunday;
     for (let i = 0; i < compUnits.length; i++) {
       const unit = compUnits[i];
       const antNum = i + 1;
       const tone = unit.defaultTone || '8.G';
-      const antText = lang === 'la'
-        ? `Ant. ${antNum}: Salva nos, Dómine, vigilántes, custódi nos dormiéntes.`
-        : `Ant. ${antNum}: Save us, Lord, while we are awake; protect us while we sleep.`;
+      const appointed = calendar.season === 'easter'
+        ? { en: 'Alleluia, alleluia, alleluia.', la: 'Allelúia, allelúia, allelúia.' }
+        : complineOrdinary!.psalmAntiphons[i];
+      const label = compUnits.length > 1 ? `Ant. ${antNum}:` : 'Ant.';
+      const antText = `${label} ${appointed[lang]}`;
 
-      blocks.push({ id: generateId(), type: 'antiphon', content: antText });
+      blocks.push({ id: generateId(), type: 'antiphon', content: antText, place: String(antNum) });
 
       const textContent = lang === 'la'
-        ? (getLatinPsalmText(unit.id) || `[Psalmus ${unit.id}]`)
-        : (getPsalmText(unit.id, collection)?.rawText || `[Psalm ${unit.id}]`);
+        ? (getLatinPsalmText(unit.id, unit.verses) || `[Psalmus ${unit.id}]`)
+        : (getPsalmText(unit.id, collection, unit.verses)?.rawText || `[Psalm ${unit.id}]`);
 
       blocks.push({
         id: generateId(), type: 'psalm',
@@ -373,14 +464,48 @@ export async function generateCanonicalOffice(spec: OfficeSpec): Promise<Block[]
         lang,
       });
 
-      blocks.push({ id: generateId(), type: 'antiphon', content: antText });
+      blocks.push({ id: generateId(), type: 'antiphon', content: antText, place: String(antNum) });
     }
 
   } else if (hour === 'lauds' || hour === 'vespers') {
+    const needsProperVespersPsalmody = hour === 'vespers' && isSolemnityOrFeast;
+    const resolvedMajorPsalmody = resolveProperPsalmody(calendar, hour, lang);
+    const resolvedVespersPsalmody = hour === 'vespers'
+      ? resolvedMajorPsalmody
+      : null;
+    if (needsProperVespersPsalmody && !resolvedVespersPsalmody) {
+      blocks.push({
+        id: generateId(), type: 'rubric',
+        content: lang === 'la'
+          ? '[Psalmódia propria vel de Communi huius celebrationis in fontibus localibus nondum adest.]'
+          : '[The proper or Common Vespers psalmody for this celebration is not yet present in the offline corpus.]',
+      });
+    } else {
     // Major Hours: 4-week psalter assignments
     const weekData = PSALTER_SCHEMA[effectivePsalterWeek]?.[effectiveDayOfWeek]
                   || PSALTER_SCHEMA[1][0];
-    const hourData = hour === 'lauds' ? weekData.lauds : weekData.vespers;
+    const baseHourData = hour === 'lauds'
+      ? resolvedMajorPsalmody
+        ? { units: resolvedMajorPsalmody.units }
+        : weekData.lauds
+      : resolvedVespersPsalmody
+        ? { units: resolvedVespersPsalmody.units }
+      : calendar.rank === 'SUNDAY' && calendar.isFirstVespers
+        ? SUNDAY_FIRST_VESPERS[effectivePsalterWeek]
+        : weekData.vespers;
+    // On Sundays of Lent, Second Vespers replaces the Apocalypse canticle
+    // with the Christ-hymn from 1 Peter 2:21-24. This is a seasonal rule, not
+    // a proper attached to an individual Sunday.
+    const hourData = hour === 'vespers'
+      && calendar.rank === 'SUNDAY'
+      && !calendar.isFirstVespers
+      && calendar.season === 'lent'
+      ? { units: [
+          baseHourData.units[0],
+          baseHourData.units[1],
+          { type: 'nt-canticle' as const, id: '8', title: 'NT Canticle (1 Pet 2:21-24)', defaultTone: '8.G' },
+        ] as typeof baseHourData.units }
+      : baseHourData;
 
     for (let i = 0; i < hourData.units.length; i++) {
       const unit = hourData.units[i];
@@ -408,14 +533,10 @@ export async function generateCanonicalOffice(spec: OfficeSpec): Promise<Block[]
       const kind = unit.type === 'ot-canticle' ? 'ot' : 'nt';
       const slot = parseInt(unit.id, 10);
 
-      // The schema numbers the Old Testament canticles by their slot in the
-      // four-week Lauds cycle; every text source here — the Abbey index, the
-      // jgabc files, `/api/psalm-text` — numbers them the Abbey's way. Slot 1
-      // asks for the Benedicite and, taken as an Abbey number, fetches Exodus
-      // 15. Translating first is what makes the block's English, its Latin
-      // and the number stamped on it name one canticle. Slots with no pairing
-      // on record keep their own number, and keep whatever they printed.
-      const num = kind === 'ot' ? (abbeyNumberForSlot(slot) ?? slot) : slot;
+      // The schema stores the same Abbey identifiers used by the English
+      // index, the Latin lookup and `/api/psalm-text`; no local slot-number
+      // translation is permitted here.
+      const num = slot;
 
       let textContent = '';
       if (isCanticle && lang === 'la') {
@@ -451,25 +572,41 @@ export async function generateCanonicalOffice(spec: OfficeSpec): Promise<Block[]
         place: String(antNum),
       });
     }
+    }
 
   } else if (hour === 'terce' || hour === 'sext' || hour === 'none') {
-    // Minor Hours (Horae Mediae): Ps 119 strophes
-    const minorPsalms = MINOR_HOUR_PSALMS[dayName]?.[hour] || [
-      { type: 'psalm' as const, id: '119.1-8', title: 'Psalm 119 (I)', defaultTone: '8.G' }
-    ];
+    // Daytime Prayer always has three psalmodic units. The psalter is used at
+    // the one hour celebrated; additional daytime hours use the complementary
+    // series assigned to their hour.
+    const solemnityUsesComplementary = rank === 'SOLEMNITY'
+      && calendar.celebrationDate.getUTCDay() !== 0;
+    const resolvedDaytimePsalmody = resolveProperPsalmody(calendar, hour, lang);
+    const minorPsalms = spec.daytimePsalmody === 'complementary'
+      ? COMPLEMENTARY_PSALMODY[hour]
+      : resolvedDaytimePsalmody
+        ? resolvedDaytimePsalmody.units
+        : solemnityUsesComplementary
+          ? COMPLEMENTARY_PSALMODY[hour]
+          : (DAYTIME_PSALTER[spec.psalterWeek || calendar.psalterWeek]
+          ?.[calendar.celebrationDate.getUTCDay()]
+        || DAYTIME_PSALTER[1][0]);
 
     for (let i = 0; i < minorPsalms.length; i++) {
       const unit = minorPsalms[i];
       const tone = unit.defaultTone || '8.G';
 
+      const daytimeAntiphon = calendar.season === 'lent'
+        ? 'Ant.'
+        : lang === 'la' ? 'Ant. Allelúia.' : 'Ant. Alleluia.';
       blocks.push({
         id: generateId(), type: 'antiphon',
-        content: lang === 'la' ? 'Ant. Allelúia.' : 'Ant. Alleluia.',
+        content: daytimeAntiphon,
+        place: String(i + 1),
       });
 
       const textContent = lang === 'la'
-        ? (getLatinPsalmText(unit.id) || `[Psalmus ${unit.id}]`)
-        : (getPsalmText(unit.id, collection)?.rawText || `[Psalm ${unit.id} — ${unit.title}]`);
+        ? (getLatinPsalmText(unit.id, unit.verses) || `[Psalmus ${unit.id}]`)
+        : (getPsalmText(unit.id, collection, unit.verses)?.rawText || `[Psalm ${unit.id} — ${unit.title}]`);
 
       blocks.push({
         id: generateId(), type: 'psalm',
@@ -481,62 +618,58 @@ export async function generateCanonicalOffice(spec: OfficeSpec): Promise<Block[]
 
       blocks.push({
         id: generateId(), type: 'antiphon',
-        content: lang === 'la' ? 'Ant. Allelúia.' : 'Ant. Alleluia.',
+        content: daytimeAntiphon,
+        place: String(i + 1),
       });
     }
 
   } else if (hour === 'readings') {
-    // Office of Readings: 3 psalms from OCO schema (Ol = Office Lectionis)
-    // The actual readings vary by day and season — emit structural placeholder blocks
-    // Psalms for Office of Readings rotate through the psalter week 1H1,Ol etc.
-    // For now we emit the Week 1 OL psalms (Pss 1, 2, 3 for Sunday etc.)
-    const olPsalms: Array<{ id: string; title: string }> = [
-      { id: '1',   title: 'Psalm 1'   },
-      { id: '2',   title: 'Psalm 2'   },
-      { id: '3',   title: 'Psalm 3'   },
-    ];
+    // Office of Readings psalmody (Ol = Officium lectionis). The complete
+    // ferial four-week cycle is local. Feasts and solemnities still require
+    // their proper or Common; substituting a ferial day there would create a
+    // complete-looking but liturgically false office.
+    const resolvedPsalmody = resolveProperPsalmody(calendar, hour, lang);
+    const dayOlPsalms = resolvedPsalmody?.units
+      ?? (isSolemnityOrFeast
+        ? undefined
+        : OFFICE_OF_READINGS_PSALTER[spec.psalterWeek || calendar.psalterWeek]
+            ?.[calendar.celebrationDate.getUTCDay()]);
 
-    // Try to get the proper psalms based on week/day
-    // Week 1: Sun: 1,2,3 | Mon: 6,9a,9a | Tue: 9b,11,12 | ...
-    const olSchemata: Record<string, Record<number, Array<{id:string;title:string}>>> = {
-      '1': {
-        0: [{id:'1',title:'Psalm 1'},{id:'2',title:'Psalm 2'},{id:'3',title:'Psalm 3'}],
-        1: [{id:'6',title:'Psalm 6'},{id:'9',title:'Psalm 9'},{id:'9',title:'Psalm 9 (cont.)'}],
-        2: [{id:'9',title:'Psalm 9'},{id:'11',title:'Psalm 11'},{id:'12',title:'Psalm 12'}],
-        3: [{id:'17',title:'Psalm 17'},{id:'30',title:'Psalm 30'},{id:'17',title:'Psalm 17 (cont.)'}],
-        4: [{id:'17',title:'Psalm 17'},{id:'17',title:'Psalm 17 (cont.)'},{id:'17',title:'Psalm 17 (III)'}],
-        5: [{id:'35',title:'Psalm 35'},{id:'35',title:'Psalm 35 (cont.)'},{id:'51',title:'Psalm 51'}],
-        6: [{id:'104',title:'Psalm 104'},{id:'104',title:'Psalm 104 (cont.)'},{id:'104',title:'Psalm 104 (III)'}],
-      },
-    };
-    const weekKey = String(effectivePsalterWeek);
-    const dayOlPsalms = olSchemata[weekKey]?.[effectiveDayOfWeek] || olPsalms;
-
-    for (let i = 0; i < dayOlPsalms.length; i++) {
-      const p = dayOlPsalms[i];
-      const tone = '8.G';
+    if (!dayOlPsalms) {
+      blocks.push({
+        id: generateId(), type: 'rubric',
+        content: lang === 'la'
+          ? '[Psalmódia propria vel de Communi Officii lectionis huius celebrationis in fontibus localibus nondum adest.]'
+          : '[The proper or Common Office of Readings psalmody for this celebration is not yet present in the offline corpus.]',
+      });
+    }
+    for (let i = 0; i < (dayOlPsalms?.length ?? 0); i++) {
+      const unit = dayOlPsalms![i];
+      const tone = unit.defaultTone || '8.G';
       const antNum = i + 1;
 
       blocks.push({
         id: generateId(), type: 'antiphon',
-        content: lang === 'la' ? `Ant. ${antNum}.` : `Ant. ${antNum}:`,
+        content: `${lang === 'la' ? `Ant. ${antNum}.` : `Ant. ${antNum}:`} ${unit.title}`,
+        place: String(antNum),
       });
 
       const textContent = lang === 'la'
-        ? (getLatinPsalmText(p.id) || `[Psalmus ${p.id}]`)
-        : (getPsalmText(p.id, collection)?.rawText || `[Psalm ${p.id}]`);
+        ? (getLatinPsalmText(unit.id, unit.verses) || `[Psalmus ${unit.id}]`)
+        : (getPsalmText(unit.id, collection, unit.verses)?.rawText || `[Psalm ${unit.id}]`);
 
       blocks.push({
         id: generateId(), type: 'psalm',
         content: textContent,
-        psalmNumber: p.id,
+        psalmNumber: unit.id,
         ...defaultTonePointing(tone),
         lang,
       });
 
       blocks.push({
         id: generateId(), type: 'antiphon',
-        content: lang === 'la' ? `Ant. ${antNum}.` : `Ant. ${antNum}:`,
+        content: `${lang === 'la' ? `Ant. ${antNum}.` : `Ant. ${antNum}:`} ${unit.title}`,
+        place: String(antNum),
       });
     }
   }
@@ -544,29 +677,71 @@ export async function generateCanonicalOffice(spec: OfficeSpec): Promise<Block[]
   // ── 5. Short Reading (Capitulum) ─────────────────────────────────────────
   if (hour !== 'readings') {
     blocks.push({ id: generateId(), type: 'heading', content: 'READING' });
-    const reading = SHORT_READINGS[hour] || SHORT_READINGS.vespers;
+    const shortReading = hour === 'compline'
+      ? complineOrdinary!.reading[lang]
+      : latinDaytime?.reading ?? proper.reading;
     blocks.push({
-      id: generateId(), type: 'text',
-      content: proper.reading || (lang === 'la' ? reading.la : reading.en),
+      id: generateId(), type: shortReading ? 'text' : 'rubric',
+      content: shortReading ?? (lang === 'la'
+        ? '[Lectio brevis huius diei in fontibus localibus nondum adest.]'
+        : '[The short reading for this day is not yet present in the offline corpus.]'),
     });
 
     if (hour === 'compline') {
       // Short Responsory for Compline
+      blocks.push({ id: generateId(), type: 'heading', content: 'RESPONSORY' });
       blocks.push({
         id: generateId(), type: 'text',
-        content: lang === 'la'
-          ? '℟. br. In manus tuas, Dómine, * Comméndo spíritum meum.\n℣. Redemísti nos, Dómine, Deus veritátis.\n℟. Comméndo spíritum meum.'
-          : '℟. br. Into your hands, Lord, * I commend my spirit.\n℣. You have redeemed us, Lord God of truth.\n℟. I commend my spirit.',
+        content: COMPLINE_RESPONSORY[calendar.season === 'easter' ? 'easter' : 'ordinary'][lang],
       });
     } else {
-      // OCO chant is injected by the API route; retain local text when the
-      // English corpus supplies it, and otherwise leave no fabricated block.
-      if (proper.responsory) {
-        blocks.push({ id: generateId(), type: 'heading', content: 'RESPONSORY' });
-        blocks.push({ id: generateId(), type: 'text', content: proper.responsory });
+      // The short response is a required section of every hour. OCO chant is
+      // injected by the API route for the major hours; name a corpus gap
+      // explicitly instead of silently deleting the section.
+      const isDaytime = hour === 'terce' || hour === 'sext' || hour === 'none';
+      blocks.push({
+        id: generateId(), type: 'heading',
+        content: isDaytime ? 'VERSICLE' : 'RESPONSORY',
+      });
+      const response = latinDaytime?.versicle ?? proper.responsory;
+      if (response) {
+        blocks.push({ id: generateId(), type: 'text', content: response });
+      } else {
+        blocks.push({
+          id: generateId(), type: 'rubric',
+          content: lang === 'la'
+            ? isDaytime
+              ? '[Versiculus huius diei in fontibus localibus nondum adest.]'
+              : '[Responsorium breve huius diei in fontibus localibus nondum adest.]'
+            : isDaytime
+              ? '[The versicle for this day is not yet present in the offline corpus.]'
+              : '[The short responsory for this day is not yet present in the offline corpus.]',
+        });
       }
     }
   } else {
+    if (translationNotice) {
+      blocks.push({
+        id: generateId(), type: 'rubric',
+        content: translationNotice,
+      });
+    }
+    // The versicle turns the office from psalmody to attentive hearing of the
+    // word (GILH 63). Its text varies with the day/season, but its position is
+    // invariant and must not disappear merely because the local corpus lacks
+    // that day's wording.
+    blocks.push({ id: generateId(), type: 'heading', content: 'VERSICLE' });
+    if (longReadings?.versicle) {
+      blocks.push({ id: generateId(), type: 'text', content: longReadings.versicle });
+    } else {
+      blocks.push({
+        id: generateId(), type: 'rubric',
+        content: lang === 'la'
+          ? '[Versiculus ante lectiones huius diei in fontibus localibus nondum adest.]'
+          : '[The versicle before the readings for this day is not yet present in the offline corpus.]',
+      });
+    }
+
     // Office of Readings: add Reading I and Reading II placeholders
     blocks.push({ id: generateId(), type: 'heading', content: 'READING I' });
     blocks.push({
@@ -575,10 +750,18 @@ export async function generateCanonicalOffice(spec: OfficeSpec): Promise<Block[]
         ? '(Lectio prima e Scriptura Sacra)'
         : '(First Reading from Sacred Scripture)',
     });
-    blocks.push({ id: generateId(), type: 'text', content: '[Scripture reading for the day]' });
+    blocks.push({
+      id: generateId(), type: longReadings?.readingOne ? 'text' : 'rubric',
+      content: longReadings?.readingOne
+        ?? (lang === 'la' ? '[Lectio biblica huius diei nondum adest.]' : '[Scripture reading for the day]'),
+    });
 
     blocks.push({ id: generateId(), type: 'heading', content: 'RESPONSORY I' });
-    blocks.push({ id: generateId(), type: 'text', content: '[Responsory]' });
+    blocks.push({
+      id: generateId(), type: longReadings?.responsoryOne ? 'text' : 'rubric',
+      content: longReadings?.responsoryOne
+        ?? (lang === 'la' ? '[Responsorium post lectionem primam nondum adest.]' : '[Responsory]'),
+    });
 
     blocks.push({ id: generateId(), type: 'heading', content: 'READING II' });
     blocks.push({
@@ -587,19 +770,41 @@ export async function generateCanonicalOffice(spec: OfficeSpec): Promise<Block[]
         ? '(Lectio altera e scriptis Patrum aut Doctorum Ecclesiæ)'
         : '(Second Reading from the Fathers or Doctors of the Church)',
     });
-    blocks.push({ id: generateId(), type: 'text', content: '[Patristic reading for the day]' });
+    blocks.push({
+      id: generateId(), type: longReadings?.readingTwo ? 'text' : 'rubric',
+      content: longReadings?.readingTwo
+        ?? (lang === 'la' ? '[Lectio altera huius diei nondum adest.]' : '[Patristic reading for the day]'),
+    });
 
     blocks.push({ id: generateId(), type: 'heading', content: 'RESPONSORY II' });
-    blocks.push({ id: generateId(), type: 'text', content: '[Responsory]' });
+    blocks.push({
+      id: generateId(), type: longReadings?.responsoryTwo ? 'text' : 'rubric',
+      content: longReadings?.responsoryTwo
+        ?? (lang === 'la' ? '[Responsorium post lectionem alteram nondum adest.]' : '[Responsory]'),
+    });
 
-    // Te Deum (on ferias and memorials)
-    if (rank !== 'FERIAL') {
+    // Te Deum on Sundays outside Lent, feasts, solemnities, and every day
+    // within the Easter and Christmas octaves; never merely because the day
+    // is a memorial (GILH 68).
+    const month = calendar.celebrationDate.getUTCMonth() + 1;
+    const day = calendar.celebrationDate.getUTCDate();
+    const isChristmasOctave = calendar.season === 'christmas'
+      && ((month === 12 && day >= 26) || (month === 1 && day === 1));
+    const isEasterOctave = calendar.season === 'easter' && calendar.seasonWeek === 1;
+    const hasTeDeum = rank === 'SOLEMNITY' || rank === 'FEAST'
+      || (rank === 'SUNDAY' && calendar.season !== 'lent')
+      || isChristmasOctave || isEasterOctave;
+    if (hasTeDeum) {
       blocks.push({ id: generateId(), type: 'heading', content: 'TE DEUM' });
       blocks.push({
         id: generateId(), type: 'text',
+        content: TE_DEUM[lang],
+      });
+      blocks.push({
+        id: generateId(), type: 'rubric',
         content: lang === 'la'
-          ? 'Te Deum laudámus: * te Dóminum confitémur.\nTe ætérnum Patrem, * omnis terra venerátur.'
-          : 'You are God: we praise you;\nYou are the Lord: we acclaim you;',
+          ? 'Pars hymni a «Salvum fac pópulum tuum» ad finem ad libitum omitti potest.'
+          : 'The concluding part of the hymn, from “Save your people, Lord” to the end, may be omitted.',
       });
     }
   }
@@ -618,10 +823,16 @@ export async function generateCanonicalOffice(spec: OfficeSpec): Promise<Block[]
 
     const canticlePlace = hour === 'lauds' ? 'B' : hour === 'vespers' ? 'M' : 'Nunc';
 
+    const complineGospelAntiphon = hour === 'compline'
+      ? `${COMPLINE_GOSPEL_ANTIPHON[lang]}${calendar.season === 'easter'
+        ? lang === 'la' ? ' Allelúia.' : ' Alleluia.'
+        : ''}`
+      : null;
+
     // Antiphon for the canticle
     blocks.push({
       id: generateId(), type: 'antiphon',
-      content: proper.gospelAntiphon || (lang === 'la'
+      content: complineGospelAntiphon || proper.gospelAntiphon || (lang === 'la'
         ? (hour === 'lauds' ? 'Ant. Benedíctus Dóminus Deus Israël.'
             : hour === 'vespers' ? 'Ant. Magníficat ánima mea Dóminum.'
             : 'Ant. Salva nos, Dómine, vigilántes.')
@@ -642,7 +853,7 @@ export async function generateCanonicalOffice(spec: OfficeSpec): Promise<Block[]
 
     blocks.push({
       id: generateId(), type: 'antiphon',
-      content: proper.gospelAntiphon || (lang === 'la'
+      content: complineGospelAntiphon || proper.gospelAntiphon || (lang === 'la'
         ? (hour === 'lauds' ? 'Ant. Benedíctus Dóminus Deus Israël.'
             : hour === 'vespers' ? 'Ant. Magníficat ánima mea Dóminum.'
             : 'Ant. Salva nos, Dómine, vigilántes.')
@@ -653,8 +864,15 @@ export async function generateCanonicalOffice(spec: OfficeSpec): Promise<Block[]
     });
   }
 
-  // ── 7. Intercessions (not present in the offline source corpus) ──────────
+  // ── 7. Intercessions ─────────────────────────────────────────────────────
   if (hour === 'lauds' || hour === 'vespers') {
+    blocks.push({ id: generateId(), type: 'heading', content: 'INTERCESSIONS' });
+    blocks.push({
+      id: generateId(), type: 'rubric',
+      content: lang === 'la'
+        ? '[Preces huius diei in fontibus localibus nondum adsunt.]'
+        : '[The intercessions for this day are not yet present in the offline corpus.]',
+    });
     // Our Father
     blocks.push({ id: generateId(), type: 'heading', content: 'OUR FATHER' });
     blocks.push({
@@ -666,21 +884,35 @@ export async function generateCanonicalOffice(spec: OfficeSpec): Promise<Block[]
   }
 
   // ── 8. Concluding Prayer (Collecta) ─────────────────────────────────────
+  const isWeekdaySolemnityCompline = hour === 'compline'
+    && rank === 'SOLEMNITY'
+    && calendar.celebrationDate.getUTCDay() !== 0;
+  const concludingPrayer = hour === 'compline'
+    ? (isWeekdaySolemnityCompline
+      ? COMPLINE_WEEKDAY_SOLEMNITY_PRAYER[lang]
+      : complineOrdinary!.prayer[lang])
+    : latinDaytime?.prayer ?? proper.prayer;
   blocks.push({ id: generateId(), type: 'heading', content: 'CONCLUDING PRAYER' });
   blocks.push({
-    id: generateId(), type: 'text',
-    content: proper.prayer || (lang === 'la'
-      ? 'Oremus.\nDómine Deus omnípotens, qui ad princípium huius diéi nos perveníre fecísti: tua nos hódie salva virtúte; ut in hac die ad nullum declinémus peccátum, sed semper ad tuam iustítiam faciéndam nostra procédant eloquía, dirigántur cogitatiónes et opera. Per Dóminum nostrum Iesum Christum, Fílium tuum, qui tecum vivit et regnat in unitáte Spíritus Sancti, Deus, per ómnia sǽcula sæculórum. Amen.'
-      : 'Let us pray.\nLord God almighty, you have brought us safely to the beginning of this day. May the power of your grace be with us throughout this day, so that we may never fall into sin but always speak and act according to your will. Through our Lord Jesus Christ, your Son, who lives and reigns with you in the unity of the Holy Spirit, God, for ever and ever. Amen.'),
+    id: generateId(), type: concludingPrayer ? 'text' : 'rubric',
+    content: concludingPrayer ?? (lang === 'la'
+      ? '[Oratio conclusiva huius diei in fontibus localibus nondum adest.]'
+      : '[The concluding prayer for this day is not yet present in the offline corpus.]'),
   });
 
   // ── 9. Dismissal ─────────────────────────────────────────────────────────
   if (hour === 'compline') {
+    blocks.push({ id: generateId(), type: 'heading', content: 'BLESSING' });
     blocks.push({
       id: generateId(), type: 'text',
       content: lang === 'la'
-        ? 'V. Benedicámus Dómino.\n℟. Deo grátias.\n\nAntiphona: Salva nos, Dómine, vigilántes, custódi nos dormiéntes, ut vigilémus cum Christo et requiescámus in pace.'
-        : 'V. Let us bless the Lord.\n℟. Thanks be to God.\n\nAntiphon: Save us, Lord, while we are awake; protect us while we sleep; that we may keep watch with Christ and rest with him in peace.',
+        ? 'Noctem quiétam et finem perféctum concédat nobis Dóminus omnípotens. ℟. Amen.'
+        : 'May the all-powerful Lord grant us a restful night and a peaceful death. — Amen.',
+    });
+    blocks.push({ id: generateId(), type: 'heading', content: 'MARIAN ANTIPHON' });
+    const marianAntiphon = complineMarianAntiphon(calendar.season);
+    blocks.push({
+      id: generateId(), type: 'text', content: marianAntiphon[lang],
     });
   } else {
     blocks.push({ id: generateId(), type: 'heading', content: 'DISMISSAL' });

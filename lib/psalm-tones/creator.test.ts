@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { DEFAULT_DISCERNED_RULE, accentSpacing, anchorIndex, applyMarkExample, cadenceStart, formulaPreview, gabcFormula, holdNote, markGroups, markRules, markedSyllables, noteCount, pitchGlyphs, validPitch, scoreMismatches, scoreSyllables, scoredSyllables, validateTone, type Crowding, type ToneExample, type ToneSyllable, type CreatedTone } from './creator';
+import { DEFAULT_DISCERNED_RULE, accentSpacing, anchorIndex, applyMarkExample, cadenceStart, formulaPreview, gabcFormula, holdNote, learnDiscernedCadence, learnDiscernedMediation, markGroups, markRules, markedSyllables, noteCount, pitchGlyphs, validPitch, scoreMismatches, scoreSyllables, scoredSyllables, validateTone, type Crowding, type ToneExample, type ToneSyllable, type CreatedTone } from './creator';
 import { pointPsalmText } from './lypsautierant-engine';
 import { applyMode } from './lypsautierant-modes';
 import { syllabifyLine } from './lypsautierant-syllabify';
@@ -21,6 +21,21 @@ test('conditional creator tones validate and state their editable rule', () => {
   assert.equal(validateTone(tone), tone);
   assert.match(formulaPreview(tone), /previous stress ixi; return h; passing g/);
   assert.throws(() => validateTone({ ...tone, discerned: { ...DEFAULT_DISCERNED_RULE, reciting: '' } }), /one valid GABC note/);
+  const legacy = structuredClone(tone);
+  delete legacy.discerned!.stress;
+  delete legacy.discerned!.distance;
+  delete legacy.discerned!.placement;
+  delete legacy.discerned!.minorAnchors;
+  delete legacy.discerned!.shortLine;
+  const migrated = validateTone(legacy);
+  assert.deepEqual(migrated.discerned!.stress, DEFAULT_DISCERNED_RULE.stress);
+  assert.deepEqual(migrated.discerned!.distance, DEFAULT_DISCERNED_RULE.distance);
+  assert.deepEqual(migrated.discerned!.placement, DEFAULT_DISCERNED_RULE.placement);
+  assert.deepEqual(migrated.discerned!.minorAnchors, { mediation: false, ending: false });
+  assert.equal(migrated.discerned!.shortLine, 'compress');
+  assert.throws(() => validateTone({ ...tone, discerned: { ...DEFAULT_DISCERNED_RULE, stress: { ...DEFAULT_DISCERNED_RULE.stress!, overrides: { invalid: 'major' } } } }), /stress policy/);
+  assert.throws(() => validateTone({ ...tone, discerned: { ...DEFAULT_DISCERNED_RULE, minorAnchors: { mediation: 'yes', ending: false } } }), /secondary-anchor policy/);
+  assert.throws(() => validateTone({ ...tone, discerned: { ...DEFAULT_DISCERNED_RULE, distance: { ...DEFAULT_DISCERNED_RULE.distance!, longFinal: [0, 1] } } }), /distance policy/);
 });
 test('mark inference transfers cadence positions to longer and shorter lines', () => {
   assert.deepEqual(markRules(example), [{ from: 'end', offset: -2, mark: '-' }, { from: 'end', offset: -1, mark: '+' }, { from: 'end', offset: 0, mark: '=' }]);
@@ -394,4 +409,57 @@ test('a pitch is read as the notes and accidentals GABC writes', () => {
   assert.deepEqual(validateTone(structuredClone(tone)), tone);
   const bad = structuredClone(tone); bad.examples.first.syllables[0].pitch = 'xi';
   assert.throws(() => validateTone(bad));
+});
+
+test('a pointed mediation teaches the conditional distance rule from its notes', () => {
+  const learned = learnDiscernedMediation(DEFAULT_DISCERNED_RULE, [
+    { text: 'O', join: false, stress: 'none', notes: 'h' },
+    { text: 'Gód', join: false, stress: 'major', notes: 'ixi' },
+    { text: 'for', join: false, stress: 'none', notes: 'h' },
+    { text: 'you', join: false, stress: 'none', notes: 'g' },
+    { text: 'Lórd', join: false, stress: 'major', notes: 'h' },
+  ]);
+  assert.equal(learned.reciting, 'h');
+  assert.equal(learned.mediation.previous, 'ixi');
+  assert.equal(learned.mediation.passing, 'g');
+  assert.equal(learned.mediation.return, 'h');
+  assert.equal(learned.distance!.twoGap, 'return-passing');
+  assert.equal(learned.useRule!.mediation, true);
+});
+
+test('an inherited mode learns a reusable Gregorian mediation formula from a pointed line', () => {
+  const base = { ...DEFAULT_DISCERNED_RULE, kind: 'tone-5' as const, useRule: { mediation: false, ending: false } };
+  const learned = learnDiscernedMediation(base, [
+    { text: 'The', join: false, stress: 'none', notes: 'h' },
+    { text: 'Lórd', join: false, stress: 'major', notes: 'h' },
+    { text: 'is', join: false, stress: 'none', notes: 'g' },
+    { text: 'góod', join: false, stress: 'major', notes: 'f' },
+  ]);
+  assert.equal(learned.useRule!.mediation, false);
+  assert.equal(learned.fallback.mediation, "hr 'h gr g 'f fr f.");
+});
+
+test('pointed notes decide whether a secondary candidate becomes a melodic anchor', () => {
+  const base = { ...DEFAULT_DISCERNED_RULE, kind: 'tone-5' as const, useRule: { mediation: false, ending: false } };
+  const candidateOnTenor = [
+    { text: 'Gód', join: false, stress: 'major' as const, notes: 'h' },
+    { text: 'you', join: false, stress: 'minor' as const, notes: 'h' },
+    { text: 'Lórd', join: false, stress: 'major' as const, notes: 'f' },
+  ];
+  const notPromoted = learnDiscernedCadence(base, candidateOnTenor, 'mediation');
+  const promoted = learnDiscernedCadence(base, candidateOnTenor.map((s, i) => i === 1 ? { ...s, notes: 'g' } : s), 'mediation');
+  assert.equal(notPromoted.minorAnchors!.mediation, false);
+  assert.equal(promoted.minorAnchors!.mediation, true);
+  assert.equal(promoted.minorAnchors!.ending, false);
+});
+
+test('an ending is learned from the notes instead of an implicit mode decision', () => {
+  const learned = learnDiscernedCadence({ ...DEFAULT_DISCERNED_RULE, useRule: { mediation: true, ending: true } }, [
+    { text: 'for', join: false, stress: 'none', notes: 'h' },
+    { text: 'yóu', join: false, stress: 'major', notes: 'g' },
+    { text: 'I', join: false, stress: 'none', notes: 'f' },
+    { text: 'lóng', join: false, stress: 'major', notes: 'd' },
+  ], 'ending');
+  assert.equal(learned.useRule!.ending, false);
+  assert.equal(learned.fallback.ending, "hr 'g fr f 'd dr d.");
 });

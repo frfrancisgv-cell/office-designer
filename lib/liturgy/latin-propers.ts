@@ -58,7 +58,7 @@ export function textFromChant(blocks: Block[]): Block[] {
     const words = antiphonText(block.gabcScore);
     if (!words) return block;
 
-    if (block.type === 'hymn') return { ...block, content: words };
+    if (block.type === 'hymn') return { ...block, content: block.fullHymnText || words };
 
     const label = block.content.match(ANTIPHON_LABEL)?.[1].trim();
     return { ...block, content: label ? `${label} ${words.replace(/\n/g, ' ')}` : words };

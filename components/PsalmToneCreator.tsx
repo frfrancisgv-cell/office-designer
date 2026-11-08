@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { ArrowLeft, Copy, Music4, Pin, Plus, Target } from 'lucide-react';
-import { CADENCES, CROWDING, DEFAULT_DISCERNED_RULE, MARKS, accentIndices, accentSpacing, anchorIndex, cadenceStart, formulaPreview, holdNote, markGroups, noteCount, validPitch, type CreatedTone, type Cadence, type Crowding, type DiscernedToneRule, type Mark, type PitchGlyph, type ToneExample, type ToneSyllable } from '@/lib/psalm-tones/creator';
+import { CADENCES, CROWDING, DEFAULT_DISCERNED_RULE, MARKS, accentIndices, accentSpacing, anchorIndex, cadenceStart, formulaPreview, holdNote, learnDiscernedCadence, markGroups, noteCount, validPitch, type CreatedTone, type Cadence, type Crowding, type DiscernedToneRule, type Mark, type PitchGlyph, type ToneExample, type ToneSyllable } from '@/lib/psalm-tones/creator';
 import { narrowSystemTones, type SystemTone } from '@/lib/psalm-tones/system-tone-catalogue';
 import { COL, FLOOR, STAFF_HEIGHT, STAFF_LINES, STEP, columnWidths, glyphPositions, noteMarks, runningOffsets, yToPitch } from '@/lib/psalm-tones/staff';
 import { stripPointing } from '@/lib/psalm-tones/strip';
@@ -41,7 +41,12 @@ function ordinalLabel(n: number): string {
   return n === 1 ? 'the last accent' : n === 2 ? 'the second-to-last accent'
     : n === 3 ? 'the third-to-last accent' : `the ${n}th accent from the end`;
 }
-interface Preview { source: string; html: string; gabc: string; warnings: string[] }
+interface ConditionalTrace {
+  text: string; cadence: 'mediation' | 'ending' | 'flex'; inherited: boolean;
+  syllables: { text: string; join: boolean; stress: 'none' | 'minor' | 'major'; notes: string; key?: string; occurrenceKey?: string; inferred?: boolean }[];
+  warnings: string[];
+}
+interface Preview { source: string; html: string; gabc: string; warnings: string[]; trace?: ConditionalTrace[] }
 
 /**
  * The index keys the psalm API answers to, as they are typed into it: the
@@ -81,54 +86,172 @@ function Segmented<T extends string>({ label, value, options, onChange }: {
 }
 
 function backendLabel(backend: CreatedTone['backend']): string {
-  return backend === 'lyps' ? '+ − =' : backend === 'jgabc' ? 'GABC' : 'Conditional';
+  return backend === 'lyps' ? '+ − =' : backend === 'jgabc' ? 'GABC' : 'Learned';
 }
 /** Every engine represented in the built-in catalogue. */
 const ENGINES: { value: CreatedTone['backend']; label: string; title: string }[] = [
   { value: 'lyps', label: '+ − = marks', title: 'Lypsautierant pointing marks' },
   { value: 'jgabc', label: 'Chant staff', title: 'jgabc chant notation' },
-  { value: 'discerned', label: 'Conditional stress', title: 'Notes chosen from stress and syllable distance' },
+  { value: 'discerned', label: 'Teach by example', title: 'Point notes; the creator learns a rule from word accents' },
 ];
 /** A blank tone can be drawn in these two general-purpose notations. */
 const NOTATIONS = ENGINES.filter(option => option.value !== 'discerned') as {
   value: 'lyps' | 'jgabc'; label: string; title: string;
 }[];
 
-/** The editable musical values behind the stress-and-distance algorithm. */
-function DiscernedRuleEditor({ rule, onChange }: {
+/** A musical situation which needs one representative line in the lesson. */
+function mediationShape(line: ConditionalTrace): string {
+  const accents = line.syllables.flatMap((s, i) => s.stress === 'major' ? [i] : []);
+  const last = accents.at(-1) ?? line.syllables.length - 1;
+  const previous = accents.at(-2);
+  const gap = previous === undefined ? 'one-accent' : `${Math.min(3, last - previous - 1)}-gap`;
+  const after = Math.min(2, line.syllables.length - last - 1);
+  const candidate = line.syllables.some((s, i) => s.stress === 'minor'
+    && (previous === undefined || (i > previous && i < last))) ? 'secondary' : 'plain';
+  return `${line.cadence}:${gap}:${after}:${candidate}:${line.warnings.length ? 'short' : 'fits'}`;
+}
+
+function mediationShapeLabel(line: ConditionalTrace): string {
+  const accents = line.syllables.flatMap((s, i) => s.stress === 'major' ? [i] : []);
+  const hasCandidate = line.syllables.some(s => s.stress === 'minor');
+  if (accents.length < 2) return `a line with only one printed accent${hasCandidate ? ' and a possible secondary anchor' : ''}`;
+  const gap = accents.at(-1)! - accents.at(-2)! - 1;
+  const spacing = gap === 0 ? 'adjacent printed accents' : gap === 1 ? 'one syllable between printed accents'
+    : gap === 2 ? 'two syllables between printed accents' : 'a longer stretch between printed accents';
+  const evidence = hasCandidate ? `${spacing}, with a possible secondary anchor` : spacing;
+  return line.warnings.length ? `${evidence}, with little room for the cadence` : evidence;
+}
+
+/** Teach a conditional mediation by pointing real notes on successive lines. */
+function DiscernedRuleEditor({ rule, onChange, trace }: {
   rule: DiscernedToneRule;
   onChange: (rule: DiscernedToneRule) => void;
+  trace?: ConditionalTrace[];
 }) {
-  const pitch = (label: string, value: string, set: (value: string) => void, help: string) =>
-    <label className="tc-field">
-      <span className="tc-label">{label}</span>
-      <input value={value} maxLength={64} onChange={event => set(event.target.value)} />
-      <span className="tc-hint">{help}</span>
-    </label>;
-  const mediation = (changes: Partial<DiscernedToneRule['mediation']>) =>
-    onChange({ ...rule, mediation: { ...rule.mediation, ...changes } });
-  const ending = (changes: Partial<DiscernedToneRule['ending']>) =>
-    onChange({ ...rule, ending: { ...rule.ending, ...changes } });
+  const [selected, setSelected] = useState(0);
+  const [lessonDraft, setLessonDraft] = useState<{ key: string; notes: string[] }>({ key: '', notes: [] });
+  const confirmed = rule.lessons ?? [];
+  const setFallback = (key: keyof DiscernedToneRule['fallback'], value: string) =>
+    onChange({ ...rule, fallback: { ...rule.fallback, [key]: value } });
 
-  return <div className="tc-inspector">
+  const plan: number[] = [];
+  const seen = new Set<string>();
+  for (const cadence of ['mediation', 'ending'] as const) trace?.forEach((candidate, i) => {
+    if (candidate.cadence !== cadence) return;
+    const shape = mediationShape(candidate);
+    if (!seen.has(shape)) { seen.add(shape); plan.push(i); }
+  });
+  const agrees = (candidate: ConditionalTrace) => {
+    const saved = confirmed.find(item => item.cadence === candidate.cadence && item.text === candidate.text);
+    return !!saved && saved.text === candidate.text
+      && saved.notes.length === candidate.syllables.length
+      && saved.notes.every((note, i) => note === candidate.syllables[i].notes);
+  };
+  // Every rule update is tested against all earlier confirmations. A later
+  // correction which changes a shared formula therefore brings an earlier
+  // line back instead of silently invalidating what the user approved.
+  const settled = plan.filter(i => agrees(trace![i]));
+  const remaining = plan.filter(i => !agrees(trace![i]));
+  const lineIndex = remaining[0];
+  const line = lineIndex === undefined ? undefined : trace?.[lineIndex];
+  const revisiting = !!line && confirmed.some(item => item.cadence === line.cadence && item.text === line.text);
+  const lessonKey = line ? `${rule.kind}:${line.text}` : `${rule.kind}:complete`;
+  // Keying the draft to the lesson lets a new line begin with the engine's
+  // proposal without an effect that would overwrite notes during rendering.
+  const draftNotes = lessonDraft.key === lessonKey
+    ? lessonDraft.notes : line?.syllables.map(s => s.notes) ?? [];
+
+  const lessonSyllables: ToneSyllable[] = line?.syllables.map((s, i) => ({
+    text: s.text, join: s.join, mark: '', pitch: draftNotes[i] || s.notes, role: 'fixed',
+  })) ?? [];
+  const widths = columnWidths(lessonSyllables, true);
+  const offsets = runningOffsets(widths);
+  const width = offsets.at(-1) ?? 0;
+  const selectedSyllable = line?.syllables[selected];
+  const noteValue = draftNotes[selected] ?? selectedSyllable?.notes ?? '';
+  const validLesson = !!line && line.syllables.every((_, i) => validPitch(draftNotes[i] ?? ''));
+  const putNote = (at: number, notes: string) => setLessonDraft({
+    key: lessonKey,
+    notes: line!.syllables.map((s, i) => i === at ? notes : draftNotes[i] || s.notes),
+  });
+  const chooseOnStaff = (event: React.PointerEvent<SVGSVGElement>) => {
+    if (!line) return;
+    const box = event.currentTarget.getBoundingClientRect();
+    const x = (event.clientX - box.left) * width / box.width;
+    const at = offsets.findIndex((offset, i) => x >= offset && x < offset + widths[i]);
+    if (at < 0) return;
+    setSelected(at);
+    putNote(at, yToPitch((event.clientY - box.top) * STAFF_HEIGHT / box.height));
+  };
+  const accept = () => {
+    if (!line || line.cadence === 'flex' || !validLesson) return;
+    const lesson = line.syllables.map((s, i) => ({ ...s, notes: draftNotes[i] || s.notes }));
+    onChange(learnDiscernedCadence(rule, lesson, line.cadence, { text: line.text, intoned: lineIndex === 0 }));
+    setSelected(0);
+  };
+
+  return <div className="tc-inspector tc-rule-editor">
     <div className="tc-inspector-head">
-      <span className="tc-inspector-syl">Stress-and-distance rule</span>
-      <span className="tc-hint">Tone 1 pattern</span>
+      <span className="tc-inspector-syl">Teach the tone</span>
+      <span className="tc-hint">{settled.length} of {plan.length} situations confirmed</span>
     </div>
-    <p>The dictionary supplies major stresses. When more than two unstressed syllables separate them, the engine proposes a minor stress and shows that choice in the whole-psalm preview.</p>
-    {pitch('Reciting note', rule.reciting, reciting => onChange({ ...rule, reciting }), 'A is h under the default c4 clef.')}
-    <h3>Mediation</h3>
-    {pitch('Previous stress', rule.mediation.previous, previous => mediation({ previous }), 'B-flat is ixi: the flat sign and the note it lowers.')}
-    {pitch('Return on final stress', rule.mediation.return, value => mediation({ return: value }), 'The supplied rule returns to A, written h.')}
-    {pitch('Passing note', rule.mediation.passing, passing => mediation({ passing }), 'Used before the return according to the number of intervening syllables; G is g.')}
-    <p>With one intervening syllable, the previous-stress and return notes form one neume. With two, the intervening notes are return then passing. With three or more, the final/non-final branches place the passing note as described in the rule.</p>
-    <h3>Ending</h3>
-    {pitch('Earlier preparation', rule.ending.preparations[0], value => ending({ preparations: [value, rule.ending.preparations[1]] }), 'The earlier of the two syllables before the last stress; G is g.')}
-    {pitch('Later preparation', rule.ending.preparations[1], value => ending({ preparations: [rule.ending.preparations[0], value] }), 'The syllable immediately before the last stress; F is f.')}
-    {pitch('Final stress', rule.ending.final, final => ending({ final }), 'The supplied rule ends on D, written d.')}
+    {line ? <div className="tc-lesson">
+      <div className="tc-lesson-copy">
+        <strong>{revisiting ? 'A later correction changed this earlier line.'
+          : confirmed.length === 0 ? 'Point the first mediant as it should be sung.'
+          : line.cadence === 'ending' && !confirmed.some(item => item.cadence === 'ending') ? 'Now point the first ending as it should be sung.'
+            : 'Does this proposed pointing sound right?'}</strong>
+        <span>{revisiting
+          ? 'Reconcile its notes here. The lesson will keep rechecking every line until one rule reproduces all of your accepted examples.'
+          : confirmed.length === 0
+          ? 'Click the staff or select a syllable and enter its GABC notes. The text accents are already being read for you.'
+          : line.cadence === 'ending' && !confirmed.some(item => item.cadence === 'ending')
+            ? 'The selected Gregorian ending is shown as a starting point. Correct any note or placement before accepting it.'
+          : `This line tests ${mediationShapeLabel(line)}. Accept it as shown, or correct the actual notes first.`}</span>
+      </div>
+      <div className="tc-lesson-scroll">
+        <svg className="tc-staff tc-teaching-staff" width={width} height={STAFF_HEIGHT} onPointerDown={chooseOnStaff}>
+          {lessonSyllables.map((_, i) => <rect key={i} className={`tc-column${selected === i ? ' is-selected' : ''}`} x={offsets[i]} y={0} width={widths[i]} height={STAFF_HEIGHT} />)}
+          {STAFF_LINES.map(step => <line key={step} className="tc-staff-line" x1={0} x2={width} y1={FLOOR - step * STEP} y2={FLOOR - step * STEP} />)}
+          {lessonSyllables.map((s, i) => <g key={i} className="tc-note">{glyphPositions(s.pitch, offsets[i], widths[i]).map(({ glyph, x, y }, j) =>
+            <Note key={j} glyph={glyph} x={x} y={y} />)}</g>)}
+        </svg>
+        <div className="tc-chips" style={{ width }}>{line.syllables.map((s, i) => <button key={i} type="button"
+          className={s.stress === 'major' ? 'is-text-accent' : s.stress === 'minor' ? 'is-secondary-candidate' : undefined}
+          title={s.stress === 'major' ? 'Printed text accent' : s.stress === 'minor' ? 'Possible secondary anchor inferred from the words and spacing' : undefined}
+          aria-pressed={selected === i} onClick={() => setSelected(i)}>
+          {s.join ? '·' : ''}{s.text}<small>{draftNotes[i] || s.notes}</small>
+        </button>)}</div>
+      </div>
+      {selectedSyllable && <div className="tc-lesson-note">
+        <strong>{selectedSyllable.text}</strong>
+        <label className="tc-field"><span className="tc-label">Notes on this syllable</span><input value={noteValue} maxLength={64}
+          aria-invalid={!validPitch(noteValue)} onChange={event => {
+            const value = event.target.value;
+            if (/^[a-mA-MvVwWoOsSxy#~_.'!/,]*$/.test(value)) putNote(selected, value);
+          }} /></label>
+        <span className="tc-hint">Click a staff position for one note; type a neume here.</span>
+      </div>}
+      <div className="tc-lesson-actions">
+        {confirmed.length > 0 && <button type="button" onClick={() => onChange({ ...rule, lessons: rule.lessons?.slice(0, -1) })}>Previous situation</button>}
+        <button className="tc-lesson-accept" type="button" disabled={!validLesson} onClick={accept}>Accept and test the next line</button>
+      </div>
+    </div> : <div className="tc-lesson-complete">
+      <strong>Tone pattern established.</strong>
+      <p>The creator tested representative mediants and endings for every accent-spacing situation present in this psalm. Both cadences now come from the notes you accepted.</p>
+      <button type="button" onClick={() => onChange({ ...rule, lessons: [] })}>Review the lessons again</button>
+    </div>}
+    <details className="tc-rule-advanced">
+      <summary>Technical notation</summary>
+      <div className="tc-rule-grid">
+        <label className="tc-field tc-formula-field"><span className="tc-label">Learned mediation</span><input value={rule.fallback.mediation} onChange={e => setFallback('mediation', e.target.value)} /></label>
+        <label className="tc-field tc-formula-field"><span className="tc-label">Selected Gregorian ending</span><input value={rule.fallback.ending} onChange={e => setFallback('ending', e.target.value)} /></label>
+        <label className="tc-field tc-formula-field"><span className="tc-label">Flex</span><input value={rule.fallback.flex} onChange={e => setFallback('flex', e.target.value)} /></label>
+      </div>
+    </details>
     <details className="tc-notation-help">
       <summary>GABC pitch help</summary>
-      <p>These fields use the same GABC pitches as the chant staff editor. Each field must contain one sounding note; an accidental immediately before it is allowed.</p>
+      <p>Letters a–m are pitches. Several letters put a neume on one syllable; x after a pitch writes a flat on that line.</p>
     </details>
   </div>;
 }
@@ -273,7 +396,12 @@ export function PsalmToneCreator() {
   function open(saved: CreatedTone) { change(saved); setCadence('first'); setSelected(0); setMobilePane('edit'); }
   function edit(changes: Partial<ToneExample>) {
     if (!tone || !example) return;
-    change({ ...tone, examples: { ...tone.examples, [cadence]: { ...example, ...changes } } });
+    // Once the drawing changes it becomes the authority. A system tone may
+    // carry its exact source formula because one model line cannot display
+    // every repeated/open group; retaining that formula after an edit would
+    // make the preview ignore what the user just drew.
+    const changed = { ...example, ...changes, formula: undefined };
+    change({ ...tone, examples: { ...tone.examples, [cadence]: changed } });
   }
   function editSyllable(at: number, changes: Partial<ToneSyllable>) {
     if (!example) return;
@@ -488,7 +616,7 @@ export function PsalmToneCreator() {
           <h2>The tone</h2>
           <label className="tc-field"><span className="tc-label">Name</span><input maxLength={100} value={tone.name} onChange={e => change({ ...tone, name: e.target.value })} /></label>
           {tone.backend === 'discerned'
-            ? <div className="tc-field"><span className="tc-label">Engine</span><p>Conditional stress</p></div>
+            ? <div className="tc-field"><span className="tc-label">Engine</span><p>Learned from pointed examples</p></div>
             : <Segmented label="Notation" value={tone.backend} onChange={backend => void changeBackend(backend)} options={NOTATIONS} />}
           {tone.backend === 'lyps'
             ? <Segmented label="Cadence measured from" value={example.anchor} onChange={anchor => edit({ anchor })}
@@ -506,14 +634,14 @@ export function PsalmToneCreator() {
           <section className="tc-editor">
             <div className="tc-editor-head">
               <div className="tc-editor-title">
-                <h2>{tone.backend === 'discerned' ? 'Conditional rule' : 'Cadence'}</h2>
+                <h2>{tone.backend === 'discerned' ? 'Teach this tone' : 'Cadence'}</h2>
                 <details className="tc-editor-help">
-                  <summary>{tone.backend === 'lyps' ? 'How figures work' : tone.backend === 'jgabc' ? 'How staff editing works' : 'How conditional stress works'}</summary>
+                  <summary>{tone.backend === 'lyps' ? 'How figures work' : tone.backend === 'jgabc' ? 'How staff editing works' : 'How teaching works'}</summary>
                   <p>{tone.backend === 'lyps'
                     ? 'Adjacent marks make one figure, and each figure hangs on one accent. Leave a syllable bare to let the line stretch there: the bare opening is the recitation, and a bare gap between two figures is the stretch between them.'
                     : tone.backend === 'jgabc'
                       ? 'Drag across the staff to draw; reciting notes repeat and accent notes follow word stress.'
-                      : 'This rule chooses actual notes after comparing the final stresses and the syllables between them.'}</p>
+                      : 'Point one mediant with actual notes. The creator reads the word accents, proposes the same rule on a contrasting line, and asks about edge cases only when they occur.'}</p>
                 </details>
               </div>
               {tone.backend !== 'discerned' && <div className="tc-segmented tc-tabs" role="group" aria-label="Cadence">
@@ -522,7 +650,8 @@ export function PsalmToneCreator() {
             </div>
 
             {tone.backend === 'discerned'
-              ? <DiscernedRuleEditor rule={tone.discerned ?? DEFAULT_DISCERNED_RULE} onChange={discerned => change({ ...tone, discerned })} />
+              ? <DiscernedRuleEditor rule={tone.discerned ?? DEFAULT_DISCERNED_RULE} trace={currentPreview?.trace}
+                  onChange={discerned => change({ ...tone, discerned })} />
               : <><div className="tc-strip">
               {tone.backend === 'jgabc' && <svg
                 className="tc-staff"
@@ -704,9 +833,10 @@ export function PsalmToneCreator() {
             : !text.trim() ? <p>Nothing to sing yet — load or paste a model text.</p>
             : !currentPreview ? <p>Updating preview…</p>
             : <>
-              {/* Ahead of the score: a whole psalm is long, and what the engine
-                  did differently from the staff is the point of reading it. */}
-              {currentPreview.warnings.map(w => <p key={w} className="tc-hint">{w}</p>)}
+              {currentPreview.warnings.length > 0 && <details className="tc-preview-notes">
+                <summary>{currentPreview.warnings.length} exceptional {currentPreview.warnings.length === 1 ? 'line' : 'lines'} to review</summary>
+                <div>{currentPreview.warnings.map(w => <p key={w} className="tc-hint">{w}</p>)}</div>
+              </details>}
               {currentPreview.html && <div className="tc-preview" dangerouslySetInnerHTML={{ __html: currentPreview.html }} />}
               {currentPreview.gabc && <div className="tc-preview"><GabcRenderer gabc={currentPreview.gabc} /></div>}
             </>}

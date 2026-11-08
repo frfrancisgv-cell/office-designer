@@ -1,3 +1,4 @@
+import { hymnTextAfterScore } from '@/lib/liturgy/hymn-text';
 /**
  * Converts an array of Blocks + OfficeSettings into a LuaLaTeX document string.
  * Also returns a map of { filename -> content } for .gabc files that must be
@@ -696,7 +697,10 @@ function renderBlock(
         const title = block.content.split(/[\n<]/)[0].slice(0, 60).replace(/[^a-zA-Z0-9 ]/g, '').trim();
         gabcFiles[gabcFilename] = buildGabcFile(title || `Hymn ${idx}`, block.gabcScore);
         out.push(`\\gregorioscore{hymn-${idx}.gtex}`);
-        if (block.content && block.printTranslation !== false) {
+        const completeText = block.fullHymnText || block.gabcCandidates?.find(c => c.gabc === block.gabcScore)?.text;
+        const remaining = completeText ? hymnTextAfterScore(completeText, block.gabcScore) : '';
+        if (remaining) out.push(`\\officevsm\n\\noindent ${htmlToLatex(remaining.replace(/\n/g, '<br>'))}\\par`);
+        if (block.content && block.content !== completeText && block.printTranslation !== false) {
           out.push(`\\officevsm\n\\begin{center}\\itshape\\small ${htmlToLatex(block.content)}\\end{center}\\par`);
         }
       } else {

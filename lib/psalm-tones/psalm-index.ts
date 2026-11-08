@@ -285,13 +285,18 @@ function getIndex(): PsalmIndex {
 
 // ─── Public API ───────────────────────────────────────────────────────────────
 
-/** Parse "10-19", "10–19" or a bare "10" into inclusive bounds. */
-function parseRange(versesRange: string): { start: number, end: number } | null {
-  const match = versesRange.trim().match(/^(\d+)\s*(?:[-–]\s*(\d+))?$/);
-  if (!match) return null;
-  const start = parseInt(match[1], 10);
-  const end = match[2] === undefined ? start : parseInt(match[2], 10);
-  return end < start ? null : { start, end };
+/** Parse "10-19", "10–19", "10", or "1-3,9-12" into inclusive bounds. */
+function parseVerseSelection(versesRange: string): Array<{ start: number, end: number }> | null {
+  const ranges = versesRange.trim().split(/\s*[,;]\s*/).map(part => {
+    const match = part.match(/^(\d+)\s*(?:[-–]\s*(\d+))?$/);
+    if (!match) return null;
+    const start = parseInt(match[1], 10);
+    const end = match[2] === undefined ? start : parseInt(match[2], 10);
+    return end < start ? null : { start, end };
+  });
+  return ranges.length && ranges.every(Boolean)
+    ? ranges as Array<{ start: number, end: number }>
+    : null;
 }
 
 /**
@@ -303,10 +308,12 @@ function parseRange(versesRange: string): { start: number, end: number } | null 
 function applyVersesRange(entry: PsalmEntry, versesRange?: string): PsalmEntry | null {
   if (!versesRange) return entry;
 
-  const range = parseRange(versesRange);
-  if (!range) return entry;
+  const ranges = parseVerseSelection(versesRange);
+  if (!ranges) return entry;
 
-  const filtered = entry.verses.filter(v => v.num >= range.start && v.num <= range.end);
+  const filtered = entry.verses.filter(v =>
+    ranges.some(range => v.num >= range.start && v.num <= range.end),
+  );
   if (!filtered.length) return null;
 
   return { ...entry, verses: filtered, rawText: render(filtered, entry.doxology) };

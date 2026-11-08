@@ -25,7 +25,10 @@ const PSALM_NUMBER =
  * parenthesised form was ever matched, and the office prints none, so no
  * canticle in an imported hour was ever given a number.
  */
-const CANTICLE_RUBRIC = /^(?:NT |OT )?Cantic(?:le|um)\s*:?\s*\(?\s*([^)\n]+)/i;
+// The title normally opens the rubric, but iBreviary sometimes prepends the
+// full instruction about singing the Alleluia in that same block. Multiline
+// anchoring finds the actual title without loosening the citation grammar.
+const CANTICLE_RUBRIC = /^(?:NT |OT )?Cantic(?:le|um)\s*:?\s*\(?\s*([^)\n]+)/im;
 
 /**
  * Carry the antiphon's tone down onto the psalms it governs.
@@ -45,6 +48,7 @@ export function propagateTones(enrichedBlocks: Block[]): Block[] {
   let currentTone: string | undefined;
   let currentVariant: string | undefined;
   let currentLyps: ResolvedTone | undefined;
+  let currentPsalmNumber: string | null = null;
 
   for (let i = 0; i < enrichedBlocks.length; i++) {
     const b = enrichedBlocks[i];
@@ -80,6 +84,15 @@ export function propagateTones(enrichedBlocks: Block[]): Block[] {
       const m = b.content.match(PSALM_NUMBER);
       let assignedNumber: string | null = m ? (m[1] ?? m[2]) : null;
 
+      // Long psalms in the Office of Readings are printed under one title and
+      // then divided by bare Roman numerals. Each division is a distinct
+      // psalmody unit, but only the first has "Psalm N" in its rubric. Carry
+      // the title's canonical number through those continuation headings.
+      if (assignedNumber) currentPsalmNumber = assignedNumber;
+      else if (/^(?:I|II|III|IV|V|VI)(?:\s|$)/i.test(b.content.trim())) {
+        assignedNumber = currentPsalmNumber;
+      }
+
       if (!assignedNumber) {
         const cantMatch = b.content.match(CANTICLE_RUBRIC);
         if (cantMatch) assignedNumber = resolveCanticleKey(cantMatch[1]);
@@ -100,6 +113,7 @@ export function propagateTones(enrichedBlocks: Block[]): Block[] {
 
     // Assign canticle name to the next psalm block if this is a canticle heading
     if (b.type === 'heading') {
+      currentPsalmNumber = null;
       let canticleName: string | null = null;
       if (/MAGNIFICAT|MARY/i.test(b.content)) canticleName = 'Magnificat';
       else if (/BENEDICTUS|ZECHARIAH/i.test(b.content)) canticleName = 'Benedictus';

@@ -10,6 +10,8 @@
     "test:lyps": "./scripts/verify-lypsautierant.sh",
     "test:latin": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --import ./scripts/test-register.mjs scripts/verify-latin-syllabify.mjs",
     "check:hymns": "node scripts/audit-hymn-index.mjs",
+    "audit:liturgy": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --import ./scripts/test-register.mjs scripts/audit-liturgy.mjs",
+    "audit:readings": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --import ./scripts/test-register.mjs scripts/audit-office-reading-corpus.mjs",
     "start": "next start",
     "lint": "eslint .",
     "clean": "next clean",

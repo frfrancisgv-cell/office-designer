@@ -1,3 +1,4 @@
+import { fullHymnScore, hymnAmenSource } from '@/lib/chant-tools/hymn-edition';
 /**
  * gabc-lookup.ts
  *
@@ -23,7 +24,9 @@ import type { AntEntry, HymEntry, InvEntry, RbEntry } from './gabc-loaders';
 import {
   getAnts, getHyms, getInvs, getRbs, getGrego,
   normalize,
+  fullHymnText,
 } from './gabc-loaders';
+import { gabcText } from '@/lib/liturgy/gabc-text';
 
 // Re-export InvEntry so external callers (gabc-search route) don't need to
 // change their import paths.
@@ -62,7 +65,7 @@ function antsByOccasion(
    * antiphon of their own and take their psalm antiphons from the Pastors —
    * must not look answered to a search for the other.
    */
-  places: 'psalms' | 'all' = 'all',
+  places: 'psalms' | 'all' | 'vigils' = 'all',
 ): GabcCandidate[] {
   const isCompline = hour.toLowerCase().includes('compline');
   let mappedOccasion = occasionCode;
@@ -88,14 +91,15 @@ function antsByOccasion(
     .filter(e =>
       (e.occasion === mappedOccasion || (isCompline && e.occasion === 'H0-7')) &&
       (filters.length === 0 || officeMatches(e.office, filters)) &&
-      (places === 'psalms' ? /^[123]/ : /^([123MB]|Nunc)/).test(e.place.trim())
+      ((places === 'vigils' ? /^CV/ : places === 'psalms' ? /^[123]/ : /^([123MB]|Nunc)/).test(e.place.trim()) ||
+        (e.place.trim() === '' && (['terce', 'sext', 'none'].includes(hour) || isCompline)))
     )).find(found => found.length) ?? [];
 
   return rows
     .sort((a, b) => placeOrder(a.place.trim()) - placeOrder(b.place.trim()))
     .flatMap(e => {
       const gabc = resolveGabc(e.gbId, e.gabc) || '';
-      return [{ incipit: e.incipit, gabc: gabc ? withAnnotation(gabc, e.incipit, e.mode) : '', mode: e.mode, office: e.office,
+      return [{ incipit: e.incipit, text: e.text, gabc: gabc ? withAnnotation(gabc, e.incipit, e.mode) : '', mode: e.mode, office: e.office,
                 occasion: e.occasion, source: e.gbId > 0 ? 'gregobase' : 'OCO',
                 gbId: e.gbId || undefined, place: e.place.trim() } satisfies GabcCandidate];
     });
@@ -120,15 +124,35 @@ function antsByOccasion(
  * one there is the book offering a choice.
  */
 export function antsByCodes(codes: string[], hour: string, isFirstVespers: boolean = false): GabcCandidate[] {
+  // An unnumbered antiphon at a little hour or Compline is sung over the
+  // whole psalmody. It replaces the numbered ferial antiphons together.
+  if (['compline', 'terce', 'sext', 'none'].includes(hour)) for (const code of codes) {
+    const rows = antsByOccasion(code, hour, isFirstVespers, 'psalms');
+    if (rows.length) {
+      const universal = rows.filter(row => !row.place?.trim());
+      if (universal.length) return universal;
+      break;
+    }
+  }
   const found: GabcCandidate[] = [];
   for (const place of ['1', '2', '3']) {
     for (const code of codes) {
       const rows = antsByOccasion(code, hour, isFirstVespers, 'psalms')
-        .filter(c => (c.place ?? '').trim().startsWith(place));
+        .filter(c => (c.place ?? '').trim().startsWith(place) ||
+          (place === '1' && (c.place ?? '').trim() === ''));
       if (rows.length) { found.push(...rows); break; }
     }
   }
   return found;
+}
+
+/** The antiphon assigned over the extended vigil's canticles. */
+export function vigilByCodes(codes: string[]): GabcCandidate[] {
+  for (const code of codes) {
+    const rows = antsByOccasion(code, 'readings', false, 'vigils');
+    if (rows.length) return rows;
+  }
+  return [];
 }
 
 /**
@@ -194,7 +218,7 @@ function magBenByOccasion(
     .sort((a, b) => rank(a.place) - rank(b.place))
     .flatMap(e => {
       const g = resolveGabc(e.gbId, e.gabc) || '';
-      return [{ incipit: e.incipit, gabc: g ? withAnnotation(g, e.incipit, e.mode) : '', mode: e.mode,
+      return [{ incipit: e.incipit, text: e.text, gabc: g ? withAnnotation(g, e.incipit, e.mode) : '', mode: e.mode,
                 office: e.office, occasion: e.occasion,
                 source: (e.gbId > 0 ? 'gregobase' : 'OCO') as 'gregobase' | 'OCO',
                 gbId: e.gbId || undefined, place: e.place.trim() } satisfies GabcCandidate];
@@ -522,7 +546,8 @@ function officeFilters(hour: string, isFirstVespers: boolean = false): string[] 
 
 function officeMatches(officeStr: string, filters: string[]): boolean {
   if (filters.length === 0) return true;
-  const tokens = officeStr.split(/[,/\s]+/).map(t => t.trim()).filter(Boolean);
+  const tokens = officeStr.replace(/\bL-V\b/g, 'L V').replace(/\b1-2V\b/g, '1V 2V')
+    .split(/[,/\s]+/).map(t => t.trim()).filter(Boolean);
   return filters.some(f => tokens.includes(f));
 }
 
@@ -538,8 +563,17 @@ export function hymnSeasonMatches(entrySeasonCode: string, requestedSeasonCode: 
   const entry = entrySeasonCode.trim().toLowerCase();
   const requested = requestedSeasonCode.trim().toLowerCase();
   if (entry === requested) return true;
+  const shared: Record<string, string[]> = {
+    'ep n post ep': ['ep', 'n post ep'],
+    'ep 1v n post ep': ['ep 1v', 'n post ep'],
+    '6q 14/9': ['6q', '14/9'],
+    'def hm': ['def', 'def hm'],
+  };
+  if (shared[entry]?.includes(requested)) return true;
 
   if (/^\d{1,2}\/\d{1,2}$/.test(requested)) {
+    // "17/12" in an Advent range is a boundary, not a dated feast.
+    if (!/^\d{1,2}\/\d{1,2}(?:\s|$)/.test(entry)) return false;
     const dateCodes: string[] = entry.match(/\b\d{1,2}\/\d{1,2}\b/g) ?? [];
     return dateCodes.includes(requested);
   }
@@ -588,6 +622,7 @@ export function invByOccasion(occasionCodes: string | string[]): GabcCandidate[]
         // The antiphon is the `Text` column; `Title` is a label, and eleven
         // Easter rows label themselves "- cum alleluia".
         incipit: match.text || match.incipit,
+        text: match.text,
         gabc: rawGabc ? withAnnotation(rawGabc, match.incipit, match.mode) : '',
         mode: match.mode,
         office: 'INV', occasion: match.occasion,
@@ -718,7 +753,8 @@ function hymnsUnder(seasonCode: string, hour: string, isFirstVespers: boolean = 
       // does not store mode; the annotation still appears in the rendered SVG.
       return [{
         incipit: e.incipit,
-        gabc: withAnnotation(g.gabc, e.incipit, 'Hymn.'),
+        text: fullHymnText(e.gregobaseId) || gabcText(g.gabc),
+        gabc: withAnnotation(fullHymnScore(g.gabc, e.gregobaseId, getGrego()[hymnAmenSource(e.gregobaseId) || 0]?.gabc), e.incipit, 'Hymn.'),
         office: e.page ? `${e.officePart} (Liber Hymnarius p. ${e.page})` : e.officePart,
         occasion: e.seasonCode,
         source: 'gregobase',
@@ -989,20 +1025,21 @@ export async function populateGabc(
     if (block.type === 'antiphon') {
       const isLastAnt = block.id === magBenBlockId;
       const normText = block.content.toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 50);
+      const assignmentKey = block.place ? `place:${block.place}` : normText;
 
       if (block.gabcScore) {
-        seenAntiphons[normText] = { gabcScore: block.gabcScore, gabcCandidates: block.gabcCandidates };
+        seenAntiphons[assignmentKey] = { gabcScore: block.gabcScore, gabcCandidates: block.gabcCandidates };
         return block;
       }
 
       // If we've already mapped this antiphon text earlier, reuse the same mapping!
-      if (seenAntiphons[normText]) {
+      if (seenAntiphons[assignmentKey]) {
         console.log(`[OCO] ANT repeated, reusing mapping for "${normText}"`);
-        return { ...block, ...seenAntiphons[normText] };
+        return { ...block, ...seenAntiphons[assignmentKey] };
       }
 
       const cacheAndReturn = (newBlock: any) => {
-        seenAntiphons[normText] = { gabcScore: newBlock.gabcScore, gabcCandidates: newBlock.gabcCandidates };
+        seenAntiphons[assignmentKey] = { gabcScore: newBlock.gabcScore, gabcCandidates: newBlock.gabcCandidates };
         return newBlock;
       };
 
@@ -1049,7 +1086,8 @@ export async function populateGabc(
       // ── Psalm antiphons: OCO assignment using place metadata with sequential fallback ──────────
       if (ocoAntiphons && !isLastAnt) {
         if (block.place) {
-          let candidates = ocoAntiphons.filter(e => e.place?.trim() === block.place);
+          let candidates = ocoAntiphons.filter(e => e.place?.trim() === block.place ||
+            (['compline', 'terce', 'sext', 'none'].includes(hour) && !e.place?.trim()));
           
           // Per-place fallback to psalter (ferialCode) if proper occasion lacks the antiphon
           if (candidates.length === 0 && ferialCode && ferialCode !== occasionCode) {
@@ -1109,7 +1147,7 @@ export async function populateGabc(
           : hymnByOccasion(occasionCode!, hour, isFirstVespers);
         if (ocoHymns.length === 1) {
           console.log(`[OCO] HYM direct "${ocoHymns[0].incipit.slice(0,40)}"`);
-          return { ...block, gabcScore: ocoHymns[0].gabc, gabcCandidates: undefined };
+          return { ...block, gabcScore: ocoHymns[0].gabc, fullHymnText: ocoHymns[0].text, gabcCandidates: undefined };
         }
         if (ocoHymns.length > 1) {
           console.log(`[OCO] HYM ${ocoHymns.length} direct candidates`);

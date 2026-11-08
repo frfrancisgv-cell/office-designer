@@ -8,9 +8,9 @@ import { describeStructure, pointPsalmText } from '@/lib/psalm-tones/lypsautiera
 import { syllabifyLine } from '@/lib/psalm-tones/lypsautierant-syllabify';
 import { syllabifyLatinLine } from '@/lib/psalm-tones/latin-syllabify';
 import { accentuateEnglish } from '@/lib/psalm-tones/english-phonetic';
-import { applyPsalmTone, markEnglishAccents, syllabifyLineForScore } from '@/lib/psalm-tones/psalmtone-wrapper';
+import { applyPsalmTone, gabcWithoutIntonation, markEnglishAccents, splitGabcIntonation, syllabifyLineForScore } from '@/lib/psalm-tones/psalmtone-wrapper';
 import { stripPointing } from '@/lib/psalm-tones/strip';
-import { pointDiscernedTone1 } from '@/lib/psalm-tones/discerned-engine';
+import { pointDiscernedTone, verifyDiscernedLessons } from '@/lib/psalm-tones/discerned-engine';
 
 const file = join(process.cwd(), 'data', 'created-tones.json');
 function read(): CreatedTone[] {
@@ -36,6 +36,10 @@ export async function POST(req: NextRequest) {
     const body = await req.json();
     if (body.action === 'save') {
       const tone = validateTone(body.tone);
+      if (tone.backend === 'discerned') {
+        const mismatches = verifyDiscernedLessons(tone.discerned!, tone.clef);
+        if (mismatches.length) throw new Error(`The learned rule does not reproduce every accepted pointing. ${mismatches[0]}`);
+      }
       // The tones the app ships with are never written over. A copy of one
       // arrives here with an id of its own already, and this is the guard
       // behind that: whatever the client sends, a built-in id is spent and a
@@ -81,11 +85,13 @@ export async function POST(req: NextRequest) {
     const tone = validateTone(body.tone);
     if (tone.backend === 'discerned') {
       if (lang !== 'en') throw new Error('Conditional stress-and-distance tones currently support English only.');
-      const result = pointDiscernedTone1(plain, tone.discerned, tone.clef);
+      const result = pointDiscernedTone(plain, tone.discerned, tone.clef);
+      const lessonMismatches = verifyDiscernedLessons(tone.discerned!, tone.clef);
       return NextResponse.json({
         html: '',
         gabc: result.gabc,
-        warnings: [...result.inferences, ...result.warnings],
+        warnings: [...lessonMismatches, ...result.inferences, ...result.warnings],
+        trace: result.trace,
       });
     }
     if (tone.backend === 'lyps') {
@@ -105,13 +111,21 @@ export async function POST(req: NextRequest) {
     }
     // psalmtone.js reads English accents only when they are marked its own
     // way; see markEnglishAccents.
-    const sing = (line: string, example: ToneExample) => applyPsalmTone({
+    const sing = (line: string, example: ToneExample, formula = gabcFormula(example), favorIntonation = false) => applyPsalmTone({
       text: lang === 'en' ? markEnglishAccents(line) : line,
-      gabc: gabcFormula(example), clef: tone.clef, lang, useBoldItalic: false,
+      gabc: formula,
+      clef: tone.clef, lang, useBoldItalic: false,
+      ...(favorIntonation ? { favor: 'intonation' } : {}),
     });
+    const opening = splitGabcIntonation(gabcFormula(tone.examples.first), tone.clef).intonation;
+    let firstSungColon = true;
     const scores = stanzas.map(stanza => stanza.map(h => {
       if (h.role === 'divider') return '';
-      return sing(h.text, tone.examples[h.role]) + (h.role === 'first' ? ' *(:)' : h.role === 'flex' ? ' †(;)' : ' (::)');
+      const keepIntonation = firstSungColon;
+      firstSungColon = false;
+      const cadence = gabcWithoutIntonation(gabcFormula(tone.examples[h.role]), tone.clef);
+      const formula = keepIntonation ? [opening, cadence].filter(Boolean).join(' ') : cadence;
+      return sing(h.text, tone.examples[h.role], formula, keepIntonation) + (h.role === 'first' ? ' *(:)' : h.role === 'flex' ? ' †(;)' : ' (::)');
     }).join(' '));
     // Sing each cadence's own model line back and say where the engine's
     // reading of the formula parts company with the staff.

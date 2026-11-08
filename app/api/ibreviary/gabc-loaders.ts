@@ -14,11 +14,21 @@
 
 import * as fs from 'fs';
 import * as path from 'path';
+import hymnCompletions from '@/data/hymn-completions.json' with { type: 'json' };
+
+/** Verified full texts for OCO recordings that transcribe only stanza one. */
+export function fullHymnText(gbId: number): string | undefined {
+  return (hymnCompletions as Record<string, { text: string }>)[String(gbId)]?.text;
+}
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
 export interface AntEntry {
   incipit: string;
+  text?: string;
+  /** Exact cross-reference printed by OCO's antiphon index. */
+  ocoReference?: string;
+  indexedPlace?: string;
   normTitle: string;
   titleWords: string[];
   gabc: string;
@@ -70,10 +80,17 @@ export type GregoCache = Record<string, GregoCacheEntry>;
 
 // ── Normalisation ─────────────────────────────────────────────────────────────
 
-/** Strip diacritics, lower-case, collapse whitespace, keep only alphanum+space. */
+/** Strip diacritics, expand Latin ligatures (æ/œ), lower-case, collapse whitespace, keep only alphanum+space. */
 export function normalize(s: string): string {
-  return s.normalize('NFD').replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase().replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
+  return s
+    .replace(/[æÆǽǼ]/g, 'ae')
+    .replace(/[œŒ]/g, 'oe')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9 ]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
 }
 
 export function toWords(n: string): string[] {
@@ -126,7 +143,39 @@ function loadAntCsv(): AntEntry[] {
     const place    = c[11] || '';
     if (!incipit) continue;
     const norm = normalize(incipit);
-    out.push({ incipit, normTitle: norm, titleWords: toWords(norm), gabc, gbId, mode, office, occasion, place });
+    out.push({ incipit, text: c[1] || '', normTitle: norm, titleWords: toWords(norm), gabc, gbId, mode, office, occasion, place });
+  }
+  // A blank CSV row is often a printed OCO cross-reference, not a missing
+  // chant. Follow the index's target; do not search for a similar incipit.
+  const bySlot = new Map(out.map(row => [`${row.occasion},${row.office},${row.place.trim()}`, row]));
+  const references = new Map<string, string>();
+  const indexPath = path.join(process.cwd(), 'OCO', 'INDEX_ANT2.tex');
+  const index = fs.readFileSync(indexPath, 'utf-8');
+  for (const match of index.matchAll(/\\ant_entry\{[^}]*\}\{([^}]*)\}\{([^}]*)\}\{([^}]*)\}\{A\[([^\]]*)\]\}/g)) {
+    references.set(`${match[1]},${match[2]},${match[3].trim()}`, match[4]);
+  }
+  const resolve = (row: AntEntry, visited = new Set<string>()): void => {
+    const slot = `${row.occasion},${row.office},${row.place.trim()}`;
+    if (row.gabc || row.gbId || visited.has(slot)) return;
+    visited.add(slot);
+    const reference = references.get(slot);
+    if (!reference || reference === slot) return;
+    const target = bySlot.get(reference);
+    if (!target) return;
+    resolve(target, visited);
+    row.ocoReference = reference;
+    row.text = target.text;
+    row.gabc = target.gabc;
+    row.gbId = target.gbId;
+    row.mode = target.mode;
+  };
+  out.forEach(row => resolve(row));
+  // Pro Religiosis lists its First-Vespers Gospel alternatives as 1,
+  // 1 ad lib and 1 pro religiosa. They are the Magnificat alternatives
+  // printed without a psalmody section, not first-psalm antiphons.
+  for (const row of out) if (row.occasion === 'Rel' && row.office === '1V' && /^1\b/.test(row.place)) {
+    row.indexedPlace = row.place;
+    row.place = row.place.replace(/^1/, 'M');
   }
   console.log(`[OCO] Loaded ${out.length} antiphon entries from IDX_ANT.csv`);
   return out;
@@ -146,7 +195,9 @@ function loadHymJson(): HymEntry[] {
         incipitWords: toWords(norm),
         gregobaseId: parseInt(e.grebobase_id || '0', 10) || 0,
         officePart: e.office_part || '',
-        seasonCode: e.season_code || '',
+        // OCO/oco_sct.tex at the Conversion of St Paul assigns Doctor
+        // egregie to 25 January. Both serialized indexes mistype it 25/3.
+        seasonCode: e.incipit === 'Doctor egregie' && e.page === '469' ? '25/1' : e.season_code || '',
         page: e.page,
       };
     }).filter(e => e.gregobaseId > 0);

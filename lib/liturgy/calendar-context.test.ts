@@ -9,7 +9,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { antiphonOccasionCodes, hymnOccasionCodes, responsoryOccasionCodes, sundayGospelAntiphonWeek } from './calendar-context';
+import { antiphonOccasionCodes, getLiturgicalContext, hymnOccasionCodes, responsoryOccasionCodes, sundayGospelAntiphonWeek } from './calendar-context';
 import type { LiturgicalContext } from './calendar-context';
 
 type Ctx = Pick<LiturgicalContext, 'season' | 'seasonWeek' | 'celebrationDate'>;
@@ -35,6 +35,53 @@ test('a Saturday evening may, because it is the Sunday that is celebrated', () =
   // `celebrationDate` is already the Sunday at First Vespers, which is the
   // whole reason the test is on the celebration and not on the calendar date.
   assert.equal(sundayGospelAntiphonWeek(sunday(), '1H1', '1H1'), 13);
+});
+
+test('evening precedence is liturgical, not simply Saturday means Sunday', async () => {
+  // The Assumption fell on Saturday in 2026. Its Second Vespers outranks the
+  // coming Ordinary Time Sunday's First Vespers.
+  const assumption = await getLiturgicalContext(new Date('2026-08-15T00:00:00Z'), 'vespers');
+  assert.equal(assumption.key, 'assumption_of_the_blessed_virgin_mary');
+  assert.equal(assumption.vespersKind, 'second');
+  assert.equal(assumption.isFirstVespers, false);
+
+  // A weekday has no Second Vespers, so a Tuesday solemnity begins on Monday.
+  const immaculateConception = await getLiturgicalContext(new Date('2026-12-07T00:00:00Z'), 'vespers');
+  assert.equal(immaculateConception.key, 'immaculate_conception_of_the_blessed_virgin_mary');
+  assert.equal(immaculateConception.vespersKind, 'first');
+  assert.equal(immaculateConception.celebrationDate.toISOString().slice(0, 10), '2026-12-08');
+});
+
+test('equal or higher current celebrations retain Second Vespers', async () => {
+  // An Advent Sunday (precedence 2) outranks the general solemnity of the
+  // Immaculate Conception (precedence 3) beginning the next day.
+  const adventSunday = await getLiturgicalContext(new Date('2025-12-07T00:00:00Z'), 'vespers');
+  assert.equal(adventSunday.rank, 'SUNDAY');
+  assert.equal(adventSunday.vespersKind, 'second');
+  assert.equal(adventSunday.celebrationDate.toISOString().slice(0, 10), '2025-12-07');
+});
+
+test('a feast of the Lord has First and Second Vespers when it falls on Sunday', async () => {
+  const first = await getLiturgicalContext(new Date('2025-09-13T00:00:00Z'), 'vespers');
+  assert.equal(first.key, 'exaltation_of_the_holy_cross');
+  assert.equal(first.rank, 'FEAST');
+  assert.equal(first.vespersKind, 'first');
+  assert.equal(first.celebrationDate.toISOString().slice(0, 10), '2025-09-14');
+
+  const second = await getLiturgicalContext(new Date('2025-09-14T00:00:00Z'), 'vespers');
+  assert.equal(second.key, 'exaltation_of_the_holy_cross');
+  assert.equal(second.vespersKind, 'second');
+
+  const weekday = await getLiturgicalContext(new Date('2026-09-14T00:00:00Z'), 'vespers');
+  assert.equal(weekday.key, 'exaltation_of_the_holy_cross');
+  assert.equal(weekday.vespersKind, 'ordinary');
+});
+
+test('Compline follows the Vespers that actually won precedence', async () => {
+  const afterFirst = await getLiturgicalContext(new Date('2026-12-07T00:00:00Z'), 'compline');
+  const afterSecond = await getLiturgicalContext(new Date('2026-08-15T00:00:00Z'), 'compline');
+  assert.equal(afterFirst.vespersKind, 'first');
+  assert.equal(afterSecond.vespersKind, 'second');
 });
 
 test('a Sunday kept under a proper of its own sings that proper', () => {
@@ -64,6 +111,7 @@ const day = (over: Partial<ChainCtx> = {}): ChainCtx => ({
   saintCount: 0,
   properOccasionCode: null,
   ferialOccasionCode: '2H4',
+  vespersKind: 'ordinary',
   ...over,
 });
 
@@ -87,9 +135,11 @@ test('Lauds and Vespers do ask by weekday', () => {
 });
 
 test('Compline on a Saturday belongs to the Sunday that has begun', () => {
-  // 2026-01-17 is a Saturday of psalter week 2; its Compline follows the First
-  // Vespers of a week-3 Sunday, so the hymn is "1.3", not "2.4".
-  const saturday = day({ celebrationDate: new Date('2026-01-17T00:00:00Z'), ferialOccasionCode: '2H7' });
+  // The context has already resolved Saturday evening onto the week-3 Sunday.
+  const saturday = day({
+    celebrationDate: new Date('2026-01-18T00:00:00Z'), psalterWeek: 3,
+    ferialOccasionCode: '3H1', vespersKind: 'first',
+  });
   assert.deepEqual(hymnOccasionCodes(saturday, 'compline'), ['1.3H1']);
 });
 

@@ -154,6 +154,16 @@ test('the English score is divided into the same syllables as the text', () => {
     favor: 'intonation',
   });
   assert.match(score, /thir\([a-m]+\)sting/, `score divided "thirsting" as: ${score}`);
+
+  const compound = applyPsalmTone({
+    text: markEnglishAccents('The false-héarted must kéep far awáy;'),
+    gabc: PSALM_TONES['1.'].terminations!.D,
+    clef: PSALM_TONES['1.'].clef,
+    useBoldItalic: false,
+    lang: 'en',
+  });
+  assert.match(compound, /false-\([a-m]+\)héar\([a-m]+\)ted/,
+    `score did not treat a printed hyphen as a compound boundary: ${compound}`);
 });
 
 test('English accents are given to the score the way psalmtone.js reads them', () => {

@@ -120,15 +120,6 @@ export async function deriveContext(liturgicalName: string, hour: string, date: 
     feastCode = feastDateCode;
   }
 
-  const isSaturdayVespers = date.getUTCDay() === 6 && hour.toLowerCase() === 'vespers';
-
-  // Saturday Evening First Vespers Anticipation: anticipate the coming Sunday.
-  if (isSaturdayVespers && otWeekNum !== null) {
-    otWeekNum += 1;
-    const psalterWeek = ((otWeekNum - 1) % 4) + 1;
-    ferialCode = `${psalterWeek}H1`;
-  }
-
   const availableOccasions: AvailableOccasion[] = [];
 
   // romcal's own reckoning of the day, which knows the sanctoral the menu name
@@ -141,6 +132,17 @@ export async function deriveContext(liturgicalName: string, hour: string, date: 
     console.error('Romcal error:', err);
     return null;
   });
+  // Romcal is also the authority for evening precedence. This replaces the
+  // old "every Saturday anticipates Sunday" arithmetic, and also handles a
+  // solemnity's First Vespers on any weekday and collisions with Second
+  // Vespers. The menu-name parser remains only as the network-failure fallback.
+  if (calendar) {
+    ferialCode = calendar.ferialOccasionCode;
+    otWeekNum = calendar.season === 'ordinary' ? calendar.seasonWeek : null;
+    const resolvedDateCode = `${calendar.celebrationDate.getUTCDate()}/${calendar.celebrationDate.getUTCMonth() + 1}`;
+    feastCode = FEAST_CALENDAR[resolvedDateCode] ? resolvedDateCode : null;
+  }
+  const isFirstVespers = calendar?.isFirstVespers ?? false;
 
   // The day's own dated section — `9/9` for Saint Peter Claver — offered only
   // when OCO actually holds it. romcal has already resolved precedence, so an
@@ -153,7 +155,7 @@ export async function deriveContext(liturgicalName: string, hour: string, date: 
   try {
     // romcal returns the observed celebration first, then the optional
     // memorials that may be taken up in its place.
-    const observances = await getObservances(date);
+    const observances = await getObservances(calendar?.celebrationDate ?? date);
     const observed = observances[0];
 
     // A fixed sanctoral date does not automatically outrank the celebration
@@ -170,8 +172,8 @@ export async function deriveContext(liturgicalName: string, hour: string, date: 
 
     if (ferialCode) {
       let shortName = liturgicalName;
-      if (isSaturdayVespers && otWeekNum !== null) {
-        shortName = `1st Vespers of the ${otWeekNum}th Sunday in Ordinary Time`;
+      if (isFirstVespers) {
+        shortName = `1st Vespers of ${calendar?.name ?? liturgicalName}`;
       }
       availableOccasions.push({ label: `Ferial/Sunday (${shortName})`, value: ferialCode });
     }
@@ -196,8 +198,8 @@ export async function deriveContext(liturgicalName: string, hour: string, date: 
     }
     if (ferialCode) {
       let shortName = liturgicalName;
-      if (isSaturdayVespers && otWeekNum !== null) {
-        shortName = `1st Vespers of the ${otWeekNum}th Sunday in Ordinary Time`;
+      if (isFirstVespers) {
+        shortName = `1st Vespers of ${calendar?.name ?? liturgicalName}`;
       }
       availableOccasions.push({ label: `Ferial/Sunday (${shortName})`, value: ferialCode });
     }
@@ -209,9 +211,8 @@ export async function deriveContext(liturgicalName: string, hour: string, date: 
   // first covers the second and more besides, so it leads. Where neither names
   // the day, a memorial still has the common of its own class — a Pastor, a
   // Virgin — which the psalter does not, and that comes before the feria.
-  const defaultOccasion = isSaturdayVespers
-    ? ferialCode
-    : (datedProper || feastCode || (calendar && getCommonOccasionCode(calendar)) || ferialCode);
+  const defaultOccasion = datedProper || feastCode
+    || (calendar && getCommonOccasionCode(calendar)) || ferialCode;
 
   return {
     occasionCode: defaultOccasion,

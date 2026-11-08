@@ -79,6 +79,26 @@ export function stressKey(word: string): string {
 /** Split English word into phonetic singing syllables. */
 export function englishPhoneticSyllabify(word: string): string[] {
   if (!word) return [];
+
+  // A printed hyphen is a compound boundary, not another consonant inside a
+  // single phonetic word. Treating "false-hearted" as one word found four
+  // vowel nuclei (fal-se-hear-ted), while psalmtone.js quite reasonably
+  // printed three singing syllables (false-hear-ted). Divide each member and
+  // retain the visible hyphen on the preceding singing syllable so the text
+  // and the staff continue to round-trip exactly.
+  if (word.includes('-')) {
+    const members = word.split('-');
+    const result: string[] = [];
+    members.forEach((member, i) => {
+      const divided = member ? englishPhoneticSyllabify(member) : [];
+      if (i < members.length - 1) {
+        if (divided.length) divided[divided.length - 1] += '-';
+        else if (result.length) result[result.length - 1] += '-';
+      }
+      result.push(...divided);
+    });
+    return result.length ? result : [word];
+  }
   const clean = word.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 
   if (ENGLISH_PSALM_DICT[clean]) {

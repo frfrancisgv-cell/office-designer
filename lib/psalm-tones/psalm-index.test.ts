@@ -207,6 +207,13 @@ test('a range naming no verse of the psalm yields nothing, not a bare Glory Be',
   assert.equal(getPsalmText(116, 'grail', '900-999'), null);
 });
 
+test('a discontiguous Office of Readings selection omits the intervening verses', () => {
+  const entry = getPsalmText(35, 'grail', '1-3,9-12');
+  assert.ok(entry);
+  assert.deepEqual([...new Set(entry.verses.map(verse => verse.num))], [1, 2, 3, 9, 10, 11, 12]);
+  assert.ok(!entry.verses.some(verse => verse.num >= 4 && verse.num <= 8));
+});
+
 test('the strophes of Psalm 119 join in the order they are prayed', () => {
   // Sorting the keys as strings puts 119.105-112 before 119.9-16, which would
   // print the psalm out of order. Each part's text must appear in the joined

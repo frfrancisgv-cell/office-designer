@@ -17,6 +17,9 @@ import type { Block } from '@/lib/types';
  *   lang        — en | la (default: en)
  *   collection  — grail | abbey (default: grail)
  *   psalterWeek — 1 | 2 | 3 | 4 (default: 1)
+ *   daytimePsalmody — psalter | complementary (default: psalter)
+ *   includeInvitatory — true when this is the first office of the day;
+ *                        defaults to true for Lauds and false otherwise
  */
 export async function GET(request: NextRequest) {
   const { searchParams } = new URL(request.url);
@@ -24,6 +27,13 @@ export async function GET(request: NextRequest) {
   const hour = (searchParams.get('hour') || 'vespers').toLowerCase() as OfficeHour;
   const lang = (searchParams.get('lang') || 'en') as 'en' | 'la';
   const collection = (searchParams.get('collection') || 'grail') as 'grail' | 'abbey';
+  const daytimePsalmody = searchParams.get('daytimePsalmody') === 'complementary'
+    ? 'complementary' as const
+    : 'psalter' as const;
+  const includeInvitatoryParam = searchParams.get('includeInvitatory');
+  const includeInvitatory = includeInvitatoryParam === null
+    ? hour === 'lauds'
+    : includeInvitatoryParam === 'true';
 
   // Only pass psalterWeek if explicitly provided — otherwise let engine calculate from date
   const psalterWeekParam = searchParams.get('psalterWeek');
@@ -52,7 +62,9 @@ export async function GET(request: NextRequest) {
       lang,
       collection,
       psalterWeek,
-      invitatory: hour === 'lauds' ? resolveInvitatory(invitatoryCodes) : null,
+      daytimePsalmody,
+      includeInvitatory,
+      invitatory: includeInvitatory ? resolveInvitatory(invitatoryCodes) : null,
     });
 
     // 2. Use the same romcal context for texts, psalter, and OCO. Prefer a
@@ -81,7 +93,7 @@ export async function GET(request: NextRequest) {
       context.liturgicalYear,
       ferialCode,
       null, // occasionOverride
-      date.getUTCDay() === 6,
+      context.isFirstVespers,
       context.isFirstVespers,
       invitatoryCodes,
       hymnOccasionCodes(context, hour),
@@ -136,22 +148,29 @@ export async function GET(request: NextRequest) {
         gabcScore: rb.gabc,
       };
       // Compline's responsory is already written into the office as plain
-      // text under the reading, so the chant replaces it rather than joining
+      // text under its heading, so the chant replaces it rather than joining
       // it — otherwise the hour says *In manus tuas* twice.
       const written = blocks.findIndex((b: Block) => b.type === 'text' && /^\s*℟\.\s*br\./.test(b.content));
       if (written !== -1) {
         blocks.splice(written, 1, chant);
         console.log(`[OCO] responsory "${rb.incipit.slice(0, 40)}" replaced the written one`);
       } else {
-        // Elsewhere the engine leaves a RESPONSORY heading and a placeholder.
+        // Elsewhere the engine leaves a RESPONSORY heading and a local text or
+        // explicit corpus-gap rubric. Keep the heading and replace only that
+        // section's contents with the resolved chant.
         const respIdx = blocks.findIndex((b: Block) => b.type === 'heading' && b.content === 'RESPONSORY');
-        if (respIdx !== -1) blocks.splice(respIdx, 2);
-
         const gcIdx = blocks.findIndex((b: Block) =>
           b.type === 'heading' && ['GOSPEL CANTICLE', 'BENEDICTUS', 'MAGNIFICAT', 'NUNC DIMITTIS']
             .some(name => b.content.toUpperCase().includes(name)));
-        if (gcIdx > 0) {
-          blocks.splice(gcIdx, 0, chant);
+        if (respIdx !== -1) {
+          const end = blocks.findIndex((b: Block, index: number) => index > respIdx && b.type === 'heading');
+          const sectionEnd = end === -1 ? blocks.length : end;
+          blocks.splice(respIdx + 1, sectionEnd - respIdx - 1, chant);
+          console.log(`[OCO] responsory "${rb.incipit.slice(0, 40)}" from ${responsoryCodes.join(' → ')}`);
+        } else if (gcIdx > 0) {
+          blocks.splice(gcIdx, 0,
+            { id: require('crypto').randomBytes(4).toString('hex'), type: 'heading', content: 'RESPONSORY' },
+            chant);
           console.log(`[OCO] responsory "${rb.incipit.slice(0, 40)}" from ${responsoryCodes.join(' → ')}`);
         }
       }

@@ -77,17 +77,11 @@ test('a memorial whose psalm antiphons are its own sings them', async () => {
   assert.match(String(scored[2].gabcScore), /Fulgebunt iusti/);
 });
 
-/**
- * Saint Peter Claver's Benedictus antiphon is *Frange esurienti*, and `9/9`
- * holds it with no notation — 189 of the Gospel-canticle rows are like that,
- * nearly all of them on the dated memorials this chain now reaches. The block
- * is then left bare rather than handed the psalter's *In sanctitate
- * serviamus*, which belongs to a different day.
- */
-test('a Gospel-canticle antiphon OCO names but does not notate is not replaced', async () => {
+/** The OCO index explicitly points 9/9,L,B to A[Mis,,ad lib 5]. */
+test('a dated Gospel antiphon follows its printed OCO reference instead of borrowing the feria', async () => {
   const scored = await scoreLauds(await forDay('2026-09-09'));
   const gospel = scored[4];
-  assert.ok(!gospel.gabcScore, `the Gospel canticle was given ${gospel.gabcScore}`);
+  assert.match(String(gospel.gabcScore), /Frange esurienti/);
   for (const candidate of gospel.gabcCandidates ?? []) {
     assert.notEqual(candidate.occasion, '3H4', 'it was given the psalter’s Wednesday instead');
   }

@@ -112,4 +112,34 @@ export const getGabcTones: (
   /** The reciting note, and the note a flex falls to from it. */
   toneTenor?: string;
   toneFlex?: string;
+  /** Parsed formula groups, in their original GABC spelling. */
+  tones?: { all: string; open: boolean; accent: boolean }[];
 } = psalmtone.getGabcTones;
+
+/**
+ * Divide a fixed GABC formula at its reciting tenor.
+ *
+ * psalmtone.js knows which opening groups are the intonation; duplicating
+ * that parser here would eventually disagree with it.  Psalm assembly uses
+ * this split to retain those groups on the first sung colon only.
+ */
+export function splitGabcIntonation(gabc: string, clef = 'c4'): { intonation: string; remainder: string } {
+  const parsed = getGabcTones(gabc, undefined, false, clef);
+  const tones = parsed.tones;
+  if (!tones?.length) return { intonation: '', remainder: gabc };
+  // An editor copy can lose an accent marker whose pitch is identical to the
+  // tenor (notably the in-directum tones). jgabc then miscounts some interior
+  // preparations as an intonation. The musical boundary is unambiguous: only
+  // fixed groups before the first open reciting group are opening figures.
+  const count = tones.findIndex(tone => tone.open);
+  if (count <= 0) return { intonation: '', remainder: gabc };
+  return {
+    intonation: tones.slice(0, count).map(tone => tone.all).join(' '),
+    remainder: tones.slice(count).map(tone => tone.all).join(' '),
+  };
+}
+
+/** The same cadence, beginning directly on its reciting tenor. */
+export function gabcWithoutIntonation(gabc: string, clef = 'c4'): string {
+  return splitGabcIntonation(gabc, clef).remainder;
+}

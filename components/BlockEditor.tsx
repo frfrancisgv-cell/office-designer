@@ -595,7 +595,7 @@ export function BlockEditor({
                       const idx = parseInt(e.target.value, 10);
                       if (!isNaN(idx)) {
                         const c = block.gabcCandidates![idx];
-                        updateBlock(block.id, { gabcScore: c.gabc });
+                        updateBlock(block.id, { gabcScore: c.gabc, ...(block.type === 'hymn' ? { fullHymnText: c.text } : {}) });
                       }
                     }}
                   >

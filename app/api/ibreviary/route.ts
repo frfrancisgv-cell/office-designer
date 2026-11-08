@@ -5,7 +5,7 @@ import { Block } from '@/lib/types';
 import { populateGabc, resolveInvitatory, responsoryByCodes, responsoryByOccasion, responsoryByText } from './gabc-lookup';
 import { deriveContext } from './derive-context';
 import { FEAST_CALENDAR } from './constants';
-import { parseBlocks } from './parse-blocks';
+import { parseBlocks, selectDaytimeOffice } from './parse-blocks';
 import { getIBreviarySessions } from '@/lib/ibreviary/session';
 import { propagateTones } from '@/lib/psalm-tones/propagate';
 import { placeGregorianInvitatory } from '@/lib/liturgy/invitatory';
@@ -227,10 +227,15 @@ export async function GET(request: NextRequest) {
     }
 
     const serviceTitle = $('#contenuto .inner h1').text().trim();
+    if (['terce', 'sext', 'none'].includes(hour.toLowerCase())) {
+      selectDaytimeOffice($, hour.toLowerCase() as 'terce' | 'sext' | 'none');
+    }
     let finalBlocks = parseBlocks($, dateText, displayName, serviceTitle);
-    const latinBlocks = latinHtml
-      ? parseBlocks(cheerio.load(latinHtml), '', '', '')
-      : [];
+    const $latin = latinHtml ? cheerio.load(latinHtml) : null;
+    if ($latin && ['terce', 'sext', 'none'].includes(hour.toLowerCase())) {
+      selectDaytimeOffice($latin, hour.toLowerCase() as 'terce' | 'sext' | 'none');
+    }
+    const latinBlocks = $latin ? parseBlocks($latin, '', '', '') : [];
 
     // Call the populateGabc module to attach GABC notation where possible
     //
@@ -264,8 +269,8 @@ export async function GET(request: NextRequest) {
       ctx.liturgicalYear,
       ctx.ferialCode,
       occasionOverride,
-      new Date(dateParam).getUTCDay() === 6,
-      new Date(dateParam).getUTCDay() === 6 && hour.toLowerCase() === 'vespers',
+      ctx.calendar?.isFirstVespers ?? false,
+      ctx.calendar?.isFirstVespers ?? false,
       invCodes,
       withChoice(ctx.hymnCodes),
       withChoice(ctx.antiphonCodes),
@@ -276,7 +281,7 @@ export async function GET(request: NextRequest) {
     // chant belonging to its own common (e.g. Doctors and Pastors).
     injectOcoResponsories(
       enrichedBlocks, hour, occasionOverride, ctx.responsoryCodes,
-      new Date(dateParam).getUTCDay() === 6 && hour.toLowerCase() === 'vespers',
+      ctx.calendar?.isFirstVespers ?? false,
       latinBlocks,
     );
 

@@ -14,6 +14,7 @@ export type BlockType =
 /** A single GABC candidate from OCO / gregobase for user selection */
 export interface GabcCandidate {
   incipit: string;
+  text?: string;
   gabc: string;
   mode?: string;
   office?: string;
@@ -24,6 +25,8 @@ export interface GabcCandidate {
 }
 
 export interface Block {
+  /** Complete Latin hymn, even when the score notates only its first stanza. */
+  fullHymnText?: string;
   id: string;
   type: BlockType;
   content: string;

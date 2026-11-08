@@ -25,7 +25,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import * as cheerio from 'cheerio';
-import { parseBlocks } from './parse-blocks';
+import { parseBlocks, selectDaytimeOffice } from './parse-blocks';
 import { propagateTones } from '@/lib/psalm-tones/propagate';
 
 function laudsBlocks(lang: 'en' | 'la' = 'en') {
@@ -348,5 +348,131 @@ test('the psalmody under such a heading is psalmody, not hymn', () => {
     const rubric = blocks.find((b) => b.content.startsWith(title));
     assert.ok(rubric, `the title "${title}" is missing`);
     assert.equal(rubric.type, 'rubric', `"${title}" came through as ${rubric.type}`);
+  }
+});
+
+test('the combined iBreviary daytime page is split into the requested office', () => {
+  const html = `<div id="contenuto"><div class="inner">
+    <p>Daytime Prayer</p>
+    <p><span class="capolettera_piccolo">INTRODUCTION</span><br><br>Opening
+      <br><br><span class="capolettera_piccolo">HYMN</span><br><br>
+      <span class="rubrica">At Midmorning [Terce]</span><br><br>Terce hymn<br><br>
+      <span class="rubrica">At Midday [Sext]</span><br><br>Sext hymn<br><br>
+      <span class="rubrica">At Midafternoon [None]</span><br><br>None hymn</p>
+    <p><span class="capolettera_piccolo">PSALMODY</span><br><br>
+      <span class="rubrica">Psalm 119:89-96</span><br><br>Psalm text</p>
+    <p><span class="capolettera_piccolo">MIDMORNING</span> <span class="rubrica">[Terce]<br><br>READING<br>Terce ref</span><br><br>Terce reading</p>
+    <p><span class="capolettera_piccolo">MIDDAY</span> <span class="rubrica">[Sext]<br><br>READING<br>Sext ref</span><br><br>Sext reading</p>
+    <p><span class="capolettera_piccolo">MIDAFTERNOON</span> <span class="rubrica">[None]<br><br>READING<br>None ref</span><br><br>None reading</p>
+    <p>******</p>
+  </div></div>`;
+
+  for (const [hour, kept, dropped] of [
+    ['terce', 'Terce', ['Sext', 'None']],
+    ['sext', 'Sext', ['Terce', 'None']],
+    ['none', 'None', ['Terce', 'Sext']],
+  ] as const) {
+    const $ = cheerio.load(html);
+    selectDaytimeOffice($, hour);
+    const text = parseBlocks($, '', '', '').map(block => block.content).join('\n');
+    assert.match(text, new RegExp(`${kept} hymn`));
+    assert.match(text, new RegExp(`${kept} reading`));
+    assert.match(text, /Psalm text/);
+    for (const absent of dropped) {
+      assert.doesNotMatch(text, new RegExp(`${absent} (?:hymn|reading)`));
+    }
+  }
+});
+
+test('a Psalm 119 title containing a paragraph break remains one rubric', () => {
+  const html = `<div id="contenuto"><div class="inner"><p>
+    <span class="capolettera_piccolo">PSALMODY</span><br><br>
+    <span class="antifona">Ant. Teach me your commands.</span><br><br>
+    <span class="rubrica">Psalm 119:57-64<br>VIII (Heth)<br><br>A meditation on God's law</span><br><br>
+    <em>This is my commandment</em> (John 15:12).<br><br>
+    My part, I have resolved, O Lord, <span class="rubrica">*</span><br>is to obey your word.
+  </p></div></div>`;
+  const blocks = propagateTones(parseBlocks(cheerio.load(html), '', '', 'terce'));
+  const psalms = blocks.filter(block => block.type === 'psalm');
+
+  assert.equal(psalms.length, 1);
+  assert.equal(psalms[0].psalmNumber, '119');
+  assert.match(psalms[0].content, /^My part, I have resolved/);
+  assert.ok(blocks.some(block => block.type === 'rubric' && /A meditation/.test(block.content)));
+});
+
+test('a styled break still separates an antiphon from its psalm title', () => {
+  const html = `<div id="contenuto"><div class="inner"><p>
+    <span class="capolettera_piccolo">PSALMODY</span><br><br>
+    <span class="rubrica">Ant. 1</span> Praise the Lord.<br><br class="rubrica">
+    <span class="rubrica">Psalm 118<br>Song of joy for salvation</span><br><br>
+    <em>The stone rejected by the builders</em> (Acts 4:11).<br><br>
+    Give thanks to the Lord, <span class="rubrica">*</span><br>for his love endures for ever.
+  </p></div></div>`;
+  const blocks = propagateTones(parseBlocks(cheerio.load(html), '', '', 'lauds'));
+  const psalm = blocks.find(block => block.type === 'psalm');
+
+  assert.equal(psalm?.psalmNumber, '118');
+  assert.equal(blocks.find(block => block.type === 'antiphon')?.content, 'Praise the Lord.');
+});
+
+test('a prayer inside psalmody is not counted as another psalm', () => {
+  const html = `<div id="contenuto"><div class="inner">
+    <p><span class="capolettera_piccolo">PSALMODY</span><br><br>
+      <span class="rubrica">Psalm 9A</span><br><br>I will praise you, Lord.<br><br>
+      <span class="rubrica">Psalm Prayer</span><br><br>Prayer text</p>
+    <p><span class="capolettera_piccolo">READINGS</span></p>
+  </div></div>`;
+  const blocks = parseBlocks(cheerio.load(html), '', '', 'readings');
+  assert.equal(blocks.filter(item => item.type === 'psalm').length, 1);
+  assert.equal(blocks.filter(item => item.type === 'psalm-prayer').length, 1);
+});
+
+test('the Readings versicle after psalmody is not counted as a fourth psalm', () => {
+  const html = `<div id="contenuto"><div class="inner">
+    <p><span class="capolettera_piccolo">PSALMODY</span><br><br>
+      <span class="antifona">Ant. Third antiphon</span><br><br>
+      <span class="rubrica">III</span><br><br>Blessed be the Lord.<br><br>
+      <span class="antifona">Ant. Third antiphon</span><br><br>
+      Give me insight, Lord, to know your will.<br>— Then I will cherish it with all my heart.</p>
+    <p><span class="capolettera_piccolo">READINGS</span></p>
+  </div></div>`;
+  const blocks = parseBlocks(cheerio.load(html), '', '', 'readings');
+  assert.equal(blocks.filter(item => item.type === 'psalm').length, 1);
+  assert.ok(blocks.some(item => item.type === 'text' && /Give me insight/.test(item.content)));
+});
+
+test('a solemnity daytime office keeps one complementary psalmody and its common introduction', () => {
+  const paragraph = (label: string, first: string, middle: string, last: string, prefix = '') => `
+    <p>${prefix}<span class="capolettera_piccolo">${label}</span><br><br>
+      <span class="capolettera_piccolo">HYMN</span><br><br>${label} hymn<br><br>
+      <span class="antifona">Ant. One antiphon</span><br><br>
+      <span class="rubrica">Psalm ${first}</span><br><br>${first} text<br><br>
+      <span class="rubrica">[Psalm 129, below, may be used in place of this psalm]<br>Psalm ${middle}<br>Default title</span><br><br>${middle} default text<br><br>
+      <span class="rubrica">Or:<br>Psalm 129<br>Optional title</span><br><br>129 optional text<br><br>
+      <span class="rubrica">Psalm ${last}</span><br><br>${last} text<br><br>
+      <span class="rubrica">READING</span><br><br>${label} reading</p>`;
+  const html = `<div id="contenuto"><div class="inner">
+    ${paragraph('MIDMORNING', '120', '121', '122', '<span class="capolettera_piccolo">INTRODUCTION</span><br><br>Opening<br><br>')}
+    ${paragraph('MIDDAY', '123', '124', '125')}
+    ${paragraph('MIDAFTERNOON', '126', '127', '128')}
+    <p>******</p>
+  </div></div>`;
+
+  for (const [hour, expected] of [
+    ['terce', ['120', '121', '122']],
+    ['sext', ['123', '124', '125']],
+    ['none', ['126', '127', '128']],
+  ] as const) {
+    const $ = cheerio.load(html);
+    selectDaytimeOffice($, hour);
+    const blocks = propagateTones(parseBlocks($, '', '', ''));
+    const allText = blocks.map(block => block.content).join('\n');
+    const titles = blocks.filter(block => block.type === 'rubric' && /^Psalm \d+/.test(block.content))
+      .map(block => block.content.match(/^Psalm (\d+)/)?.[1]);
+    assert.match(allText, /Opening/, `${hour}: common introduction was lost`);
+    assert.doesNotMatch(allText, /129 optional text/, `${hour}: optional psalm survived`);
+    assert.deepEqual(titles, [...expected]);
+    assert.deepEqual(blocks.filter(block => block.type === 'psalm').map(block => block.psalmNumber), [...expected]);
   }
 });

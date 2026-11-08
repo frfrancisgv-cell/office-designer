@@ -111,18 +111,18 @@ function loadNovaVulgata(): Map<number, NovaVulgataVerse[]> {
   return (novaVulgata = parsed);
 }
 
-/** Parse "1-8", "7-14" or "5" into a predicate over verse numbers. */
+/** Parse "1-8", "5", or a discontiguous "1-3,9-12" selection. */
 function verseFilter(verses?: string): ((num: number) => boolean) | null {
   if (!verses) return null;
-  const range = verses.trim().match(/^(\d+)\s*[-–]\s*(\d+)$/);
-  if (range) {
-    const from = Number(range[1]);
-    const to = Number(range[2]);
-    return (num) => num >= from && num <= to;
-  }
-  const single = verses.trim().match(/^\d+$/);
-  if (single) return (num) => num === Number(verses.trim());
-  return null;
+  const ranges = verses.trim().split(/\s*[,;]\s*/).map(part => {
+    const match = part.match(/^(\d+)\s*(?:[-–]\s*(\d+))?$/);
+    if (!match) return null;
+    const from = Number(match[1]);
+    const to = match[2] === undefined ? from : Number(match[2]);
+    return to < from ? null : { from, to };
+  });
+  if (!ranges.length || ranges.some(range => !range)) return null;
+  return (num) => ranges.some(range => range !== null && num >= range.from && num <= range.to);
 }
 
 function getNovaVulgataPsalmText(id: number | string, verses?: string): string | null {
@@ -186,45 +186,6 @@ const OT_CANTICLE_FILES: Record<number, string> = {
   57: 'Canticum Habacuc.txt',                  // Hab 3
 };
 
-/**
- * The four-week psalter's canticle slot → the Abbey canticle it stands for.
- *
- * `psalter-schema.ts` numbers the Old Testament canticles by their place in
- * the Lauds cycle, one to twenty-four; the Abbey files number all fifty-eight
- * of its canticles straight through. The two have nothing to do with each
- * other, and an "OT 4" from the offline psalter and an "OT 4" read off an
- * imported rubric are different canticles — Judith 16 and Deuteronomy 32.
- *
- * Every pairing below is the one the slot already had: it is read off the
- * Latin file each slot was mapped to, not chosen afresh. Slots absent here
- * had no Latin text before and still have none.
- *
- * The slots this leaves out are the ones whose English is wrong today, since
- * the engine hands its slot number straight to the Abbey index: slot 1 asks
- * for the Benedicite and is given Exodus 15. Putting that right means saying
- * which canticle each of the twenty-four slots is, which is a question for
- * the psalter, not for this table.
- */
-const SLOT_TO_ABBEY: Record<number, number> = {
-  1: 54, 2: 9, 3: 10, 4: 14, 5: 30, 6: 57, 7: 4, 8: 54, 9: 35,
-  11: 8, 12: 57, 15: 37, 16: 37, 17: 38, 19: 38, 20: 51, 24: 51,
-
-  // These five have no Latin file; the pairing is read off the citation the
-  // slot itself prints as its title, which is the same citation the Abbey
-  // files the canticle under.
-  13: 28,  // Is 2:2-5
-  14: 31,  // Is 26:9  — the Abbey's Is 26:1-4, 7-9, 12
-  18: 19,  // Wis 9:10 — the Abbey's Wis 9:1-6, 9-11
-  21: 42,  // Is 61:10 — the Abbey's Is 61:10-62:5
-  22: 45,  // Is 66    — the Abbey's Is 66:10-14a
-
-  // Slots 10 and 23 are left out on purpose. Slot 10 says "Is 1", and there
-  // is no canticle of Isaiah 1 in the Abbey or in the office; slot 23 says
-  // nothing at all. Both print the Abbey canticle that happens to share their
-  // number, which is the wrong text, and neither can be put right from what
-  // the schema records.
-};
-
 /** The Benedicite carries its own ending and must not take the Gloria Patri. */
 const SELF_CLOSING = new Set(['Canticum Trium puerorum.txt']);
 
@@ -241,14 +202,6 @@ export function getLatinCanticleText(kind: 'ot' | 'nt', num: number): string | n
   if (!filename) return null;
   const text = readJgabc(filename);
   return SELF_CLOSING.has(filename) ? text : withDoxology(text);
-}
-
-/**
- * The Abbey canticle a four-week psalter slot stands for, or null when the
- * pairing is not on record and the slot can only speak for itself.
- */
-export function abbeyNumberForSlot(slot: number): number | null {
-  return SLOT_TO_ABBEY[slot] ?? null;
 }
 
 const GOSPEL_CANTICLE_FILES: Record<string, string> = {

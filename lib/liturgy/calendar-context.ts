@@ -43,6 +43,8 @@ export interface LiturgicalContext {
   /** How many saints the celebration names; 'many' for an unnumbered group. */
   saintCount: number | 'many';
   isSanctoral: boolean;
+  /** Which Vespers governs this evening (also used by Compline). */
+  vespersKind: 'first' | 'second' | 'ordinary';
   isFirstVespers: boolean;
   ferialOccasionCode: string;
   properOccasionCode: string | null;
@@ -61,6 +63,92 @@ export interface Observance {
 }
 
 const DAY_MS = 86_400_000;
+
+/**
+ * Romcal's precedence order, copied in the order exposed by
+ * `Romcal.PRECEDENCES`.  A lower index outranks a higher one.  Evening
+ * precedence cannot be inferred from `rank`: an Advent Sunday and an
+ * Ordinary Time Sunday are both `SUNDAY`, but the former outranks a general
+ * solemnity while the latter yields to it.
+ */
+const PRECEDENCE_ORDER = [
+  'TRIDUUM_1',
+  'PROPER_OF_TIME_SOLEMNITY_2',
+  'PRIVILEGED_SUNDAY_2',
+  'ASH_WEDNESDAY_2',
+  'WEEKDAY_OF_HOLY_WEEK_2',
+  'WEEKDAY_OF_EASTER_OCTAVE_2',
+  'GENERAL_SOLEMNITY_3',
+  'COMMEMORATION_OF_ALL_THE_FAITHFUL_DEPARTED_3',
+  'PROPER_SOLEMNITY__PRINCIPAL_PATRON_4A',
+  'PROPER_SOLEMNITY__DEDICATION_OF_THE_OWN_CHURCH_4B',
+  'PROPER_SOLEMNITY__TITLE_OF_THE_OWN_CHURCH_4C',
+  'PROPER_SOLEMNITY__TITLE_OR_FOUNDER_OR_PRIMARY_PATRON_OF_A_RELIGIOUS_ORG_4D',
+  'GENERAL_LORD_FEAST_5',
+  'UNPRIVILEGED_SUNDAY_6',
+  'GENERAL_FEAST_7',
+  'PROPER_FEAST__PRINCIPAL_PATRON_OF_A_DIOCESE_8A',
+  'PROPER_FEAST__DEDICATION_OF_THE_CATHEDRAL_CHURCH_8B',
+  'PROPER_FEAST__PRINCIPAL_PATRON_OF_A_REGION_8C',
+  'PROPER_SOLEMNITY__TITLE_OR_FOUNDER_OR_PRIMARY_PATRON_OF_A_RELIGIOUS_ORG_8D',
+  'PROPER_FEAST__TO_AN_INDIVIDUAL_CHURCH_8E',
+  'PROPER_FEAST_8F',
+  'PRIVILEGED_WEEKDAY_9',
+  'GENERAL_MEMORIAL_10',
+  'PROPER_MEMORIAL__SECOND_PATRON_11A',
+  'PROPER_MEMORIAL_11B',
+  'OPTIONAL_MEMORIAL_12',
+  'WEEKDAY_13',
+] as const;
+
+function precedenceIndex(precedence: string): number {
+  const index = PRECEDENCE_ORDER.indexOf(precedence as typeof PRECEDENCE_ORDER[number]);
+  return index < 0 ? Number.MAX_SAFE_INTEGER : index;
+}
+
+/**
+ * Sundays and solemnities begin with First Vespers. A feast of the Lord does
+ * too when it actually falls on Sunday (GILH 225); the same feast on a
+ * weekday has only its one evening office.
+ */
+function hasFirstVespers(day: LiturgicalDay, date: Date): boolean {
+  return day.rank === 'SUNDAY'
+    || day.rank === 'SOLEMNITY'
+    || (day.rank === 'FEAST'
+      && day.precedence === 'GENERAL_LORD_FEAST_5'
+      && date.getUTCDay() === 0);
+}
+
+interface EveningResolution {
+  celebrationDate: Date;
+  day: LiturgicalDay;
+  kind: 'first' | 'second' | 'ordinary';
+}
+
+/**
+ * Apply the General Norms' evening collision rule.  The coming celebration
+ * may claim First Vespers only when it actually has First Vespers, and it wins
+ * over today's Second Vespers only at higher precedence.  At equal precedence
+ * the current celebration keeps its Second Vespers.
+ */
+async function resolveEvening(date: Date): Promise<EveningResolution> {
+  const tomorrow = addDays(date, 1);
+  const [today, next] = await Promise.all([
+    dayFor(date).then(days => days[0]),
+    dayFor(tomorrow).then(days => days[0]),
+  ]);
+
+  if (!hasFirstVespers(next, tomorrow)) {
+    return { celebrationDate: date, day: today, kind: hasFirstVespers(today, date) ? 'second' : 'ordinary' };
+  }
+
+  const todayHasSecondVespers = hasFirstVespers(today, date);
+  const nextWins = !todayHasSecondVespers
+    || precedenceIndex(next.precedence) < precedenceIndex(today.precedence);
+  return nextWins
+    ? { celebrationDate: tomorrow, day: next, kind: 'first' }
+    : { celebrationDate: date, day: today, kind: 'second' };
+}
 
 /**
  * romcal computes a whole liturgical year per call, so one instance per locale
@@ -156,24 +244,37 @@ function saintCountOf(day: LiturgicalDay): number | 'many' {
   );
 }
 
-function ferialCode(season: LiturgicalContext['season'], week: number | null, psalterWeek: number, day: number): string {
-  if (season === 'advent') return `${week || psalterWeek}A${day}`;
-  if (season === 'lent') return `${week || psalterWeek}Q${day}`;
-  if (season === 'easter') return `${week || 1}P${day}`;
-  return `${psalterWeek}H${day}`;
+function ferialCode(
+  season: LiturgicalContext['season'], week: number | null, psalterWeek: number,
+  feria: number, date: Date,
+): string {
+  if (season === 'advent') {
+    const month = date.getUTCMonth() + 1;
+    const day = date.getUTCDate();
+    if (month === 12 && day >= 17) return `A-${day}/12`;
+    return `${week || psalterWeek}A${feria}`;
+  }
+  if (season === 'lent') return `${week || psalterWeek}Q${feria}`;
+  if (season === 'easter') return `${week || 1}P${feria}`;
+  return `${psalterWeek}H${feria}`;
 }
 
 /**
- * Resolve the observed celebration through romcal. Saturday Vespers is resolved
- * against Sunday because it is ordinarily the Sunday's First Vespers.
+ * Resolve the observed celebration through romcal. Vespers and Compline use
+ * the evening precedence rule, so this covers Sundays, solemnities on any
+ * weekday, and collisions between two celebrations with evening offices.
  */
 export async function getLiturgicalContext(date: Date, hour: OfficeHour): Promise<LiturgicalContext> {
-  const isFirstVespers = hour === 'vespers' && date.getUTCDay() === 6;
-  const celebrationDate = isFirstVespers ? addDays(date, 1) : date;
-  const [day, latinDay] = await Promise.all([
-    dayFor(celebrationDate, 'en').then(days => days[0]),
-    dayFor(celebrationDate, 'la').then(days => days[0]),
-  ]);
+  const evening = hour === 'vespers' || hour === 'compline'
+    ? await resolveEvening(date)
+    : null;
+  const celebrationDate = evening?.celebrationDate ?? date;
+  const day: LiturgicalDay = evening
+    ? evening.day
+    : (await dayFor(celebrationDate, 'en'))[0]!;
+  const latinDay: LiturgicalDay = (await dayFor(celebrationDate, 'la'))[0]!;
+  const vespersKind = evening?.kind ?? 'ordinary';
+  const isFirstVespers = vespersKind === 'first';
 
   const season = seasonOf(day);
   const rank = rankOf(day.rank);
@@ -200,8 +301,9 @@ export async function getLiturgicalContext(date: Date, hour: OfficeHour): Promis
     commons: (day.commonsDef as string[]).filter(common => common !== 'None'),
     saintCount: saintCountOf(day),
     isSanctoral,
+    vespersKind,
     isFirstVespers,
-    ferialOccasionCode: ferialCode(season, seasonWeek, psalterWeek, ocoDay),
+    ferialOccasionCode: ferialCode(season, seasonWeek, psalterWeek, ocoDay, celebrationDate),
     properOccasionCode: isSanctoral && (rank === 'SOLEMNITY' || rank === 'FEAST' || rank === 'MEMORIAL') ? dateCode : null,
   };
 }
@@ -242,12 +344,17 @@ export function getCommonOccasionCode(context: Pick<LiturgicalContext, 'commons'
   const commons = new Set(context.commons);
   const titles = new Set(context.titles);
   const has = (...names: string[]) => names.some(name => commons.has(name) || titles.has(name));
+  // Romcal also has compound title enums such as THE_FIRST_MARTYR. Matching
+  // enum tokens is stable calendar metadata; matching translated display
+  // names is not.
+  const titleHas = (token: string) => context.titles
+    .some(title => title.split('_').includes(token));
 
   if (has('DoctorsOfTheChurch', 'DOCTOR_OF_THE_CHURCH')) return 'Doct';
   if (has('APOSTLE', 'EVANGELIST')) return 'Ap';
   if (has('BlessedVirginMary')) return 'BMV';
   if (has('Virgins', 'VirginMartyrs', 'VIRGIN')) return 'Virg';
-  if (has('Martyrs', 'MissionaryMartyrs', 'WomanMartyrs', 'MARTYR')) {
+  if (has('Martyrs', 'MissionaryMartyrs', 'WomanMartyrs', 'MARTYR') || titleHas('MARTYR')) {
     const several = context.saintCount === 'many' || context.saintCount > 1;
     return several ? 'PlM' : 'UnM';
   }
@@ -502,7 +609,8 @@ function hymnCommonCodes(
  */
 export function hymnOccasionCodes(
   context: Pick<LiturgicalContext, 'season' | 'seasonWeek' | 'psalterWeek' | 'key' | 'rank'
-    | 'celebrationDate' | 'commons' | 'titles' | 'saintCount' | 'properOccasionCode'>,
+    | 'celebrationDate' | 'commons' | 'titles' | 'saintCount' | 'properOccasionCode'
+    | 'vespersKind'>,
   hour: OfficeHour,
 ): string[] {
   const date = context.celebrationDate;
@@ -512,11 +620,7 @@ export function hymnOccasionCodes(
   const isSunday = feria === 1;
   const little = hour === 'terce' || hour === 'sext' || hour === 'none';
   const short = little || hour === 'compline';
-  // Compline on a Saturday follows the Sunday's First Vespers — the book files
-  // it under "Post I Vesperas dominicæ et sollemnitatum" — so it belongs to the
-  // week that has just begun, not the one ending. `getLiturgicalContext` makes
-  // that shift for Vespers and not for Compline, so it is made here.
-  const week = hour === 'compline' && feria === 7 ? context.psalterWeek + 1 : context.psalterWeek;
+  const week = context.psalterWeek;
   const pair = week % 2 === 1 ? '1.3' : '2.4';
   const rankCode = context.rank === 'SOLEMNITY' ? 'soll.'
     : context.rank === 'FEAST' ? 'fest.' : context.rank === 'MEMORIAL' ? 'mem.' : null;
@@ -527,7 +631,7 @@ export function hymnOccasionCodes(
   // the rest of the week — and Compline's "rest of the week" stops at Friday,
   // Saturday night being the Sunday's First Vespers.
   const ferialCodes = short
-    ? (isSunday || (hour === 'compline' && feria === 7) ? [`${pair}H1`]
+    ? (isSunday || (hour === 'compline' && context.vespersKind !== 'ordinary') ? [`${pair}H1`]
       : little ? [`${pair}H2-7`]
       : [`${pair}H2-6`])
     : [`${pair}H${feria}`];
@@ -544,6 +648,7 @@ export function hymnOccasionCodes(
           ...(month === 12 && day === 25 ? ['N'] : []),
           ...(month === 1 && day === 1 ? ['N-1/1'] : []),
           afterEpiphany ? 'N post Ep' : 'N ante Ep',
+          ...(!afterEpiphany ? ['N'] : []),
         ];
       }
       case 'lent': {
@@ -657,7 +762,7 @@ function antiphonCommonCodes(
 export function antiphonOccasionCodes(
   context: Pick<LiturgicalContext, 'season' | 'seasonWeek' | 'psalterWeek' | 'key' | 'rank'
     | 'celebrationDate' | 'commons' | 'titles' | 'saintCount' | 'properOccasionCode'
-    | 'ferialOccasionCode'>,
+    | 'ferialOccasionCode' | 'vespersKind'>,
   hour: OfficeHour,
 ): string[] {
   const date = context.celebrationDate;
@@ -679,8 +784,8 @@ export function antiphonOccasionCodes(
     // nothing at all, which left Compline blank for the whole of Lent, Advent
     // and Easter.
     return [
-      `${context.psalterWeek}H${feria}`,
-      ...(context.season === 'easter' ? ['2-7P', 'Dom&TP', 'fer TpA'] : []),
+      ...(context.season === 'easter' ? ['2-7P'] : []),
+      `${context.psalterWeek}H${context.vespersKind === 'first' ? 7 : context.vespersKind === 'second' ? 1 : feria}`,
     ];
   }
 
@@ -723,6 +828,7 @@ export function antiphonOccasionCodes(
         const octave = week === 1;
         return [
           context.ferialOccasionCode,
+          ...(week === 7 && isSunday && hour !== 'readings' ? ['3P1'] : []),
           ...(octave ? ['1P'] : []),
           ...(little ? ['2-7P'] : [`2-7P${feria}`, '2-7P2-7', ...(isSunday ? [] : ['2-6P2-6'])]),
         ];
