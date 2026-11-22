@@ -35,3 +35,5 @@ tsconfig.tsbuildinfo
 .next-oco-release/
 
 .next-releases/
+
+*.bak
