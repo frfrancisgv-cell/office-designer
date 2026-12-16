@@ -2,7 +2,7 @@
  * OCO's `Mode` column → the tone the psalms under that antiphon are sung to.
  *
  * The table in `mode-map.ts` is the user's, and its measure is what it reaches
- * over the real index: 2531 of `IDX_ANT.csv`'s 2813 antiphons — 90.0%. The
+ * over the real index: 2755 of `IDX_ANT.csv`'s 2813 antiphons — 97.9%. The
  * first test pins that number, because a table that quietly stops reaching a
  * family of modes looks exactly like a table that never did.
  *
