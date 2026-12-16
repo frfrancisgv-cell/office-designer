@@ -80,7 +80,19 @@ export function splitInvitatoryTone(gabc: string): string[] {
   }
   const tail = gabc.slice(start).trim();
   if (tail) pieces.push(tail);
-  return pieces;
+  // Each piece is a score of its own: it opens with the clef in effect where it
+  // begins (only the first has one; Gregorio set the others in its default c3,
+  // a line off for a tone in c4), and not with the line break that followed
+  // the bar («(Z-)», which Gregorio refuses on a first syllable).
+  const CLEF = /\((?:[cf]b?[1-5])\)/g;
+  let clef = '';
+  return pieces.map((piece) => {
+    let body = piece.replace(/^(?:\(\s*[Zz][-+]?\s*\)\s*)+/, '');
+    if (clef && !/^\(\s*[cf]b?[1-5]\s*\)/.test(body)) body = `${clef} ${body}`;
+    const clefs = piece.match(CLEF);
+    if (clefs) clef = clefs[clefs.length - 1];
+    return body;
+  });
 }
 
 /**

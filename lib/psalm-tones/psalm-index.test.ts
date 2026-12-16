@@ -80,7 +80,9 @@ test('a rendered psalm is its file again, strophes and all', () => {
       .join('\n\n');
     if (expected !== entry.rawText) wrong.push(key);
   }
-  assert.deepEqual(wrong, []);
+  // Four canticles differ from their files by the misprints mended as they are read
+  // (TEXT_MISPRINTS: Ex 15, Dt 32, Tb 13, Wis 9).
+  assert.deepEqual(wrong, ['ot-11', 'ot-19', 'ot-2', 'ot-5']);
 });
 
 test('the lone refrains go: the Hallel\'s Alleluia and NT 7\'s response', () => {
@@ -235,4 +237,13 @@ test('the strophes of Psalm 119 join in the order they are prayed', () => {
   assert.equal(whole.rawText.split(whole.doxology).length - 1, 1, 'one doxology per psalm');
   assert.equal(whole.verses[0].num, 1);
   assert.equal(whole.verses[whole.verses.length - 1].num, 176);
+});
+
+test("the Grail's «* * *» takes no part in the chanting (Psalm 24)", async () => {
+  const { getPsalmText, chantMarkedStrophes, unmarkChantLines } = await import('./psalm-index');
+  const entry = getPsalmText(24, 'grail', '1-10')!;
+  const marked = chantMarkedStrophes(entry.verses).join('\n\n');
+  assert.ok(marked.includes('\n* * *\n') || /^\* \* \*$/m.test(marked));
+  assert.doesNotMatch(marked, /^\* \* \* [*†]$/m);
+  assert.equal(unmarkChantLines('* * *\nthe kíng of glóry! *'), '* * *\nthe kíng of glóry!');
 });

@@ -672,7 +672,9 @@ export function hymnOccasionCodes(
         if (hour === 'compline') return ['PC'];
         if (little) return ['P', 'TP'];
         return [
-          ...(afterAscension ? ['Pent P post Asc'] : []),
+          // From the Ascension to Pentecost: Veni, creator at Vespers, the Ascension's
+          // hymns at the Office of Readings and Lauds (Liturgia Horarum II, «Post Ascensionem Domini»).
+          ...(afterAscension ? ['Pent P post Asc', 'Asc'] : []),
           'P ante Asc', 'P2-7 ante Asc', 'P2-6 ante Asc',
         ];
       }

@@ -121,23 +121,91 @@ export function normaliseMode(raw: string): string {
  */
 const OCO_MODE = /^([1-8])(\*{0,2})(?:-[1-8])?([a-z])?(\d)?$/;
 
-/** The jgabc half: a tone key and a termination code the tone actually has. */
-function jgabcFor(base: string, starred: boolean, letter: string, serial: string) {
-  // The starred modes of the Antiphonale are jgabc's "N. alt", but only where
-  // that tone carries the termination asked for: `4*c` and `4*a` are "4. alt"
-  // c and A, while `4*e` has no alt form and is sung as plain mode 4 E.
-  //
-  // The alt tone is reached without a star too, when the plain tone has no
-  // such termination and the alt one does. That is what makes bare `4a` — the
-  // user's "4 alt A" — sing 4.alt A rather than falling back to 4.g, and it
-  // is the same reading the `english` table already takes of that row.
-  const alt = `${base}. alt`;
-  const plain = `${base}.`;
-  const wanted = (letter + serial).toLowerCase();
-  const has = (tone: string) => Boolean(PSALM_TONES[tone])
-    && getVariants(tone).some(v => v.toLowerCase() === wanted);
-  const jgabcTone = (starred || !has(plain)) && has(alt) ? alt : plain;
+/** A c-clef puts do on line N, an f-clef fa — three steps below do — there. */
+function doIndex(clef: string): number | null {
+  const m = clef.match(/^([cf])b?([1-4])$/);
+  if (!m) return null;
+  return 2 * Number(m[2]) + 1 + (m[1] === 'f' ? 3 : 0);
+}
 
+/** A note's height in steps above its clef's do, so two clefs can be compared. */
+function stepAboveDo(note: string, clef: string): number | null {
+  const at = doIndex(clef);
+  return at === null ? null : note.toLowerCase().charCodeAt(0) - 97 - at;
+}
+
+/**
+ * Where the antiphon's own psalm-tone ending, its printed *Euouae*, recites.
+ *
+ * The first syllable of *sǽculórum* falls before every tone's cadence, so it
+ * is sung on the reciting note — c for tone 3 as the Liber Usualis has it, b
+ * for the older tone 3 the newer Solesmes books restored. The mode letter
+ * (`3a`) is the same for both; only the score says which one the antiphon
+ * was written to. `null` where the score prints no Euouae or no clef before it.
+ */
+export function euouaeTenor(gabc: string | undefined | null): number | null {
+  if (!gabc) return null;
+  const euouae = [...gabc.matchAll(/E\(([a-m])[^)]*\)\s*u\([^)]*\)\s*o\([^)]*\)\s*u\([^)]*\)\s*a\([^)]*\)\s*e\.?\([^)]*\)/gi)].pop();
+  if (!euouae || euouae.index === undefined) return null;
+  const clef = [...gabc.slice(0, euouae.index).matchAll(/\(([cf]b?[1-4])\)/g)].pop();
+  return clef ? stepAboveDo(euouae[1], clef[1]) : null;
+}
+
+/**
+ * The termination an antiphon's own printed *Euouae* sings, as a jgabc formula.
+ *
+ * The six syllables are «sǽ-cu-ló-rum. A-men»: the last accent of the ending
+ * falls on «A», and «ló» carries an accent of its own where it is set higher
+ * than «cu» and «rum» on both sides (tones 3, 5 and 7); otherwise the notes
+ * between the reciting note and «A» are preparatory. Every termination in
+ * tone-data.ts reads back so from the Euouae printed under its antiphons. It
+ * gives the endings jgabc does not carry: the Antiphonale's 4*e and 2*, which
+ * were pointed to plain 4 E and 2 with their preparatory syllables misplaced.
+ * `null` where the score prints no Euouae, or one that does not recite.
+ */
+export function euouaeTermination(gabc: string | undefined | null): string | null {
+  if (!gabc) return null;
+  const m = [...gabc.matchAll(/E\(([^)]*)\)\s*u\(([^)]*)\)\s*o\(([^)]*)\)\s*u\(([^)]*)\)\s*a\(([^)]*)\)\s*e\.?\(([^)]*)\)/gi)].pop();
+  if (!m) return null;
+  const syl = m.slice(1, 7).map((n) => n.replace(/[a-m][xy#]/g, '').replace(/[^a-mA-Mvo~]/g, ''));
+  if (syl.some((n) => !/[a-mA-M]/.test(n)) || !/^[a-m]$/.test(syl[0])) return null;
+  const pitch = (n: string) => n.match(/[a-mA-M]/)![0].toLowerCase();
+  const at = (n: string) => pitch(n).charCodeAt(0);
+  const [tenor, cu, lo, rum, a, men] = syl;
+  if (at(lo) > at(cu) && at(lo) > at(rum)) {
+    const prep = cu === tenor ? '' : `${cu} `;
+    return `${tenor}r ${prep}'${lo} ${pitch(rum)}r '${a} ${pitch(men)}r ${men}.`;
+  }
+  const preps = [cu, lo, rum];
+  while (preps.length && preps[0] === tenor) preps.shift();
+  return `${tenor}r ${preps.map((n) => `${n} `).join('')}'${a} ${pitch(men)}r ${men}.`;
+}
+
+/** The note a tone's termination recites on, in steps above its clef's do. */
+function terminationTenor(tone: string, variant: string): number | null {
+  const spec = PSALM_TONES[tone];
+  const formula = spec?.terminations ? spec.terminations[variant] : spec?.termination;
+  const note = formula?.match(/[a-m]/);
+  return note && spec ? stepAboveDo(note[0], spec.clef) : null;
+}
+
+/** The jgabc half: a tone key and a termination code the tone actually has. */
+function jgabcFor(base: string, starred: boolean, letter: string, serial: string, tenor: number | null = null) {
+  const chosen = jgabcForTone(base, starred, letter, serial);
+  if (tenor === null) return chosen;
+  // The antiquo form of a tone, where the antiphon's Euouae recites where it
+  // does and the modern form's does not: OCO's Salva nos, Dómine is written
+  // `3a` and ends on b, which is 3. antiquo a, not 3. a.
+  const antiquo = chosen.jgabcTone.replace(/^(\d)\./, '$1. antiquo');
+  if (antiquo === chosen.jgabcTone || !PSALM_TONES[antiquo]) return chosen;
+  if (terminationTenor(chosen.jgabcTone, chosen.jgabcVariant) === tenor) return chosen;
+  const old = pickVariant(antiquo, letter, serial);
+  return terminationTenor(antiquo, old.jgabcVariant) === tenor ? old : chosen;
+}
+
+/** A termination code `tone` has: the one asked for, or the nearest to it. */
+function pickVariant(jgabcTone: string, letter: string, serial: string) {
+  const wanted = (letter + serial).toLowerCase();
   const variants = getVariants(jgabcTone);
   if (variants.length === 1 && variants[0] === '') {
     // One termination and no code for it — modes 2, 5 and 6.
@@ -154,6 +222,24 @@ function jgabcFor(base: string, starred: boolean, letter: string, serial: string
   };
 }
 
+function jgabcForTone(base: string, starred: boolean, letter: string, serial: string) {
+  // The starred modes of the Antiphonale are jgabc's "N. alt", but only where
+  // that tone carries the termination asked for: `4*c` and `4*a` are "4. alt"
+  // c and A, while `4*e` has no alt form and is sung as plain mode 4 E.
+  //
+  // The alt tone is reached without a star too, when the plain tone has no
+  // such termination and the alt one does. That is what makes bare `4a` — the
+  // user's "4 alt A" — sing 4.alt A rather than falling back to 4.g, and it
+  // is the same reading the `english` table already takes of that row.
+  const alt = `${base}. alt`;
+  const plain = `${base}.`;
+  const wanted = (letter + serial).toLowerCase();
+  const has = (tone: string) => Boolean(PSALM_TONES[tone])
+    && getVariants(tone).some(v => v.toLowerCase() === wanted);
+  const jgabcTone = (starred || !has(plain)) && has(alt) ? alt : plain;
+  return pickVariant(jgabcTone, letter, serial);
+}
+
 /**
  * The tone an antiphon's recorded mode calls for, or the reason there is none.
  *
@@ -161,7 +247,11 @@ function jgabcFor(base: string, starred: boolean, letter: string, serial: string
  * refusals are the measure of this table: a silent fall-through to tone 1
  * would make an unmapped mode look like a decision.
  */
-export function resolveToneFromMode(rawMode: string | undefined | null): ToneResolution {
+export function resolveToneFromMode(
+  rawMode: string | undefined | null,
+  /** The antiphon's score, whose Euouae can tell a tone from its antiquo form. */
+  antiphonGabc?: string | null,
+): ToneResolution {
   const mode = (rawMode ?? '').trim();
   if (!mode) return { ok: false, mode, reason: 'no mode recorded' };
 
@@ -212,7 +302,7 @@ export function resolveToneFromMode(rawMode: string | undefined | null): ToneRes
     ok: true,
     mode,
     tone: {
-      ...jgabcFor(base, starred, letter, serial),
+      ...jgabcFor(base, starred, letter, serial, euouaeTenor(antiphonGabc)),
       lypsFamily: 'english', lypsMode, lypsVariation,
     },
   };

@@ -12,7 +12,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { resolveCanticleKey } from './canticle-refs';
+import { resolveCanticleKey, vigilCanticleVerses } from './canticle-refs';
 import { getCanticleText } from '../psalm-tones/psalm-index';
 
 test('the New Testament canticles of Vespers, as English prints them', () => {
@@ -95,4 +95,32 @@ test('every key the resolver returns names a canticle on file', () => {
     assert.ok(entry, `${ref} → ${key}, which is not in the Abbey index`);
     assert.ok(entry.rawText.length > 80, `${ref} → ${key} is suspiciously short`);
   }
+});
+
+test('Tobit as the Latin office abbreviates it', () => {
+  assert.equal(resolveCanticleKey('Tb 13, 2-8'), 'OT 10');
+  assert.equal(resolveCanticleKey('Tb 13, 8-11. 13-14ab. 15-16ab'), 'OT 12');
+});
+
+test('the numbered canticles of the Sunday vigils', () => {
+  const cases: [string, string][] = [
+    ['I Is 12, 1-6', 'OT 30'],
+    ['II 1 Sam 2, 1-5', 'OT 8'],
+    ['III 1 Sam 2, 6-10', 'OT 8'],
+    ['III Eccli 39, 17-21', 'OT 27'],
+    ['I Is 61, 10 — 62, 3', 'OT 42'],
+    ['I Tb 13, 8-11. 13-14 ab. 15-16 ab', 'OT 12'],
+  ];
+  for (const [ref, key] of cases) {
+    assert.equal(resolveCanticleKey(ref), key, ref);
+  }
+});
+
+test('a vigil sings only its part of a divided canticle', () => {
+  assert.deepEqual(vigilCanticleVerses('II 1 Sam 2, 1-5'), { start: 1, end: 5 });
+  assert.deepEqual(vigilCanticleVerses('III 1 Sam 2, 6-10'), { start: 6, end: 10 });
+  // Not a vigil numeral, a discontinuous selection, or across chapters.
+  assert.equal(vigilCanticleVerses('1 Sam 2, 1-10'), null);
+  assert.equal(vigilCanticleVerses('I Prv 9, 1-6. 10-12'), null);
+  assert.equal(vigilCanticleVerses('I Is 61, 10 — 62, 3'), null);
 });

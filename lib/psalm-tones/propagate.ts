@@ -57,7 +57,7 @@ export function propagateTones(enrichedBlocks: Block[]): Block[] {
     if (b.type === 'antiphon' && b.gabcScore) {
       const annMatch = b.gabcScore.match(/^annotation:\s*([^;\n]+)/m);
       if (annMatch) {
-        const resolved = resolveToneFromMode(annMatch[1].trim());
+        const resolved = resolveToneFromMode(annMatch[1].trim(), b.gabcScore);
         if (resolved.ok) {
           currentTone = resolved.tone.jgabcTone;
           currentVariant = resolved.tone.jgabcVariant;

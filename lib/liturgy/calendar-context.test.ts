@@ -115,6 +115,22 @@ const day = (over: Partial<ChainCtx> = {}): ChainCtx => ({
   ...over,
 });
 
+test('Compline after a weekday solemnity follows the winning First or Second Vespers', () => {
+  assert.deepEqual(antiphonOccasionCodes(day({ vespersKind: 'first' }), 'compline'), ['2H7']);
+  assert.deepEqual(antiphonOccasionCodes(day({ vespersKind: 'second' }), 'compline'), ['2H1']);
+});
+
+test('Easter Compline replaces the weekday antiphons with the seasonal Alleluia', () => {
+  assert.equal(antiphonOccasionCodes(day({ season: 'easter' }), 'compline')[0], '2-7P');
+});
+
+test('the seventh Easter Sunday inherits the third Sunday except at Readings', () => {
+  const context = day({ season: 'easter', seasonWeek: 7,
+    celebrationDate: new Date('2026-05-17T00:00:00Z'), ferialOccasionCode: '7P1' });
+  assert.deepEqual(antiphonOccasionCodes(context, 'lauds').slice(0, 2), ['7P1', '3P1']);
+  assert.ok(!antiphonOccasionCodes(context, 'readings').includes('3P1'));
+});
+
 test('a memorial with no hymn of its own falls to its common', () => {
   // Ss. Timothy and Titus: "26/1" has no hymn, "Past" has three.
   const codes = hymnOccasionCodes(day({

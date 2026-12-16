@@ -27,6 +27,8 @@ module.exports = {
       env: {
         NODE_ENV: 'production',
         APP_URL: 'http://localhost:4001',
+        // The release scripts/release.sh last built (a symlink to it).
+        OFFICE_NEXT_DIST_DIR: '.next-releases/live',
         PATH: '/usr/local/bin:/usr/bin:/bin:/home/ftherese/.nvm/versions/node/v22.23.1/bin',
       },
     },

@@ -546,7 +546,8 @@ test('the English Gospel canticle is in English', async () => {
   })).find((b) => b.psalmNumber === 'Magnificat');
 
   assert.ok(magnificat, 'no Magnificat block');
-  assert.match(magnificat.content, /my soul proclaims/i);
+  // Accented, like the psalms around it, so compare the words without the marks.
+  assert.match(magnificat.content.normalize('NFD').replace(/\u0301/g, ''), /my soul proclaims/i);
   assert.doesNotMatch(magnificat.content, /Magníficat|ánima mea/);
 });
 

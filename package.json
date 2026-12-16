@@ -15,7 +15,8 @@
     "start": "next start",
     "lint": "eslint .",
     "clean": "next clean",
-    "build:english-stress": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --import ./scripts/test-register.mjs scripts/build-english-stress.mjs"
+    "build:english-stress": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --import ./scripts/test-register.mjs scripts/build-english-stress.mjs",
+    "release": "./scripts/release.sh"
   },
   "dependencies": {
     "@romcal/calendar.united-states": "3.0.0-dev.140",

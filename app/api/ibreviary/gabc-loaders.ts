@@ -14,6 +14,7 @@
 
 import * as fs from 'fs';
 import * as path from 'path';
+import { fixGabcLatinAccents } from '@/lib/psalter-book/latin-accent-fixes';
 import hymnCompletions from '@/data/hymn-completions.json' with { type: 'json' };
 
 /** Verified full texts for OCO recordings that transcribe only stanza one. */
@@ -64,6 +65,8 @@ export interface InvEntry {
 
 export interface RbEntry {
   incipit: string;
+  /** The words the index writes for it («Elegit eam Deus * Et præelegit eam. ℣ …»). */
+  text?: string;
   gabc: string;
   mode: string;
   seasonCode: string;
@@ -83,6 +86,8 @@ export type GregoCache = Record<string, GregoCacheEntry>;
 /** Strip diacritics, expand Latin ligatures (æ/œ), lower-case, collapse whitespace, keep only alphanum+space. */
 export function normalize(s: string): string {
   return s
+    // A loose acute from the source («Æg´ypti») belongs to its letter, not a word break.
+    .replace(/´/g, '')
     .replace(/[æÆǽǼ]/g, 'ae')
     .replace(/[œŒ]/g, 'oe')
     .normalize('NFD')
@@ -135,7 +140,7 @@ function loadAntCsv(): AntEntry[] {
     if (c.length < 8) continue;
     // Title(0) Text(1) Src(2) Mode(3) Melody(4) Src1(5) Src2(6) gabc(7) GB_ID(8) Occasion(9) Office(10) Place(11)
     const incipit  = c[0] || '';
-    const gabc     = c[7] || '';
+    const gabc     = fixGabcLatinAccents(c[7] || '');
     const gbId     = parseInt(c[8] || '0', 10) || 0;
     const mode     = c[3] || '';
     const occasion = c[9] || '';
@@ -218,7 +223,7 @@ function loadInvCsv(): InvEntry[] {
     // Title(0) Text(1) Src(2) Mode(3) Melody(4) Src1(5) gabc(6) GB_ID(7) Occasion(8)
     let incipit    = c[0] || '';
     const text     = c[1] || '';
-    const gabc     = c[6] || '';
+    const gabc     = fixGabcLatinAccents(c[6] || '');
     const gbId     = parseInt(c[7] || '0', 10) || 0;
     const mode     = c[3] || '';
     const occasion = c[8] || '';
@@ -247,6 +252,7 @@ function loadRbCsv(): RbEntry[] {
   try {
     const lines = fs.readFileSync(p, 'utf-8').split('\n');
     let skip = false;
+    let previous = '';
     const out: RbEntry[] = [];
     for (const line of lines) {
       if (!skip) { skip = true; continue; }
@@ -254,21 +260,50 @@ function loadRbCsv(): RbEntry[] {
       const c = parseCsvLine(line);
       if (c.length < 8) continue;
       // Title(0) Text(1) Src(2) Mode(3) Melody(4) Src1(5) Src2(6) gabc(7) GB_ID(8) Occasion(9) Office(10)
-      const incipit    = c[0] || '';
-      const gabc       = c[7] || '';
+      // A blank title repeats the row above: the same responsory, filed under
+      // another occasion («Elegit eam Deus» for one martyr, holy women, 21/1).
+      // Its Eastertide form keeps the «... all.» that marks one.
+      const inherited = previous.split('...')[0].trim();
+      const incipit    = c[0] || (c[7] && inherited
+        ? inherited + (/\*\s*Alleluia/i.test(c[1] || '') ? '... all.' : '') : '');
+      if (c[0]) previous = c[0];
+      const gabc       = fixGabcLatinAccents(c[7] || '');
       const mode       = c[3] || '';
       const seasonCode = `${c[9] || ''}|${c[10] || ''}`;
-      if (incipit && gabc) out.push({ incipit, gabc, mode, seasonCode });
+      if (incipit && gabc) out.push({ incipit, text: c[1] || '', gabc, mode, seasonCode });
     }
     console.log(`[OCO] Loaded ${out.length} responsory entries from IDX_RB.csv`);
     return out;
   } catch { return []; }
 }
 
+/** Misprints in GregoBase scores: [id, wrong, right]. The score's notes stand. */
+const GREGO_TEXT_FIXES: [string, string, string][] = [
+  ['17960', '(c4)NN(g)vus', '(c4)No(g)vus'], // Novus athléta (St Dominic), Solesmes 1983
+  ['17865', 'Chri,(h)ste,(i)', 'Chri(h)ste,(i)'], // Auctor salútis únice (Holy Saturday)
+  // Spes, Christe, nostræ véniæ (Office for the Dead): each last stanza's rubric ran into its first word («defunctoSed»).
+  ['15716', '6. Pro uno defunctoSed(e)', '<c>6.</c> <c><i>Pro uno defuncto:</i></c> S{e}d(e)'],
+  ['15716', '6. Pro una defunctaSed(e)', '<c>6.</c> <c><i>Pro una defuncta:</i></c> S{e}d(e)'],
+  ['15716', '6. Pro pluribusSed(e)', '<c>6.</c> <c><i>Pro pluribus:</i></c> S{e}d(e)'],
+  ['15716', 'fra(g)res(fe)', 'fra(g)tres(fe)'],
+  // …and that stanza, for several, sings them in the plural, as the Liturgia Horarum prints it.
+  ['15716', 'dór(fgwh)mi(hg)unt,(g) (;) iam(g) te(i) be(ij)án(ji)te(hg) ví(fgwh)gi(hg)let(g) (,) ti(e)bí(f)que(gh) lau(g)des(fe) ré(fg)fe(gf)rat.', 'dór(fgwh)mi(hg)unt,(g) (;) iam(g) te(i) be(ij)án(ji)te(hg) ví(fgwh)gi(hg)lent(g) (,) ti(e)bí(f)que(gh) lau(g)des(fe) ré(fg)fe(gf)rant.'],
+];
+
 function loadGregoCache(): GregoCache {
   const p = path.join(process.cwd(), 'gregobase-cache.json');
-  try { return JSON.parse(fs.readFileSync(p, 'utf-8')); }
+  let cache: GregoCache;
+  try { cache = JSON.parse(fs.readFileSync(p, 'utf-8')); }
   catch { console.warn('[OCO] gregobase-cache.json not found'); return {}; }
+  for (const [id, wrong, right] of GREGO_TEXT_FIXES) {
+    const entry = cache[id];
+    if (entry?.gabc) entry.gabc = entry.gabc.replace(wrong, right);
+  }
+  // Words the chant prints with two accents («ví(j)dé(k)ret»).
+  for (const entry of Object.values(cache)) {
+    if (entry?.gabc) entry.gabc = fixGabcLatinAccents(entry.gabc);
+  }
+  return cache;
 }
 
 // ── Public getters (lazy-load + cache) ────────────────────────────────────────

@@ -14,10 +14,10 @@
  * Run with: npm run test:unit
  */
 
-import { test } from 'node:test';
+import { describe, test, it } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { resolveToneFromMode, normaliseMode } from './mode-map';
+import { resolveToneFromMode, normaliseMode, euouaeTenor, euouaeTermination } from './mode-map';
 import { getVariants } from './tone-data';
 import { getAnts } from '@/app/api/ibreviary/gabc-loaders';
 
@@ -32,7 +32,7 @@ const jgabc = (mode: string) => {
   return r.ok ? `${r.tone.jgabcTone} ${r.tone.jgabcVariant}`.trim() : null;
 };
 
-test('the table reaches 2531 of the index’s 2813 antiphons', () => {
+test('the table reaches 2755 of the index’s 2813 antiphons', () => {
   const rows = getAnts();
   let mapped = 0, blank = 0, unmapped = 0;
   for (const row of rows) {
@@ -41,7 +41,7 @@ test('the table reaches 2531 of the index’s 2813 antiphons', () => {
     else unmapped++;
   }
   assert.equal(rows.length, 2813);
-  assert.equal(mapped, 2531);
+  assert.equal(mapped, 2755);
   assert.equal(blank, 241);
   assert.equal(unmapped, 41);
 });
@@ -196,4 +196,39 @@ test('a jgabc-style annotation reaches the same table as an OCO mode', () => {
 
   // A letter-mode is not a termination of nothing: `E` keeps its case.
   assert.equal(normaliseMode('E'), 'E');
+});
+
+test("the antiphon's Euouae chooses between a tone and its antiquo form", () => {
+  // OCO's Salva nos, Dómine (H0-7): written 3a, ending on b — 3. antiquo a.
+  const salvaNos = 'annotation: 3a;\n%%\n(c4)Sal(g)va(hi) nos,(i) ... in(gf~) pa(e)ce.(e) (::)\r\nE(i) u(i) o(j) u(h) a(j) e.(ih) (::)';
+  assert.equal(euouaeTenor(salvaNos), -1, 'b, a step below do');
+  const old = resolveToneFromMode('3a', salvaNos);
+  assert.ok(old.ok && old.tone.jgabcTone === '3. antiquo' && old.tone.jgabcVariant === 'a');
+  const oldB = resolveToneFromMode('3b', '(c4)x(j) (::) E(i) u(i) o(j) u(h) a(j) e.(i) (::)');
+  assert.ok(oldB.ok && oldB.tone.jgabcTone === '3. antiquo' && oldB.tone.jgabcVariant === 'b');
+
+  // Reciting on c, it is the modern tone 3; with no Euouae, nothing changes.
+  const modern = resolveToneFromMode('3a', '(c4)x(j) (::) E(j) u(j) o(j) u(h) a(j) e.(ih..) (::)');
+  assert.ok(modern.ok && modern.tone.jgabcTone === '3.');
+  const bare = resolveToneFromMode('3a', '(c4)x(j) (::)');
+  assert.ok(bare.ok && bare.tone.jgabcTone === '3.');
+  // The clef is read: the same melody written a third lower under c3.
+  const c3 = resolveToneFromMode('3a', '(c3)x(h) (::) E(g) u(g) o(h) u(f) a(h) e.(gf) (::)');
+  assert.ok(c3.ok && c3.tone.jgabcTone === '3. antiquo');
+  // The two forms of tone 4 end alike, so the plain one stays.
+  const four = resolveToneFromMode('4e', '(c4)x(h) (::) E(h) u(g) o(h) u(i) a(g) e.(e) (::)');
+  assert.ok(four.ok && four.tone.jgabcTone === '4.');
+});
+
+describe('euouaeTermination', () => {
+  const score = (eu: string) => `name: x;\n%%\n(c4)A(h) (::)\n${eu} (::)`;
+  it('reads the ending printed under the antiphon, as the tones in tone-data have it', () => {
+    // 8 G: two preparatory syllables and one accent, on «A».
+    assert.equal(euouaeTermination(score('E(j) u(j) o(i) u(j) a(h) e.(g)')), "jr i j 'h gr g.");
+    // 7 a: «ló» set above «cu» and «rum» carries an accent of its own.
+    assert.equal(euouaeTermination(score('E(i) u(i) o(j) u(i) a(h) e.(gf)')), "ir 'j ir 'h gr gf.");
+    // 4*e, which tone-data does not carry.
+    assert.equal(euouaeTermination(score('E(g) u(g) o(h) u(f) a(g) e.(e)')), "gr 'h fr 'g er e.");
+    assert.equal(euouaeTermination(score('A(h) (::)')), null);
+  });
 });

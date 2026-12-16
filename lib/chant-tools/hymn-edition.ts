@@ -24,9 +24,22 @@ export function firstHymnStanza(score: string): string {
   return end < 0 ? score : score.slice(0, end + 4).replace(/\s+\d+\.\s*\(::\)$/, ' (::)');
 }
 
+/** A stanza's number opens its stanza, in red: 389 GregoBase hymns write it as a
+ * syllable under the bar that closes the stanza before («óm(g)ni(f)bus.(e.) 2.(::)
+ * Ex(d)pél(e)le»), so it printed at the end of that line, and 800 bare («2. Ex(d)»). */
+export function stanzaNumbersOpen(score: string): string {
+  return score
+    .replace(/\s*(\d+)\.\(::\)\s*(?=[^\s(])/g, ' (::)\n<c>$1.</c> ')
+    .replace(/::\)(\s*)(\d+)\.[ \t]+(?=[^\s(<])/g, '::)$1<c>$2.</c> ')
+    // 16 more write it as a syllable of its own with no notes, and a stanza may
+    // end in a group that holds its last note too («da(cd)tur.(d.::) 2.() Hic(ded)»).
+    .replace(/::\)(\s*)(\d+)\.\(\)\s*(?=[^\s(<])/g, '::)$1<c>$2.</c> ');
+}
+
 /** Expand only validated strophic underlays; a mismatch keeps the source score
  * and leaves all unnotated words available to the mandatory text renderer. */
-export function fullHymnScore(score: string, scoreId: number, amenScore?: string): string {
+export function fullHymnScore(source: string, scoreId: number, amenScore?: string): string {
+  const score = stanzaNumbersOpen(source);
   if (!isOpeningStanzaOnly(score)) return score;
   const entry = (completions as Record<string, { text: string; underlayText?: string }>)[String(scoreId)];
   if (!entry) return score;

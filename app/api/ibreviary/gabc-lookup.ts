@@ -98,10 +98,11 @@ function antsByOccasion(
   return rows
     .sort((a, b) => placeOrder(a.place.trim()) - placeOrder(b.place.trim()))
     .flatMap(e => {
-      const gabc = resolveGabc(e.gbId, e.gabc) || '';
+      const { gabc, other } = resolveScores(e.gbId, e.gabc, e.text);
       return [{ incipit: e.incipit, text: e.text, gabc: gabc ? withAnnotation(gabc, e.incipit, e.mode) : '', mode: e.mode, office: e.office,
                 occasion: e.occasion, source: e.gbId > 0 ? 'gregobase' : 'OCO',
-                gbId: e.gbId || undefined, place: e.place.trim() } satisfies GabcCandidate];
+                gbId: e.gbId || undefined, place: e.place.trim(),
+                ...(other ? { otherGabc: withAnnotation(other, e.incipit, e.mode) } : {}) } satisfies GabcCandidate];
     });
 }
 
@@ -210,18 +211,37 @@ function magBenByOccasion(
     return match[2] ? 1 : 0;
   };
 
-  return rows
+  // First Vespers sings its own antiphon, filed «1V», where the index has one
+  // with a score: the Sundays of Ordinary Time file the year's antiphons under
+  // plain «V», which are Second Vespers', and give First Vespers its own *ad
+  // libitum*, the general one before those of weekday Year I and II (owner,
+  // 12 December 2026: «Audite et intellegite» on the Second Sunday, where the
+  // book sang Second Vespers' «Hoc est testimonium» at both).
+  const ownFirst = isFirstVespers
+    ? rows.filter(e => officeMatches(e.office, ['1V']) && (e.gabc.trim() || e.gbId > 0))
+    : [];
+  const cycleYear = (place: string) => (/-I+\b/.test(place) ? 1 : 0);
+  const plural = (place: string) => (/pro plur/.test(place) ? 1 : 0);
+  const adLib = (place: string) => (/ad lib/.test(place) ? 1 : 0);
+  return (ownFirst.length ? ownFirst : rows)
     .filter(e => {
       const years = placeYears(e.place);
       return !year || !years || years.includes(year);
     })
-    .sort((a, b) => rank(a.place) - rank(b.place))
+    // A Common's antiphon «pro plur.» is for several saints: the one for a
+    // single saint comes first (the Common of Holy Men sang «Sancti qui
+    // sperant» at First Vespers where its own is «Similabo eum viro sapienti»);
+    // and an antiphon *ad libitum* after the one it may replace (religious,
+    // Second Vespers: «Vos qui reliquistis», then «Ubi fratres»).
+    .sort((a, b) => rank(a.place) - rank(b.place) || cycleYear(a.place) - cycleYear(b.place)
+      || plural(a.place) - plural(b.place) || adLib(a.place) - adLib(b.place))
     .flatMap(e => {
-      const g = resolveGabc(e.gbId, e.gabc) || '';
+      const { gabc: g, other } = resolveScores(e.gbId, e.gabc, e.text);
       return [{ incipit: e.incipit, text: e.text, gabc: g ? withAnnotation(g, e.incipit, e.mode) : '', mode: e.mode,
                 office: e.office, occasion: e.occasion,
                 source: (e.gbId > 0 ? 'gregobase' : 'OCO') as 'gregobase' | 'OCO',
-                gbId: e.gbId || undefined, place: e.place.trim() } satisfies GabcCandidate];
+                gbId: e.gbId || undefined, place: e.place.trim(),
+                ...(other ? { otherGabc: withAnnotation(other, e.incipit, e.mode) } : {}) } satisfies GabcCandidate];
     });
 }
 
@@ -277,20 +297,48 @@ function sundayMagBenCandidates(otWeekNum: number | null, liturgicalYear: 'a'|'b
 
 
 
+/** Share of two word lists that agrees, in order (0 to 1). */
+function wordAgreement(a: string[], b: string[]): number {
+  if (!a.length || !b.length) return 0;
+  let prev = new Array(b.length + 1).fill(0);
+  for (const x of a) {
+    const row = [0];
+    for (let j = 0; j < b.length; j++) row.push(x === b[j] ? prev[j] + 1 : Math.max(prev[j + 1], row[j]));
+    prev = row;
+  }
+  return (2 * prev[b.length]) / (a.length + b.length);
+}
+
+/** A score's sung words, without the differentia. */
+const sungWords = (gabc: string) => normalize(gabcText(gabc)).replace(/\be u o u a e\b.*$/, '').split(' ').filter(Boolean);
+
+/** How well a score sings a text: the share of their words that agrees, in order. */
+export function scoreAgreement(gabc: string, text: string): number {
+  return wordAgreement(sungWords(gabc), normalize(text).split(' ').filter(Boolean));
+}
+
 /**
  * Resolve best GABC for a matched CSV entry.
- * Prefers the gregobase Solesmes edition when available, then any gregobase entry, then OCO CSV.
+ * Prefers the gregobase edition the row names, unless its words match the
+ * row's text worse than the index's own score does: some GB_IDs name another
+ * chant («Consepulti enim» → «Te sancte rursus Ludovíce»), and some GregoBase
+ * copies have lost syllables («quem lactárenes» for «quem lactáre méruit: omnes»).
+ * A GregoBase copy that sings all the index score's words and more (a whole
+ * canticle with its refrains, an antiphon the index cut short) stands.
  */
-export function resolveGabc(gbId: number, csvGabc: string): string | null {
-  let gabc: string | null = null;
-  if (gbId > 0) {
-    const g = getGrego()[gbId];
-    if (g?.gabc && g.version === 'Solesmes') gabc = g.gabc;
-    else if (g?.gabc) gabc = g.gabc;
-  }
-  if (!gabc) gabc = csvGabc || null;
-  
-  return gabc;
+export function resolveGabc(gbId: number, csvGabc: string, text?: string): string | null {
+  return resolveScores(gbId, csvGabc, text).gabc;
+}
+
+/** The chosen score and, where the row's two copies sing different words, the other. */
+export function resolveScores(gbId: number, csvGabc: string, text?: string): { gabc: string | null; other?: string } {
+  const g = gbId > 0 ? getGrego()[gbId]?.gabc : undefined;
+  if (!g || !csvGabc) return { gabc: g || csvGabc || null };
+  const own = sungWords(csvGabc), theirs = sungWords(g);
+  if (own.join(' ') === theirs.join(' ')) return { gabc: g };
+  const extends_ = wordAgreement(own, theirs) * (own.length + theirs.length) / 2 === own.length;
+  if (text && !extends_ && scoreAgreement(csvGabc, text) > scoreAgreement(g, text)) return { gabc: csvGabc, other: g };
+  return { gabc: g, other: csvGabc };
 }
 
 /**
@@ -477,25 +525,38 @@ export function responsoryByText(latinText: string, hour: string): { gabc: strin
   const text = normalize(latinText);
   if (!text) return null;
   const hasAlleluia = /\balleluia\b/.test(text);
+  const words = (t: string) => normalize(t.replace(/[℟℣]\.?/g, ' ')).split(/\s+/).filter(Boolean);
+  const printed = words(latinText);
+  const said = new Set(printed.filter(w => w.length > 2));
+  // How many of the printed words the index's own text has.
+  const overlap = (entry: RbEntry) => words(entry.text || '').filter(w => said.has(w)).length;
+  const isEaster = (entry: RbEntry) => /\.\.\.\s*all\./i.test(entry.incipit);
 
   const matches = getRbs()
     .filter(entry => {
       const separator = entry.seasonCode.lastIndexOf('|');
       const office = entry.seasonCode.slice(separator + 1).trim();
-      if (!officeMatches(office, officeFilters(hour))) return false;
+      if (!officeMatches(office, [...officeFilters(hour), ...officeFilters(hour, true)])) return false;
+      // The Eastertide form never answers for a responsory printed without
+      // its alleluia.
+      if (isEaster(entry) && !hasAlleluia) return false;
 
       // Display suffixes such as "... all." and "soll." distinguish OCO
       // variants but are not part of the sung incipit printed by iBreviary.
-      const baseIncipit = normalize(entry.incipit.split('...')[0].replace(/\bsoll\.?$/i, ''));
-      return baseIncipit.length >= 5 && text.includes(baseIncipit);
+      const baseIncipit = normalize(entry.incipit.split('...')[0].replace(/\s+V\/.*$/, '').replace(/\b(soll|simpl)\.?$/i, ''));
+      if (baseIncipit.length >= 5 && text.includes(baseIncipit)) return true;
+      // Or its own words open the same way: the book's «Elégit eam Dóminus»
+      // is the index's «Elegit eam Deus».
+      const own = words(entry.text || '');
+      return own.length >= 2 && own[0] === printed[0] && own[1] === printed[1];
     })
     .sort((a, b) => {
-      const aAlleluia = /\.\.\.\s*all\./i.test(a.incipit);
-      const bAlleluia = /\.\.\.\s*all\./i.test(b.incipit);
+      const aAlleluia = isEaster(a);
+      const bAlleluia = isEaster(b);
       if (aAlleluia !== bAlleluia) {
         return Number(bAlleluia === hasAlleluia) - Number(aAlleluia === hasAlleluia);
       }
-      return normalize(b.incipit).length - normalize(a.incipit).length;
+      return overlap(b) - overlap(a) || normalize(b.incipit).length - normalize(a.incipit).length;
     });
 
   const hit = matches[0];
@@ -568,6 +629,8 @@ export function hymnSeasonMatches(entrySeasonCode: string, requestedSeasonCode: 
     'ep 1v n post ep': ['ep 1v', 'n post ep'],
     '6q 14/9': ['6q', '14/9'],
     'def hm': ['def', 'def hm'],
+    // Veni, creator Spiritus: Vespers of Pentecost and of the days after the Ascension.
+    'pent p post asc': ['pent', 'p post asc'],
   };
   if (shared[entry]?.includes(requested)) return true;
 
@@ -617,7 +680,7 @@ export function invByOccasion(occasionCodes: string | string[]): GabcCandidate[]
       if (seen.has(match.text)) continue;
       seen.add(match.text);
 
-      const rawGabc = resolveGabc(match.gbId, match.gabc) || '';
+      const rawGabc = resolveGabc(match.gbId, match.gabc, match.text) || '';
       out.push({
         // The antiphon is the `Text` column; `Title` is a label, and eleven
         // Easter rows label themselves "- cum alleluia".
@@ -739,28 +802,50 @@ export function resolveInvitatory(occasionCodes: string[]): InvitatoryChant | nu
  */
 function hymnsUnder(seasonCode: string, hour: string, isFirstVespers: boolean = false): GabcCandidate[] {
   const validFilters = officeFilters(hour, isFirstVespers);
-  const grego = getGrego();
-
   return getHyms()
     .filter(e =>
       hymnSeasonMatches(e.seasonCode, seasonCode) &&
       officeMatches(e.officePart, validFilters)
     )
-    .flatMap(e => {
-      const g = grego[e.gregobaseId];
-      if (!g?.gabc) return [];
-      // Use 'Hymn.' as the annotation label for hymns since gregobase cache
-      // does not store mode; the annotation still appears in the rendered SVG.
-      return [{
-        incipit: e.incipit,
-        text: fullHymnText(e.gregobaseId) || gabcText(g.gabc),
-        gabc: withAnnotation(fullHymnScore(g.gabc, e.gregobaseId, getGrego()[hymnAmenSource(e.gregobaseId) || 0]?.gabc), e.incipit, 'Hymn.'),
-        office: e.page ? `${e.officePart} (Liber Hymnarius p. ${e.page})` : e.officePart,
-        occasion: e.seasonCode,
-        source: 'gregobase',
-        gbId: e.gregobaseId
-      } satisfies GabcCandidate];
-    });
+    .flatMap(hymnCandidate);
+}
+
+/** Every melody the OCO index gives a hymn, found by its own opening words, whatever its occasion. */
+export function hymnsByWords(textLa: string): GabcCandidate[] {
+  // Letters only, «j» as «i»: the scores write «Jesus», «jam», «I- ste».
+  const letters = (t: string) => normalize(t).replace(/j/g, 'i').replace(/[^a-z]/g, '');
+  const words = normalize(textLa.replace(/\([^)]*\)/g, '')).split(' ');
+  if (words.length < 3) return [];
+  const opening = letters(words.slice(0, 3).join(' '));
+  const grego = getGrego();
+  const indexed = getHyms()
+    .filter(e => grego[e.gregobaseId]?.gabc && letters(gabcText(grego[e.gregobaseId].gabc)).startsWith(opening))
+    .flatMap(hymnCandidate);
+  if (indexed.length) return indexed;
+  // Not in the OCO index: a Solesmes hymn score from GregoBase with the same words («O memoriále», «Beáte martyr»).
+  solesmesHymns ??= Object.entries(grego)
+    .filter(([, g]) => g.officePart === 'hy' && /^Solesmes/.test(g.version ?? '') && g.gabc)
+    .map(([id, g]) => ({ id: Number(id), incipit: g.incipit ?? '', key: letters(gabcText(g.gabc)) }));
+  return solesmesHymns.filter(h => h.key.startsWith(opening)).slice(0, 1).flatMap(h => hymnCandidate({
+    incipit: h.incipit, normIncipit: normalize(h.incipit), incipitWords: [], gregobaseId: h.id, officePart: 'Hymnus', seasonCode: '',
+  }));
+}
+let solesmesHymns: { id: number; incipit: string; key: string }[] | undefined;
+
+function hymnCandidate(e: HymEntry): GabcCandidate[] {
+  const g = getGrego()[e.gregobaseId];
+  if (!g?.gabc) return [];
+  // Use 'Hymn.' as the annotation label for hymns since gregobase cache
+  // does not store mode; the annotation still appears in the rendered SVG.
+  return [{
+    incipit: e.incipit,
+    text: fullHymnText(e.gregobaseId) || gabcText(g.gabc),
+    gabc: withAnnotation(fullHymnScore(g.gabc, e.gregobaseId, getGrego()[hymnAmenSource(e.gregobaseId) || 0]?.gabc), e.incipit, 'Hymn.'),
+    office: e.page ? `${e.officePart} (Liber Hymnarius p. ${e.page})` : e.officePart,
+    occasion: e.seasonCode,
+    source: 'gregobase',
+    gbId: e.gregobaseId
+  } satisfies GabcCandidate];
 }
 
 /**
@@ -1167,4 +1252,41 @@ export async function populateGabc(
 
     return block;
   });
+}
+
+let longResponsories: Map<string, { id: string; gabc: string; resp: string[]; verse: string[] }[]> | undefined;
+const responsoryWords = (text: string) => normalize(text.replace(/[℟℣*]/g, ' ').replace(/V\//g, ' '))
+  .replace(/j/g, 'i').split(/\s+/).filter(Boolean);
+/** The responsory and its first verse, in words, from a printed text or a score's. */
+function responsoryParts(text: string): { resp: string[]; verse: string[] } {
+  const [resp, verse = ''] = text.split(/℣|V\/\.?/);
+  return { resp: responsoryWords(resp), verse: responsoryWords(verse) };
+}
+const startsWith = (a: string[], b: string[]) => b.length > 0 && b.every((w, i) => a[i] === w);
+
+/**
+ * A long responsory of the Office of Readings in GregoBase, found by its words:
+ * the score's responsory and first verse must open as the printed ones do, word
+ * for word, or the one the other (most of these were newly set in 1971 and were
+ * never sung: these are the old ones the book kept).
+ */
+export function longResponsoryByText(latinText: string): GabcCandidate | null {
+  if (!longResponsories) {
+    longResponsories = new Map();
+    for (const [id, entry] of Object.entries(getGrego())) {
+      if (entry.officePart !== 're' || !entry.gabc) continue;
+      const parts = responsoryParts(gabcText(entry.gabc));
+      if (parts.resp.length < 5) continue;
+      const key = parts.resp.slice(0, 5).join(' ');
+      (longResponsories.get(key) ?? longResponsories.set(key, []).get(key)!).push({ id, gabc: entry.gabc, ...parts });
+    }
+  }
+  const printed = responsoryParts(latinText);
+  if (printed.resp.length < 5 || !printed.verse.length) return null;
+  const hit = (longResponsories.get(printed.resp.slice(0, 5).join(' ')) ?? []).find(c =>
+    (startsWith(c.resp, printed.resp) || startsWith(printed.resp, c.resp)) &&
+    (startsWith(c.verse, printed.verse) || startsWith(printed.verse, c.verse)));
+  if (!hit) return null;
+  const incipit = printed.resp.slice(0, 4).join(' ');
+  return { incipit, gabc: withAnnotation(hit.gabc, incipit, ''), source: 'gregobase', gbId: Number(hit.id) };
 }

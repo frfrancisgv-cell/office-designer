@@ -196,6 +196,10 @@ function parsePsalmFile(rawText: string): ParsedFile {
     doxology = blocks.pop()!.join('\n');
   }
 
+  // Text before any label is the verse before the first one written: the Grail
+  // leaves Psalms 114 and 149 without «1», and as verse 0 no range reached it.
+  const firstLabel = blocks.flat().map((l) => l.match(VERSE_LABEL)).find(Boolean);
+  const opening = firstLabel ? Math.max(1, parseInt(firstLabel[1] ?? firstLabel[2] ?? firstLabel[3], 10) - 1) : 0;
   const verses: PsalmVerse[] = [];
   blocks.forEach((block, strophe) => {
     let current: PsalmVerse | null = null;
@@ -212,7 +216,9 @@ function parsePsalmFile(rawText: string): ParsedFile {
         // a Hallel psalm's "1 Alleluia!". It is sung with the verse it stands
         // next to, so it inherits that number and a range that reaches the
         // neighbour reaches it too.
-        current = { num: verses.length ? verses[verses.length - 1].num : 0, text: line, strophe };
+        // A title left in the first strophe («OT 2») stays verse 0, out of every range.
+        const num = verses.length ? verses[verses.length - 1].num : HEADING.test(stripStressMarks(line)) ? 0 : opening;
+        current = { num, text: line, strophe };
         verses.push(current);
       }
     }
@@ -241,6 +247,18 @@ function render(verses: PsalmVerse[], doxology: string): string {
   return parts.join('\n\n');
 }
 
+/**
+ * Misprints in the vendored texts, mended as they are read (vendor/psautier is
+ * edited only upstream: see its VENDORED.md).
+ */
+const TEXT_MISPRINTS: [RegExp, string][] = [
+  [/\bthe són ot your hándmaid\b/g, 'the són of your hándmaid'], // Wis 9, 5
+  [/^vou forgót the Gód\b/gm, 'you forgót the Gód'], // Dt 32, 18
+  [/\bFor Ihéy are a rebéllious\b/g, 'For théy are a rebéllious'], // Dt 32, 20
+  [/^tor thév will áll\b/gm, 'for théy will áll'], // Tb 13, 13
+  [/\bO Lóro, shátters\b/g, 'O Lórd, shátters'], // Ex 15, 6
+];
+
 function loadDir(dir: string, source: PsalmCollection, index: PsalmIndex): void {
   if (!fs.existsSync(dir)) return;
   const files = fs.readdirSync(dir);
@@ -252,7 +270,7 @@ function loadDir(dir: string, source: PsalmCollection, index: PsalmIndex): void 
     try {
       const stat = fs.statSync(fullPath);
       if (!stat.isFile()) continue;
-      const rawText = fs.readFileSync(fullPath, 'utf8');
+      const rawText = TEXT_MISPRINTS.reduce((text, [wrong, right]) => text.replace(wrong, right), fs.readFileSync(fullPath, 'utf8'));
       const key = normaliseKey(file);
       const { heading, verses, doxology } = parsePsalmFile(rawText);
 
@@ -286,17 +304,35 @@ function getIndex(): PsalmIndex {
 // ─── Public API ───────────────────────────────────────────────────────────────
 
 /** Parse "10-19", "10–19", "10", or "1-3,9-12" into inclusive bounds. */
-function parseVerseSelection(versesRange: string): Array<{ start: number, end: number }> | null {
+type VerseRange = { start: number, end: number, startHalf?: 'a' | 'b', endHalf?: 'a' | 'b' };
+
+/** «1-13a», «13b-21»: a range may begin or end at half a verse. */
+function parseVerseSelection(versesRange: string): VerseRange[] | null {
   const ranges = versesRange.trim().split(/\s*[,;]\s*/).map(part => {
-    const match = part.match(/^(\d+)\s*(?:[-–]\s*(\d+))?$/);
+    const match = part.match(/^(\d+)([ab])?\s*(?:[-–]\s*(\d+)([ab])?)?$/);
     if (!match) return null;
     const start = parseInt(match[1], 10);
-    const end = match[2] === undefined ? start : parseInt(match[2], 10);
-    return end < start ? null : { start, end };
+    const end = match[3] === undefined ? start : parseInt(match[3], 10);
+    return end < start ? null : { start, end, startHalf: match[2] as 'a' | 'b' | undefined, endHalf: match[4] as 'a' | 'b' | undefined };
   });
   return ranges.length && ranges.every(Boolean)
-    ? ranges as Array<{ start: number, end: number }>
+    ? ranges as VerseRange[]
     : null;
+}
+
+/**
+ * Whether the verse at `index` of `verses` is in the range. Half a verse is
+ * its first or its other entries, where the text has the verse in two.
+ */
+function inRange(range: VerseRange, verses: PsalmVerse[], index: number): boolean {
+  const v = verses[index];
+  if (v.num < range.start || v.num > range.end) return false;
+  const same = verses.filter(w => w.num === v.num);
+  if (same.length < 2) return true;
+  const first = same[0] === v;
+  if (v.num === range.start && range.startHalf === 'b' && first) return false;
+  if (v.num === range.end && range.endHalf === 'a' && !first) return false;
+  return true;
 }
 
 /**
@@ -311,8 +347,8 @@ function applyVersesRange(entry: PsalmEntry, versesRange?: string): PsalmEntry |
   const ranges = parseVerseSelection(versesRange);
   if (!ranges) return entry;
 
-  const filtered = entry.verses.filter(v =>
-    ranges.some(range => v.num >= range.start && v.num <= range.end),
+  const filtered = entry.verses.filter((_v, i) =>
+    ranges.some(range => inRange(range, entry.verses, i)),
   );
   if (!filtered.length) return null;
 
@@ -359,8 +395,9 @@ function combineParts(key: string, parts: PsalmEntry[]): PsalmEntry {
 }
 
 /**
- * Get stressed psalm text by psalm number.
- * Falls back from abbey → grail if requested collection not found.
+ * Get stressed psalm text by psalm number. There is one English psalter: the
+ * psalms from revisedGrailPsalter/, the canticles from theAbbeyPsalmsAndCanticles/
+ * (their keys differ), so `collection` chooses nothing.
  */
 export function getPsalmText(
   psalmNum: number | string,
@@ -392,6 +429,226 @@ export function getPsalmText(
   return null;
 }
 
+
+// ─── Chant verses ─────────────────────────────────────────────────────────────
+
+/** A line that closes a sentence: where a flex's verse ends, by modes.pl's test. */
+const CHANT_SENTENCE_END = /["”!.?]$/;
+
+/**
+ * The roles of the lines of one sung verse: couplets of mediant and
+ * termination, with one flex when the count is odd. The flex opens a
+ * three-line verse, so it falls on an even line; the first whose verse ends
+ * a sentence is taken, else the last that can be.
+ */
+function chantVerseRoles(count: number, lines: string[]): ChantRole[] {
+  const roles: ChantRole[] = [];
+  let flexAt = -1;
+  if (count % 2 === 1 && count >= 3) {
+    flexAt = count - 3;
+    for (let i = 0; i <= count - 3; i += 2) {
+      if (CHANT_SENTENCE_END.test(lines[i + 2].trim())) { flexAt = i; break; }
+    }
+  }
+  let half = 0;
+  for (let i = 0; i < count; i++) {
+    if (i === flexAt) { roles.push('flex'); continue; }
+    roles.push(half++ % 2 === 0 ? 'first' : 'termination');
+  }
+  return roles;
+}
+
+/**
+ * The verses' strophes with each line marked for chanting: `*` ends a
+ * mediant, `†` a flex, a termination is unmarked.
+ *
+ * The strophes of the Grail are a reader's divisions and do not hold the
+ * psalm's verses: Psalm 6:4, «and my soul is greatly shaken. / But you,
+ * O Lord, how long?», runs from one strophe into the next. Paired by strophe,
+ * as the pointing does with unmarked text, every odd strophe takes a flex
+ * and the pairs that follow are one line out — «how long?» became a flex and
+ * the verse it ends was split. The verses are what is sung, as in the Latin
+ * («Et ánima mea turbáta est valde, * sed tu, Dómine, úsquequo?»), so the
+ * lines are paired within each numbered verse, which may cross a strophe.
+ * A verse of one line (a canticle's half-verse) is sung with its neighbour.
+ */
+export function chantMarkedStrophes(verses: PsalmVerse[], latin?: string): string[] {
+  const all = verses.flatMap((v) => v.text.split('\n').map((text) => ({ text, num: v.num, strophe: v.strophe })));
+  // «* * *», the Grail's portion divider (Psalm 24), is not a half-verse: it
+  // took a mediant's star, put the pairs after it one line out, and the marked
+  // verses were set aside for the unmarked strophes (2026-12-09).
+  const divider = (text: string) => /^\s*\*(?:\s*\*)+\s*$/.test(text);
+  const lines = all.filter((l) => !divider(l.text));
+  const sung = (latin ? rolesFromLatin(lines, latin) : null) ?? rolesByVerse(lines);
+  let k = 0;
+  const roles = all.map((l) => (divider(l.text) ? undefined : sung[k++]));
+  const strophes: string[][] = [];
+  all.forEach((line, i) => {
+    if (i === 0 || line.strophe !== all[i - 1].strophe) strophes.push([]);
+    const mark = roles[i] === 'first' ? ' *' : roles[i] === 'flex' ? ' †' : '';
+    strophes[strophes.length - 1].push(line.text + mark);
+  });
+  return strophes.map((s) => s.join('\n'));
+}
+
+import { splitInterStarTermination } from './psalm-tone-engine';
+
+type ChantRole = 'first' | 'termination' | 'flex';
+interface ChantLine { text: string; num: number; strophe: number }
+
+/** A Latin verse label: at a line's head, or after a mediant, flex, or inter-star termination boundary. */
+const LATIN_LABEL = /(^|[*†\u0002])[ \t]*\[?(\d+)(?::\d+)?[a-z]?\]?(?=[ \t]|[A-ZÁÉÍÓÚÆŒ])/gm;
+
+/**
+ * The Latin's half-verses as it sings them, each with the verse it begins
+ * in: `*` closes a mediant, `†` a flex, the end of a chanting verse a termination.
+ * The Nova Vulgata's lines are only where the page turned them.
+ */
+function latinHalfVerses(latin: string): { num: number; role: ChantRole }[] | null {
+  const body = latin
+    .split(/\n\s*\n(?=Gl[óo]ria Patri)/)[0]
+    .replace(/^([ \t]*(?:\[?\d+(?::\d+)?[a-z]?\]?[ \t]+)?)†[ \t]*/gm, '$1')
+    .replace(/(?<=[*†][ \t]*)\n\s*\n/g, '\n');
+  if (!/^\s*\[?\d/m.test(body)) return null;
+  const out: { num: number; role: ChantRole }[] = [];
+  let num = 0;
+  for (const rawStanza of body.split(/\n\s*\n/)) {
+    const filtered = rawStanza.split('\n').filter((l) => !/^[*\s]+$/.test(l)).join('\n');
+    const starParts = filtered.split('*');
+    const withTermBoundaries = starParts
+      .map((part, idx) => {
+        if (idx === 0 || idx === starParts.length - 1) return part;
+        const split = splitInterStarTermination(part);
+        return split ? `${split[0]}\u0002${split[1]}` : part;
+      })
+      .join('*');
+    const text = withTermBoundaries.replace(
+      LATIN_LABEL,
+      (_m, mark: string, n: string) => `${mark}\u0001${n}\u0001`
+    );
+    let open = false;
+    let start = num;
+    for (const token of text.split(/([*†\u0002]|\u0001\d+\u0001)/)) {
+      const label = token.match(/^\u0001(\d+)\u0001$/);
+      if (label) {
+        num = Number(label[1]);
+        if (!open) start = num;
+      } else if (token === '*' || token === '†') {
+        if (open) out.push({ num: start, role: token === '*' ? 'first' : 'flex' });
+        open = false;
+        start = num;
+      } else if (token === '\u0002') {
+        if (open) out.push({ num: start, role: 'termination' });
+        open = false;
+        start = num;
+      } else if (token.trim()) {
+        if (!open) start = num;
+        open = true;
+      }
+    }
+    if (open) out.push({ num: start, role: 'termination' });
+  }
+  return out.length ? out : null;
+}
+
+/**
+ * The English lines sung as the Latin sings its verses. The two divide a
+ * verse alike when they give it as many lines as half-verses, and then the
+ * English takes the Latin's division line for line: Psalm 6:7, «I am
+ * exhausted with my groaning; † every night I drench my bed with tears, *»,
+ * is the Latin's «Laborávi in gémitu meo, † lavábam…». Where they do not, the
+ * English lines between the same points where a Latin verse ends are paired
+ * among themselves (verse by verse, if the Latin lacks one of the verses); so
+ * one free translation does not unsettle the rest.
+ */
+function rolesFromLatin(lines: ChantLine[], latin: string): ChantRole[] | null {
+  const halves = latinHalfVerses(latin);
+  if (!halves) return null;
+  const latinNums = new Set(halves.map((h) => h.num));
+  const enNums = [...new Set(lines.map((l) => l.num))];
+  if (!enNums.some((n) => latinNums.has(n))) return null;
+  // A span may close after verse n when the Latin's last half of n ends a
+  // sung verse, and the next verse begins one.
+  const closesAfter = (n: number): boolean => {
+    let last = -1;
+    halves.forEach((h, i) => { if (h.num === n) last = i; });
+    return last >= 0 && halves[last].role === 'termination' && (last === halves.length - 1 || halves[last + 1].num !== n);
+  };
+  const spans: number[][] = [];
+  let current: number[] = [];
+  for (const n of enNums) {
+    current.push(n);
+    if (closesAfter(n)) { spans.push(current); current = []; }
+  }
+  if (current.length) spans.push(current);
+  // A span of a single English line cannot be sung alone.
+  const lineCount = (span: number[]) => lines.filter((l) => span.includes(l.num)).length;
+  for (let s = 0; s < spans.length; s++) {
+    if (spans.length > 1 && lineCount(spans[s]) === 1) {
+      if (s + 1 < spans.length) spans[s + 1].unshift(...spans[s]);
+      else spans[s - 1].push(...spans[s]);
+      spans.splice(s, 1);
+      s -= 1;
+    }
+  }
+  const roles: ChantRole[] = new Array(lines.length);
+  for (const span of spans) {
+    const idx = lines.map((l, i) => (span.includes(l.num) ? i : -1)).filter((i) => i >= 0);
+    const latinRoles = halves.filter((h) => span.includes(h.num)).map((h) => h.role);
+    // Only whole sung verses: flex, mediant, termination.
+    const letter: Record<ChantRole, string> = { flex: 'f', first: 'm', termination: 't' };
+    const whole = /^(?:f?mt)+$/.test(latinRoles.map((r) => letter[r]).join(''));
+    const own = whole && latinRoles.length === idx.length ? latinRoles
+      : span.every((n) => latinNums.has(n)) ? chantVerseRoles(idx.length, idx.map((i) => lines[i].text))
+      : rolesByVerse(idx.map((i) => lines[i]));
+    idx.forEach((i, k) => { roles[i] = own[k]; });
+  }
+  return roles;
+}
+
+/** The lines paired within each numbered verse, which may cross a strophe. */
+function rolesByVerse(lines: ChantLine[]): ChantRole[] {
+  const units: number[][] = [];
+  lines.forEach((line, i) => {
+    const last = units[units.length - 1];
+    if (last && lines[last[0]].num === line.num) last.push(i);
+    else units.push([i]);
+  });
+  // A one-line verse joins the next, unless the next is even and the one
+  // before is odd: the pair it makes then is the one before.
+  for (let u = 0; u < units.length; u++) {
+    if (units.length < 2 || units[u].length !== 1) continue;
+    const prev = units[u - 1];
+    const next = units[u + 1];
+    if (prev && prev.length % 2 === 1 && (!next || next.length % 2 === 0)) {
+      prev.push(...units[u]);
+      units.splice(u, 1);
+      u -= 1;
+    } else if (next) {
+      next.unshift(...units[u]);
+      units.splice(u, 1);
+      u -= 1;
+    }
+  }
+  const roles: ChantRole[] = new Array(lines.length);
+  for (const unit of units) {
+    const own = chantVerseRoles(unit.length, unit.map((i) => lines[i].text));
+    unit.forEach((i, k) => { roles[i] = own[k]; });
+  }
+  return roles;
+}
+
+/** The Gloria Patri, or any lines sung as one verse, marked as chantMarkedStrophes marks them. */
+export function chantMarkedLines(text: string): string {
+  const lines = text.split('\n');
+  const roles = chantVerseRoles(lines.length, lines);
+  return lines.map((l, k) => (roles[k] === 'first' ? `${l} *` : roles[k] === 'flex' ? `${l} †` : l)).join('\n');
+}
+
+/** The text as printed: chantMarkedStrophes' line-end marks removed. */
+export function unmarkChantLines(text: string): string {
+  return text.split('\n').map((l) => (/^\s*\*(?:\s*\*)+\s*$/.test(l) ? l : l.replace(/ [*†]$/, ''))).join('\n');
+}
 
 /**
  * Get an OT or NT canticle by its number.
@@ -431,5 +688,7 @@ export function stripStressMarks(text: string): string {
     .replace(/[ÉÈÊË]/g, 'E')
     .replace(/[ÍÌÎÏ]/g, 'I')
     .replace(/[ÓÒÔÖ]/g, 'O')
-    .replace(/[ÚÙÛÜ]/g, 'U');
+    .replace(/[ÚÙÛÜ]/g, 'U')
+    .replace(/ý/g, 'y')
+    .replace(/Ý/g, 'Y');
 }

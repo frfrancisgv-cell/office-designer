@@ -22,6 +22,8 @@ export interface GabcCandidate {
   source: 'OCO' | 'gregobase';
   gbId?: number;
   place?: string;
+  /** The row's other copy of its score (the index's own or GregoBase's), where their words differ. */
+  otherGabc?: string;
 }
 
 export interface Block {

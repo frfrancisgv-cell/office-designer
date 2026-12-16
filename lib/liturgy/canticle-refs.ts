@@ -118,29 +118,29 @@ const BOOK_ALIASES: Record<string, string> = {
   'deut': 'deuteronomy', 'dt': 'deuteronomy', 'deuteronomy': 'deuteronomy',
   '1 sam': '1 samuel', '1 samuel': '1 samuel', '1 sm': '1 samuel',
   '1 chr': '1 chronicles', '1 chronicles': '1 chronicles', '1 par': '1 chronicles',
-  'tob': 'tobit', 'tobit': 'tobit',
+  'tb': 'tobit', 'tob': 'tobit', 'tobit': 'tobit',
   'jdt': 'judith', 'idt': 'judith', 'judith': 'judith',
   'prov': 'proverbs', 'proverbs': 'proverbs', 'prv': 'proverbs',
   'song of songs': 'song of songs', 'song': 'song of songs', 'cant': 'song of songs',
-  'canticle of canticles': 'song of songs', 'sg': 'song of songs',
+  'canticle of canticles': 'song of songs', 'sg': 'song of songs', 'ct': 'song of songs',
   'wis': 'wisdom', 'wisdom': 'wisdom', 'sap': 'wisdom',
-  'sir': 'sirach', 'sirach': 'sirach', 'ecclesiasticus': 'sirach',
+  'sir': 'sirach', 'sirach': 'sirach', 'ecclesiasticus': 'sirach', 'eccli': 'sirach',
   'is': 'isaiah', 'isa': 'isaiah', 'isaiah': 'isaiah', 'isaias': 'isaiah',
   'jer': 'jeremiah', 'ier': 'jeremiah', 'jeremiah': 'jeremiah',
   'lam': 'lamentations', 'lamentations': 'lamentations',
-  'ez': 'ezekiel', 'ezek': 'ezekiel', 'ezekiel': 'ezekiel',
-  'dan': 'daniel', 'daniel': 'daniel',
+  'ez': 'ezekiel', 'ezek': 'ezekiel', 'ezekiel': 'ezekiel', 'ezec': 'ezekiel',
+  'dan': 'daniel', 'daniel': 'daniel', 'dn': 'daniel',
   'hos': 'hosea', 'hosea': 'hosea', 'os': 'hosea',
   'jon': 'jonah', 'jonah': 'jonah', 'ion': 'jonah',
   'hab': 'habakkuk', 'habakkuk': 'habakkuk',
   'zeph': 'zephaniah', 'zephaniah': 'zephaniah', 'soph': 'zephaniah',
   'lk': 'luke', 'luke': 'luke', 'lc': 'luke',
   'eph': 'ephesians', 'ephesians': 'ephesians',
-  'phil': 'philippians', 'philippians': 'philippians', 'phil.': 'philippians',
+  'phil': 'philippians', 'philippians': 'philippians', 'phil.': 'philippians', 'philp': 'philippians',
   'col': 'colossians', 'colossians': 'colossians',
   '1 tim': '1 timothy', '1 timothy': '1 timothy', '1 tm': '1 timothy',
-  '1 pet': '1 peter', '1 peter': '1 peter', '1 petr': '1 peter', '1 pt': '1 peter',
-  'rev': 'revelation', 'revelation': 'revelation', 'ap': 'revelation',
+  '1 pet': '1 peter', '1 peter': '1 peter', '1 petr': '1 peter', '1 pt': '1 peter', '1 pe': '1 peter',
+  'rev': 'revelation', 'revelation': 'revelation', 'ap': 'revelation', 'apc': 'revelation',
   'apoc': 'revelation', 'apocalypse': 'revelation', 'apocalypsis': 'revelation',
 };
 
@@ -156,6 +156,36 @@ const BOOK_ALIASES: Record<string, string> = {
  * by a comma in Latin.
  */
 const CITATION = /^\s*(?:(?:cf|see|vide)\.?\s+)?(.+?)\s*(\d+)\s*[:,]\s*(\d+)([^]*)$/i;
+
+/**
+ * The numeral that orders the three canticles of a Sunday vigil — "I Is 12,
+ * 1-6", "II 1 Sam 2, 1-5", "III 1 Sam 2, 6-10". It is not part of the book's
+ * name, and left on it named no book at all, so none of the vigil canticles
+ * was given its accented Abbey text. A Roman numeral is never a book here:
+ * the office writes the books of Samuel, Kings and the rest with Arabic ones.
+ */
+const VIGIL_NUMERAL = /^\s*(?:I{1,3})\s+(?=\S)/;
+
+/**
+ * The verses a vigil canticle sings, where it sings only part of an Abbey
+ * canticle: the vigil divides the Song of Hannah, 1 Samuel 2:1-10, into
+ * verses 1-5 and 6-10, and without this each half printed the whole.
+ *
+ * Returned only for a numbered vigil citation that is one unbroken run of
+ * verses in one chapter. Elsewhere the office's numbering is not always the
+ * Abbey's — it counts Sirach and Judith differently — so its verse numbers
+ * cannot be trusted to cut the Abbey text; the caller must also check that
+ * every verse named is one the Abbey canticle has.
+ */
+export function vigilCanticleVerses(reference: string): { start: number; end: number } | null {
+  if (!VIGIL_NUMERAL.test(reference)) return null;
+  const cited = reference.replace(VIGIL_NUMERAL, '').match(CITATION);
+  const run = cited?.[4].match(/^\s*(?:[-–]\s*(\d+))?\s*$/);
+  if (!cited || !run) return null;
+  const start = parseInt(cited[3], 10);
+  const end = run[1] ? parseInt(run[1], 10) : start;
+  return end >= start ? { start, end } : null;
+}
 
 /** A book and chapter with no verse at all — "Dan 3", "Canticum Tobiae 13". */
 const BOOK_CHAPTER = /^\s*(?:(?:cf|see|vide)\.?\s+)?(.+?)\s*(\d+)\s*$/i;
@@ -197,6 +227,7 @@ function lastVerseInChapter(first: number, rest: string): number {
  * 32, three each of Exodus 15, Tobit 13 and Daniel 3).
  */
 export function resolveCanticleKey(reference: string): string | null {
+  reference = reference.replace(VIGIL_NUMERAL, '');
   const cited = reference.match(CITATION);
 
   let book: string | null;

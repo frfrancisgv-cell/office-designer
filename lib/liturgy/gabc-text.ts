@@ -63,6 +63,13 @@ function resolveMarkup(gabc: string): string {
     .replace(/<v>(.*?)<\/v>/g, (_, payload: string) => VERBATIM[payload] ?? '')
     // The star and the dagger are also written bare, outside any tag.
     .replace(/\\greheightstar/g, '*')
+    // …and the dash of a divided antiphon («quærebámus te. --\\kern4pt Quid est»).
+    .replace(/--\\kern4pt/g, '—')
+    // `<sp>'ae</sp>` is the accented ligature, written so with its tags or without.
+    // A transcription may write the ligature itself after the accent: `s'æcula`, `pr'ædicans`.
+    .replace(/(?:<sp>)?'(ae|oe|AE|OE|æ|œ|Æ|Œ)(?:<\/sp>)?/g, (_, l: string) => ({ ae: 'ǽ', AE: 'Ǽ', oe: 'œ́', OE: 'Œ́', æ: 'ǽ', Æ: 'Ǽ', œ: 'œ́', Œ: 'Œ́' })[l]!)
+    // `Chr{i}ste`: the braces only set the vowel the notes centre on.
+    .replace(/\{([^{}()]*)\}/g, '$1')
     // `<i>T.P.</i>`, `<e>e</e>`, `<c>*</c>` — a style on words that are sung.
     .replace(/<\/?(?:i|b|e|c|sc|sp|ul|tt)>/g, '');
 }
@@ -101,7 +108,8 @@ function body(gabc: string): string {
  * mode 4** has one sitting on top of its doxology.
  */
 export function gabcText(gabc: string): string {
-  const groups = [...resolveMarkup(body(gabc)).replace(/^[ \t]*%[^\n]*$/gm, '')
+  // A comment runs from «%» to the end of its line, after a clef too («(c4) %»).
+  const groups = [...resolveMarkup(body(gabc)).replace(/(^|[ \t])%[^\n]*$/gm, '$1')
     .matchAll(/([^()]*)\(([^)]*)\)/g)];
 
   const lines: string[] = [];
@@ -120,11 +128,22 @@ export function gabcText(gabc: string): string {
   });
   const last = current.replace(/\s+/g, ' ').trim();
   if (last) lines.push(last);
+  // A verse sign is written just before the bar that ends the line above it
+  // ("…Dómini. <sp>V/</sp>(::) Super…"); it belongs to the line it opens.
+  for (let i = 0; i < lines.length - 1; i++) {
+    const sign = lines[i].match(/\s+([VR]\/\.?|[℣℟]\.?)$/u);
+    if (sign) {
+      lines[i] = lines[i].slice(0, -sign[0].length);
+      lines[i + 1] = `${sign[1]} ${lines[i + 1]}`;
+    }
+  }
   return lines
     .join('\n')
     .replace(PAREN, ch => (ch === '\u{E000}' ? '(' : ')'))
     .replace(/\b([A-ZÆŒ])([A-ZÆŒ]+)(?=[a-zæœàáâäèéêëìíîïòóôöùúûü])/g,
-      (_, first, rest) => first + rest.toLowerCase());
+      (_, first, rest) => first + rest.toLowerCase())
+    // A first word in capitals («QUICUMQUE Christum») is the score's initial.
+    .replace(/^(\p{Lu})(\p{Lu}+)(?=[\s,;:.!?]|$)/u, (_, first: string, rest: string) => first + rest.toLowerCase());
 }
 
 /**

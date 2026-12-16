@@ -370,6 +370,40 @@ export interface PointingParams {
 
 
 /**
+ * Between two mediant stars (*) within a stanza, split the text into:
+ *   [0] the preceding termination colon (which may wrap onto a second line), and
+ *   [1] the following medial ([flex †] + mediant *) colon.
+ */
+export function splitInterStarTermination(part: string): [string, string] | null {
+  const leadMatch = part.match(/^(\s*)([\s\S]*)$/);
+  if (!leadMatch) return null;
+  const leadingWs = leadMatch[1];
+  const lines = leadMatch[2].split('\n');
+  if (lines.length < 2) return null;
+  let splitIdx = 1;
+  if (lines.length >= 3) {
+    const daggerIdx = lines.findIndex((l) => l.includes('†'));
+    const maxSplit = daggerIdx >= 1 ? daggerIdx : lines.length - 1;
+    const l0 = lines[0].trim();
+    const l1 = lines[1].trim();
+    const l0EndsStrong = /[.!?;:]\s*$/.test(l0);
+    const l1EndsStrong = /[.!?;:]\s*$/.test(l1);
+    if (
+      maxSplit >= 2 &&
+      !l0EndsStrong &&
+      (l1EndsStrong ||
+        (!/[,;:.!?»]\s*$/.test(l0) && /[,;:.!?»]\s*$/.test(l1)) ||
+        (daggerIdx === 2 && /,\s*$/.test(l1)))
+    ) {
+      splitIdx = 2;
+    }
+  }
+  const termPart = leadingWs + lines.slice(0, splitIdx).join('\n');
+  const nextMedialPart = '\n' + lines.slice(splitIdx).join('\n');
+  return [termPart, nextMedialPart];
+}
+
+/**
  * Point an entire psalm block using Gregorian tone cadences.
  *
  * Each line is a colon of psalm text and is pointed independently:
@@ -415,6 +449,52 @@ export function pointPsalm(params: PointingParams): string {
 
   // Strip existing HTML markup cleanly
   let plain = stripPointing(text);
+
+  if (lang === 'la' && plain.includes('*')) {
+    // Latin source pages wrap a single half-verse onto several printed lines.
+    // Those line breaks must survive for display, but must not each acquire a
+    // cadence. A blank line ends a strophe; * ends its mediant and † its flex.
+    const medial = (colon: string): string => {
+      const flex = colon.split(/(?<!(?:^|\n)[ \t]*(?:\d+[ \t]*)?)†/);
+      return flex.map((part, index) => pointHemistich(
+        part, index < flex.length - 1 ? flexCounts : mediCounts, 'la',
+      )).join('†');
+    };
+    const rawChunks = plain.split(/(\n\s*\n)/);
+    const stanzas: string[] = [];
+    for (let c = 0; c < rawChunks.length; c++) {
+      const chunk = rawChunks[c];
+      if (
+        stanzas.length > 0 &&
+        /[*†][ \t]*$/.test(stanzas[stanzas.length - 1])
+      ) {
+        stanzas[stanzas.length - 1] += chunk + (rawChunks[c + 1] ?? '');
+        c += 1;
+      } else {
+        stanzas.push(chunk);
+      }
+    }
+    return stanzas.map(stanza => {
+      if (!stanza.trim()) return stanza;
+      const halves = stanza.split('*');
+      if (halves.length === 1) return pointHemistich(stanza, termCounts, 'la');
+      let pointed = medial(halves[0].trimEnd()) + ' *';
+      for (let index = 1; index < halves.length; index++) {
+        const part = halves[index];
+        if (index === halves.length - 1) {
+          pointed += pointHemistich(part, termCounts, 'la');
+        } else {
+          // Between two mediants, split the preceding termination (1 or 2 lines)
+          // from the following medial colon.
+          const split = splitInterStarTermination(part);
+          pointed += split
+            ? pointHemistich(split[0], termCounts, 'la') + medial(split[1].trimEnd()) + ' *'
+            : medial(part.trimEnd()) + ' *';
+        }
+      }
+      return pointed;
+    }).join('');
+  }
 
 
   // If text has no markers (* / †), infer them stanza by stanza

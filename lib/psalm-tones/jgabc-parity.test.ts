@@ -25,6 +25,17 @@ import { parseGabcToneCounts, pointPsalm } from './psalm-tone-engine';
 import { applyPsalmTone, getGabcTones, markEnglishAccents, syllabifyLineForScore } from './psalmtone-wrapper';
 import { PSALM_TONES } from './tone-data';
 
+test('Latin VIII G points wrapped half-verses once and preserves printed line breaks', () => {
+  const text = 'Dirigátur orátio mea\nsicut incénsum in conspéctu tuo, *\n'
+    + 'elevátio mánuum meárum\nut sacrifícium vespertínum.';
+  const pointed = pointPsalm({ text, tone: '8.', variant: 'G', lang: 'la' });
+  assert.equal(pointed,
+    'Dirigátur orátio mea\nsicut incénsum in conspéctu <strong>tu</strong>o, *\n'
+    + 'elevátio mánuum meárum\nut sacrifícium <em>ve</em><em>sper</em><strong>tí</strong>num.');
+  const unwrapped = pointPsalm({ text: text.replace(/(?<!\*)\n/g, ' '), tone: '8.', variant: 'G', lang: 'la' });
+  assert.equal(pointed.replace(/\n/g, ' '), unwrapped.replace(/\n/g, ' '));
+});
+
 /** Every formula in the catalogue, as (label, gabc, clef). */
 function allFormulas(): Array<[string, string, string]> {
   const out: Array<[string, string, string]> = [];
@@ -190,4 +201,36 @@ test('the chant staff is divided as psalmtone.js divides the words', () => {
   // so a staff drawn on the first division could not line up with the score.
   assert.equal(syllabifyLineForScore('Bléssed be the Lórd,'), 'Blés -- sed be the Lórd,');
   assert.equal(syllabifyLineForScore('O Gód, at dawn I séek you;'), 'O Gód, at dawn I séek you;');
+});
+
+test('Latin multi-verse strophes point both 1-line and 2-line wrapped terminations between mediants', () => {
+  const ps130Stanza1 = [
+    'De profúndis clamávi ad te, Dómine; *',
+    'Dómine, exáudi vocem meam.',
+    'Fiant aures tuæ intendéntes *',
+    'in vocem deprecatiónis meæ.',
+  ].join('\n');
+  const pointed130 = pointPsalm({ text: ps130Stanza1, tone: '8.', variant: 'G', lang: 'la' });
+  assert.equal(
+    pointed130,
+    [
+      'De profúndis clamávi ad te, <strong>Dó</strong>mine; *',
+      'Dómine, exáudi <em>vo</em><em>cem</em> <strong>me</strong>am.',
+      'Fiant aures tuæ inten<strong>dén</strong>tes *',
+      'in vocem deprecati<em>ó</em><em>nis</em> <strong>me</strong>æ.',
+    ].join('\n')
+  );
+
+  const ps122Stanza2 = [
+    'Ierúsalem, quæ ædificáta est ut cívitas, *',
+    'sibi compácta in idípsum.',
+    'Illuc enim ascendérunt tribus, tribus Dómini, *',
+    'testimónium Israel,',
+    'ad confiténdum nómini Dómini.',
+    'Quia illic sedérunt sedes ad iudícium, *',
+    'sedes domus David.',
+  ].join('\n');
+  const pointed122 = pointPsalm({ text: ps122Stanza2, tone: '8.', variant: 'G', lang: 'la' });
+  assert.match(pointed122, /testimónium Israel,\nad confiténdum nó<em>mi<\/em><em>ni<\/em> <strong>Dó<\/strong>mini\./);
+  assert.match(pointed122, /Quia illic sedérunt sedes ad iu<strong>dí<\/strong>cium, \*/);
 });
