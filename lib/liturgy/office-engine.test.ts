@@ -406,8 +406,10 @@ test('a missing collect remains an explicit corpus gap instead of borrowing the 
   });
   const prayer = blocks[blocks.findIndex(block =>
     block.type === 'heading' && block.content === 'CONCLUDING PRAYER') + 1];
-  assert.equal(prayer.type, 'rubric');
-  assert.match(prayer.content, /Oratio conclusiva.*nondum adest/);
+  // With the Liturgia Horarum corpus it is the day's own collect (Monday of
+  // the third week of Lent); without it, a named gap. Never the Lauds prayer of the psalter.
+  if (prayer.type === 'rubric') assert.match(prayer.content, /Oratio conclusiva.*nondum adest/);
+  else assert.match(prayer.content, /^Ecclésiam tuam, Dómine, miserátio continuáta/);
   assert.doesNotMatch(prayer.content, /princípium huius diéi/);
 });
 
@@ -415,8 +417,9 @@ test('a missing short reading remains an explicit gap instead of reusing one gen
   const english = await generateCanonicalOffice({ date: MONDAY, hour: 'terce', lang: 'en' });
   const missing = english[english.findIndex(block =>
     block.type === 'heading' && block.content === 'READING') + 1];
-  assert.equal(missing.type, 'rubric');
-  assert.match(missing.content, /not yet present/);
+  // The corpus gives the psalter's own reading for the Hour (2 Cor 13, 11); without it, a named gap.
+  if (missing.type === 'rubric') assert.match(missing.content, /not yet present/);
+  else assert.match(missing.content, /^2 Cor 13, 11/);
   assert.doesNotMatch(missing.content, /pour water on the thirsty land/i);
 
   const latin = await generateCanonicalOffice({ date: MONDAY, hour: 'terce', lang: 'la' });

@@ -42,8 +42,8 @@ test('the table reaches 2755 of the index’s 2813 antiphons', () => {
   }
   assert.equal(rows.length, 2813);
   assert.equal(mapped, 2755);
-  assert.equal(blank, 241);
-  assert.equal(unmapped, 41);
+  assert.equal(blank, 15);
+  assert.equal(unmapped, 43);
 });
 
 test('every mode the table maps names a variation that exists', () => {

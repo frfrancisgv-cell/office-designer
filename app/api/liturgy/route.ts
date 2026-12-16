@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { englishFromChant, PROVISIONAL_NOTICE } from '@/lib/liturgy/horarum-corpus';
 import { generateCanonicalOffice } from '@/lib/liturgy/office-engine';
 import { antiphonOccasionCodes, getCommonOccasionCode, getLiturgicalContext, hymnOccasionCodes, invitatoryOccasionCodes, responsoryOccasionCodes, sundayGospelAntiphonWeek } from '@/lib/liturgy/calendar-context';
 import type { OfficeHour } from '@/lib/liturgy/calendar-context';
@@ -114,7 +115,14 @@ export async function GET(request: NextRequest) {
     // score just assigned carries their words, so they are read off it — the
     // text on a block and the music on it can then never be two different
     // antiphons.
-    const blocks = lang === 'la' ? textFromChant(toned) : toned;
+    const english = lang === 'la' ? null : englishFromChant(toned);
+    const blocks = lang === 'la' ? textFromChant(toned) : english!.blocks;
+    if (english?.provisional && !blocks.some((b: Block) => b.content === PROVISIONAL_NOTICE)) {
+      const prayer = blocks.findIndex((b: Block) => b.type === 'heading' && b.content === 'CONCLUDING PRAYER');
+      const next = blocks.findIndex((b: Block, i: number) => i > prayer && b.type === 'heading');
+      blocks.splice(prayer === -1 || next === -1 ? blocks.length : next, 0,
+        { id: require('crypto').randomBytes(4).toString('hex'), type: 'rubric', content: PROVISIONAL_NOTICE });
+    }
     if (lang === 'la') {
       const coverage = chantTextCoverage(toned, blocks);
       for (const [kind, [taken, all]] of Object.entries(coverage)) {
@@ -165,7 +173,15 @@ export async function GET(request: NextRequest) {
         if (respIdx !== -1) {
           const end = blocks.findIndex((b: Block, index: number) => index > respIdx && b.type === 'heading');
           const sectionEnd = end === -1 ? blocks.length : end;
-          blocks.splice(respIdx + 1, sectionEnd - respIdx - 1, chant);
+          const written = blocks[respIdx + 1];
+          if (sectionEnd - respIdx === 2 && written?.gabcScore) {
+            // The book's own responsory for the day, with its chant: nothing to replace.
+          } else if (sectionEnd - respIdx === 2 && written?.type === 'text') {
+            // The day's words are known; the chant sings them.
+            blocks.splice(respIdx + 1, 1, { ...chant, content: written.content });
+          } else {
+            blocks.splice(respIdx + 1, sectionEnd - respIdx - 1, chant);
+          }
           console.log(`[OCO] responsory "${rb.incipit.slice(0, 40)}" from ${responsoryCodes.join(' → ')}`);
         } else if (gcIdx > 0) {
           blocks.splice(gcIdx, 0,

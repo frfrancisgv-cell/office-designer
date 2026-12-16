@@ -41,6 +41,7 @@ import {
 import { getLatinOfficeReadings } from './latin-office-readings';
 import { getMachineEnglishOfficeReadings } from './machine-office-readings';
 import { getLatinDaytimeText } from './latin-daytime';
+import { getCorpusHour, getCorpusLatinCanticle, PROVISIONAL_NOTICE } from './horarum-corpus';
 
 export interface OfficeSpec {
   date: Date;
@@ -290,6 +291,17 @@ export async function generateCanonicalOffice(spec: OfficeSpec): Promise<Block[]
   const latinDaytime = lang === 'la' && (hour === 'terce' || hour === 'sext' || hour === 'none')
     ? getLatinDaytimeText(calendar, hour)
     : null;
+
+  // The day's own texts as the Liturgia Horarum prints them (englishPsalter's
+  // reading of it). They fill what the sources above do not hold; a part taken
+  // in machine English is named as such once, after the concluding prayer.
+  const corpus = getCorpusHour(calendar, hour, lang);
+  let provisionalEnglish = false;
+  const fromCorpus = (part: { text: string; provisional: boolean } | undefined): string | undefined => {
+    if (!part) return undefined;
+    provisionalEnglish ||= part.provisional;
+    return part.text;
+  };
 
   // Lauds of solemnities and feasts uses Sunday Week I psalmody. Their Vespers
   // and Office of Readings resolve a proper/Common/seasonal corpus below; an
@@ -541,6 +553,7 @@ export async function generateCanonicalOffice(spec: OfficeSpec): Promise<Block[]
       let textContent = '';
       if (isCanticle && lang === 'la') {
         textContent = getLatinCanticleText(kind, num)
+          || getCorpusLatinCanticle(`${kind.toUpperCase()} ${num}`)
           || `[Canticum ${kind.toUpperCase()} ${unit.id} — ${unit.title} — nondum in fontibus latinis]`;
       } else if (isCanticle) {
         const c = getCanticleText(kind, isNaN(num) ? 1 : num);
@@ -679,7 +692,12 @@ export async function generateCanonicalOffice(spec: OfficeSpec): Promise<Block[]
     blocks.push({ id: generateId(), type: 'heading', content: 'READING' });
     const shortReading = hour === 'compline'
       ? complineOrdinary!.reading[lang]
-      : latinDaytime?.reading ?? proper.reading;
+      : latinDaytime?.reading
+        // The psalter's English files give the citation alone; the corpus has the words.
+        ?? (corpus?.reading
+          ? [corpus.reading.citation, fromCorpus(corpus.reading)].filter(Boolean).join('\n')
+          : undefined)
+        ?? proper.reading;
     blocks.push({
       id: generateId(), type: shortReading ? 'text' : 'rubric',
       content: shortReading ?? (lang === 'la'
@@ -703,9 +721,14 @@ export async function generateCanonicalOffice(spec: OfficeSpec): Promise<Block[]
         id: generateId(), type: 'heading',
         content: isDaytime ? 'VERSICLE' : 'RESPONSORY',
       });
-      const response = latinDaytime?.versicle ?? proper.responsory;
+      const corpusResponse = isDaytime ? corpus?.versicle : corpus?.responsory;
+      const response = latinDaytime?.versicle ?? fromCorpus(corpusResponse) ?? proper.responsory;
       if (response) {
-        blocks.push({ id: generateId(), type: 'text', content: response });
+        // A responsory that comes with its chant is the one the book prints for
+        // the day; the route leaves it in place.
+        blocks.push(!latinDaytime?.versicle && corpusResponse?.gabcScore
+          ? { id: generateId(), type: 'antiphon', content: response, gabcScore: corpusResponse.gabcScore }
+          : { id: generateId(), type: 'text', content: response });
       } else {
         blocks.push({
           id: generateId(), type: 'rubric',
@@ -820,6 +843,8 @@ export async function generateCanonicalOffice(spec: OfficeSpec): Promise<Block[]
       id: generateId(), type: 'heading',
       content: `GOSPEL CANTICLE — ${canticleName.toUpperCase()}`,
     });
+    const corpusAntiphon = fromCorpus(corpus?.gospelAntiphon);
+    const corpusGospelAntiphon = corpusAntiphon ? `Ant. ${corpusAntiphon}` : undefined;
 
     const canticlePlace = hour === 'lauds' ? 'B' : hour === 'vespers' ? 'M' : 'Nunc';
 
@@ -832,7 +857,7 @@ export async function generateCanonicalOffice(spec: OfficeSpec): Promise<Block[]
     // Antiphon for the canticle
     blocks.push({
       id: generateId(), type: 'antiphon',
-      content: complineGospelAntiphon || proper.gospelAntiphon || (lang === 'la'
+      content: complineGospelAntiphon || proper.gospelAntiphon || corpusGospelAntiphon || (lang === 'la'
         ? (hour === 'lauds' ? 'Ant. Benedíctus Dóminus Deus Israël.'
             : hour === 'vespers' ? 'Ant. Magníficat ánima mea Dóminum.'
             : 'Ant. Salva nos, Dómine, vigilántes.')
@@ -853,7 +878,7 @@ export async function generateCanonicalOffice(spec: OfficeSpec): Promise<Block[]
 
     blocks.push({
       id: generateId(), type: 'antiphon',
-      content: complineGospelAntiphon || proper.gospelAntiphon || (lang === 'la'
+      content: complineGospelAntiphon || proper.gospelAntiphon || corpusGospelAntiphon || (lang === 'la'
         ? (hour === 'lauds' ? 'Ant. Benedíctus Dóminus Deus Israël.'
             : hour === 'vespers' ? 'Ant. Magníficat ánima mea Dóminum.'
             : 'Ant. Salva nos, Dómine, vigilántes.')
@@ -867,11 +892,12 @@ export async function generateCanonicalOffice(spec: OfficeSpec): Promise<Block[]
   // ── 7. Intercessions ─────────────────────────────────────────────────────
   if (hour === 'lauds' || hour === 'vespers') {
     blocks.push({ id: generateId(), type: 'heading', content: 'INTERCESSIONS' });
+    const intercessions = fromCorpus(corpus?.intercessions);
     blocks.push({
-      id: generateId(), type: 'rubric',
-      content: lang === 'la'
+      id: generateId(), type: intercessions ? 'text' : 'rubric',
+      content: intercessions ?? (lang === 'la'
         ? '[Preces huius diei in fontibus localibus nondum adsunt.]'
-        : '[The intercessions for this day are not yet present in the offline corpus.]',
+        : '[The intercessions for this day are not yet present in the offline corpus.]'),
     });
     // Our Father
     blocks.push({ id: generateId(), type: 'heading', content: 'OUR FATHER' });
@@ -891,7 +917,7 @@ export async function generateCanonicalOffice(spec: OfficeSpec): Promise<Block[]
     ? (isWeekdaySolemnityCompline
       ? COMPLINE_WEEKDAY_SOLEMNITY_PRAYER[lang]
       : complineOrdinary!.prayer[lang])
-    : latinDaytime?.prayer ?? proper.prayer;
+    : latinDaytime?.prayer ?? proper.prayer ?? fromCorpus(corpus?.prayer);
   blocks.push({ id: generateId(), type: 'heading', content: 'CONCLUDING PRAYER' });
   blocks.push({
     id: generateId(), type: concludingPrayer ? 'text' : 'rubric',
@@ -899,6 +925,9 @@ export async function generateCanonicalOffice(spec: OfficeSpec): Promise<Block[]
       ? '[Oratio conclusiva huius diei in fontibus localibus nondum adest.]'
       : '[The concluding prayer for this day is not yet present in the offline corpus.]'),
   });
+  if (provisionalEnglish) {
+    blocks.push({ id: generateId(), type: 'rubric', content: PROVISIONAL_NOTICE });
+  }
 
   // ── 9. Dismissal ─────────────────────────────────────────────────────────
   if (hour === 'compline') {

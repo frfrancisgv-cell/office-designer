@@ -287,18 +287,31 @@ types with `import type`.
 The app is used in earnest for Latin booklets; the English side is limited by
 what is publishable, not by what is coded.
 
-- **Offline Latin** — Lauds, Vespers, Compline and the minor hours come out
-  whole: psalms, canticles, antiphons, hymns, invitatory and collect, all with
-  chant. This is the part the app is best at, and the part no transition to a
-  new English edition can disturb.
-- **Offline English** — the psalms and canticles are complete and accented, but
-  the antiphons and hymns still come out as placeholders (`Ant. 1: Psalm 110`,
-  `III p. @ordinaryTime:thirdHymn`). The English propers of the second-edition
-  *Liturgy of the Hours* are not published in a form this repository can carry.
-  Use iBreviary for English until they are.
-- **Office of Readings, offline** — the psalmody is assembled, but the two
-  readings and their responsories are emitted as bracketed placeholders, and the
-  psalm selection does not yet follow the day.
+- **Offline, Latin and English** — every Hour takes the day's own texts from
+  the Liturgia Horarum as [englishPsalter](https://github.com/frfrancisgv-cell/englishPsalter)
+  reads it: short readings, responsories, versicles, Gospel-canticle
+  antiphons, intercessions and collects, and the Latin canticles. englishPsalter
+  writes `liturgia-horarum/corpus/` (one file of typed blocks per section of
+  the book; not in this repository) and re-writes it from its post-commit hook;
+  [lib/liturgy/horarum-corpus.ts](lib/liturgy/horarum-corpus.ts) turns a
+  calendar day into the sections that serve it — the saint's office, then the
+  day of the season, then the four-week psalter. Without that folder the same
+  parts print as named gaps.
+- **English** — the psalms and canticles are the Revised Grail and the Abbey
+  canticles; everything else is englishPsalter's English for the same Latin,
+  most of it machine-drafted, and an office that uses a draft says so under
+  its concluding prayer. An English office's antiphons and hymn are found by
+  the Latin its chant sings.
+- **Still gaps** — a solemnity or feast takes only what its own office prints:
+  what it would take from a Common (and the proper psalmody of some
+  solemnities at Vespers and the Office of Readings) is still a named gap.
+- **Shared code** — the modules listed in englishPsalter's
+  `scripts/office-designer-shared.txt` are edited there; its hook copies a
+  changed one here, runs the unit tests, commits and releases. Edit them here
+  and the next copy is refused until the two agree.
+- **Releases** — `npm run release` builds into `.next-releases/<time>`, points
+  `.next-releases/live` at it and restarts; the server runs `live` (pm2 sets
+  `OFFICE_NEXT_DIST_DIR`). A plain `next build` changes nothing that is served.
 - **Known bug** — the left sidebar's *Matins / Readings* option sends
   `hour=matins`, which `/api/liturgy` rejects (`unsupported hour: matins`); the
   hour it accepts is `readings`. Offline Matins therefore errors from the UI
