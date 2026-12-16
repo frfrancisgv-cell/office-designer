@@ -4,7 +4,7 @@
  *
  * Mechanical conversion of vendor/psautier/sedsyllables — the sed
  * script the upstream tool runs over psalm text before pointing it. Applying
- * these 190 rules in order reproduces `sed -f sedsyllables` exactly.
+ * these 194 rules in order reproduces `sed -f sedsyllables` exactly.
  *
  * This matters because the pointing rules count syllables from the end of
  * each hemistich: if a word splits differently here than upstream, every
@@ -106,6 +106,14 @@ const RULES: [RegExp, string][] = [
   [/(?<![\p{L}\p{N}_])(?=[\p{L}\p{N}_])ton -- gue(?<=[\p{L}\p{N}_])(?![\p{L}\p{N}_])/gu, "tongue"],
   // s/\<tón -- gue\>/tóngue/g;
   [/(?<![\p{L}\p{N}_])(?=[\p{L}\p{N}_])tón -- gue(?<=[\p{L}\p{N}_])(?![\p{L}\p{N}_])/gu, "tóngue"],
+  // s/ -- \(gu[eé]\)\>/\1/g;
+  [/ -- (gu[eé])(?<=[\p{L}\p{N}_])(?![\p{L}\p{N}_])/gu, "$1"],
+  // s/ -- \(gu[eé][sd]\)\>/\1/g;
+  [/ -- (gu[eé][sd])(?<=[\p{L}\p{N}_])(?![\p{L}\p{N}_])/gu, "$1"],
+  // s/\<\([Aa]r\|[Áá]r\|[Aa]\|[Áá]\|[Ss]e\|[Ss]é\)\(gu[eé]\)\>/\1 -- \2/g;
+  [/(?<![\p{L}\p{N}_])(?=[\p{L}\p{N}_])([Aa]r|[Áá]r|[Aa]|[Áá]|[Ss]e|[Ss]é)(gu[eé])(?<=[\p{L}\p{N}_])(?![\p{L}\p{N}_])/gu, "$1 -- $2"],
+  // s/\<\([Aa]r\|[Áá]r\|[Aa]\|[Áá]\)\(gu[eé][sd]\)\>/\1 -- \2/g;
+  [/(?<![\p{L}\p{N}_])(?=[\p{L}\p{N}_])([Aa]r|[Áá]r|[Aa]|[Áá])(gu[eé][sd])(?<=[\p{L}\p{N}_])(?![\p{L}\p{N}_])/gu, "$1 -- $2"],
   // s/ -- \([tvymkbn]es\)\>/\1/g;
   [/ -- ([tvymkbn]es)(?<=[\p{L}\p{N}_])(?![\p{L}\p{N}_])/gu, "$1"],
   // s/\<b -- less\>/bless/g;

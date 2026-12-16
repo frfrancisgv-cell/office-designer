@@ -99,3 +99,12 @@ test('the -sion ending still splits, and Sion is still a place', () => {
     ['vision', 'vi-sion'], ['mánsion', 'mán-sion'],
   ]);
 });
+
+test('a final -gue with a silent u is no syllable of its own', () => {
+  // The owner, 16 December 2026: «tongues is one syllable». Only «tongue» was joined upstream.
+  same([
+    ['tóngues', 'tóngues'], ['tongues', 'tongues'], ['tongue', 'tongue'], ['plague', 'plague'],
+    ['plagues', 'plagues'], ['league', 'league'], ['vague', 'vague'], ['colleagues', 'col-leagues'],
+    ['harangue', 'ha-rangue'], ['argue', 'ar-gue'], ['argues', 'ar-gues'], ['ague', 'a-gue'],
+  ]);
+});

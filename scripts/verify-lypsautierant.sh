@@ -16,6 +16,9 @@
 # Requires perl and sed. Both checks must report 0 differing lines.
 
 set -uo pipefail
+# sed and perl must read the psalms as UTF-8: with no locale set, every accented
+# letter is two bytes and 5,000 lines seem to differ.
+export LC_ALL=C.UTF-8
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 PSAUTIER="$ROOT/vendor/psautier"
