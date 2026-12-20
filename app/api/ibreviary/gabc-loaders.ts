@@ -186,6 +186,18 @@ function loadAntCsv(): AntEntry[] {
   return out;
 }
 
+/**
+ * Hymns the index files under another hymn's GregoBase score, by incipit and
+ * season code. Saturday II's First Vespers, «Rerum, Deus, fons ómnium», was
+ * sung and printed as None's «Rerum, Deus, tenax vigor» (10403); Saint Mary
+ * Magdalene's Lauds, «Auróra surgit lúcida», as Saint Benedict's «Auróra
+ * surgit áurea» (10456). The right scores are in the cache.
+ */
+const HYMN_SCORE_CORRECTIONS: Record<string, number> = {
+  'Rerum Deus fons|2.4H1': 4637,
+  'Aurora surgit|22/7': 8747,
+};
+
 function loadHymJson(): HymEntry[] {
   const p = path.join(process.cwd(), 'OCO', 'INDEX_HYM2.json');
   try {
@@ -198,7 +210,7 @@ function loadHymJson(): HymEntry[] {
         incipit: e.incipit,
         normIncipit: norm,
         incipitWords: toWords(norm),
-        gregobaseId: parseInt(e.grebobase_id || '0', 10) || 0,
+        gregobaseId: HYMN_SCORE_CORRECTIONS[`${e.incipit}|${e.season_code}`] ?? (parseInt(e.grebobase_id || '0', 10) || 0),
         officePart: e.office_part || '',
         // OCO/oco_sct.tex at the Conversion of St Paul assigns Doctor
         // egregie to 25 January. Both serialized indexes mistype it 25/3.
@@ -281,6 +293,7 @@ function loadRbCsv(): RbEntry[] {
 const GREGO_TEXT_FIXES: [string, string, string][] = [
   ['17960', '(c4)NN(g)vus', '(c4)No(g)vus'], // Novus athléta (St Dominic), Solesmes 1983
   ['17865', 'Chri,(h)ste,(i)', 'Chri(h)ste,(i)'], // Auctor salútis únice (Holy Saturday)
+  ['8747', '6.(::)\n\n6. Da,(g)', '(::)\n\n6. Da,(g)'], // Auróra surgit lúcida (St Mary Magdalene): its last stanza numbered twice
   // Spes, Christe, nostræ véniæ (Office for the Dead): each last stanza's rubric ran into its first word («defunctoSed»).
   ['15716', '6. Pro uno defunctoSed(e)', '<c>6.</c> <c><i>Pro uno defuncto:</i></c> S{e}d(e)'],
   ['15716', '6. Pro una defunctaSed(e)', '<c>6.</c> <c><i>Pro una defuncta:</i></c> S{e}d(e)'],
