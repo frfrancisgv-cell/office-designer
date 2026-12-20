@@ -290,10 +290,33 @@ function loadRbCsv(): RbEntry[] {
 }
 
 /** Misprints in GregoBase scores: [id, wrong, right]. The score's notes stand. */
-const GREGO_TEXT_FIXES: [string, string, string][] = [
+export const GREGO_TEXT_FIXES: [string, string, string][] = [
   ['17960', '(c4)NN(g)vus', '(c4)No(g)vus'], // Novus athléta (St Dominic), Solesmes 1983
   ['17865', 'Chri,(h)ste,(i)', 'Chri(h)ste,(i)'], // Auctor salútis únice (Holy Saturday)
   ['8747', '6.(::)\n\n6. Da,(g)', '(::)\n\n6. Da,(g)'], // Auróra surgit lúcida (St Mary Magdalene): its last stanza numbered twice
+  // Words GregoBase misspells under the notes, which the book prints and sings
+  // as they are (the Liturgia Horarum prints them right): one letter each,
+  // the notes unchanged. Elided vowels («mir' sibi», «Patr' et») are meant.
+  ['16123', 'mu(jk)ne(i)rá(ji)rum(h)', 'mu(jk)ne(i)rá(ji)runt(h)'], // Præclára custos vírginum
+  ['16157', 'cár(ji)mi(hi)ni(i)', 'cár(ji)mi(hi)nis(i)'], // In plausu grati cárminis
+  ['17750', 'flú(f)mie(ed)ne!(d)', 'flú(f)mi(ed)ne!(d)'], // En acétum, fel, arúndo
+  ['17750', 'li(g)grum,(ge)', 'lig(g)num,(ge)'],
+  ['12902', 'á(gh)bo(g)re,(g_f)', 'ár(gh)bo(g)re,(g_f)'], // Te sæculórum Príncipem
+  ['15699', 'ab(d)cés(fg)sus', 'ab(d)scés(fg)sus'], // Lúminis fons, lux et orígo lucis
+  ['16710', 'q()ǽ(g)su(f)mus.', 'quǽ(g)su(f)mus.'], // Ætérne lucis Cónditor
+  ['10407', '\r\nque(e) tan(f)', '\r\nquæ(e) tan(f)'], // O Roma felix
+  ['16213', 'Sac(ji)cto(h)', 'Sanc(ji)to(h)'], // Iesu, salvátor sǽculi
+  ['4026', 'e(hg)ví(h!iwji)ce(hg)ras,', 'e(hg)ví(h!iwji)sce(hg)ras,'], // Martíne, par Apóstolis
+  ['8827', 'ref(d)fens(c)', 'red(d)dens(c)'], // O castitátis sígnifer
+  ['8829', 'Spe(g)vís(g)tis(f)', 'Spre(g)vís(g)tis(f)'], // Beáta cæli gáudia
+  ['16057', 'rem(h)mí(g.)te(f.;)', 're(h)mít(g.)te(f.;)'], // Nóbilem Christi fámulam
+  ['16770', 'po(h)o(hg)', 'pi(h)o(hg)'], // Certum tenéntes órdinem
+  ['17737', 'fál(f)er(ed)et,(d)', 'fál(f)le(ed)ret,(d)'], // Pange, lingua, gloriósi prœ́lium
+  ['17766', 'ób(f)ci(h)am;(g)', 'ób(f)vi(h)am;(g)'], // Celsæ salútis gáudia
+  ['17688', 'ba(g)rán(e)thro im(f)', 'ba(g)rá(e)thro im(f)'], // Iam cæca vis mortálium
+  ['17688', 'gén(h)gti(g)um;(f)', 'gén(h)ti(g)um;(f)'],
+  ['17817', 'hó(f!gwhg)re(fe)a.(e.)', 'hór(f!gwhg)re(fe)a.(e.)'], // O vir beáte, Apóstolis
+  ['9831', 'Na(ji)tu(h)', 'Na(ji)to(h)'], // Quæ caritátis fúlgidum (Mary, Mother of the Church)
   // Spes, Christe, nostræ véniæ (Office for the Dead): each last stanza's rubric ran into its first word («defunctoSed»).
   ['15716', '6. Pro uno defunctoSed(e)', '<c>6.</c> <c><i>Pro uno defuncto:</i></c> S{e}d(e)'],
   ['15716', '6. Pro una defunctaSed(e)', '<c>6.</c> <c><i>Pro una defuncta:</i></c> S{e}d(e)'],
