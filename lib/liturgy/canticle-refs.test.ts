@@ -124,3 +124,8 @@ test('a vigil sings only its part of a divided canticle', () => {
   assert.equal(vigilCanticleVerses('I Prv 9, 1-6. 10-12'), null);
   assert.equal(vigilCanticleVerses('I Is 61, 10 — 62, 3'), null);
 });
+
+test('the Easter Vigil\'s Exodus 15 is not Saturday Lauds\'', () => {
+  assert.equal(resolveCanticleKey('Ex 15, 1-6. 17-18'), 'OT 2');
+  assert.equal(resolveCanticleKey('Ex 15, 1-4a. 8-13. 17-18'), 'OT 1');
+});

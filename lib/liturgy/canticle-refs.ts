@@ -180,6 +180,7 @@ const VIGIL_NUMERAL = /^\s*(?:I{1,3})\s+(?=\S)/;
 export function vigilCanticleVerses(reference: string): { start: number; end: number } | null {
   if (!VIGIL_NUMERAL.test(reference)) return null;
   const cited = reference.replace(VIGIL_NUMERAL, '').match(CITATION);
+  // «Is 61, 10 — 62, 3» runs into the next chapter; its verses are told by the Latin's own numbers.
   const run = cited?.[4].match(/^\s*(?:[-–]\s*(\d+))?\s*$/);
   if (!cited || !run) return null;
   const start = parseInt(cited[3], 10);
@@ -251,6 +252,9 @@ export function resolveCanticleKey(reference: string): string | null {
   const candidates = CANTICLES.filter(c => c.book === book && c.chapter === chapter);
   if (!candidates.length) return null;
   if (candidates.length === 1 || first === null) return candidates[0].key;
+
+  // Two of Exodus 15 open and close together: the Easter Vigil's has verses 4b-6, Saturday Lauds' 8-13.
+  if (book === 'exodus' && chapter === 15 && first === 1 && /^\s*[-–]\s*6\b/.test(cited![4])) return 'OT 2';
 
   // The nearest opening verse wins; where two arrangements open together, the
   // one that also ends nearest. Ties keep the Abbey's own order.
