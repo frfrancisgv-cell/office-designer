@@ -194,6 +194,7 @@ const MISREAD_WORDS: Record<string, string> = {
 };
 const MISREAD_PHRASES: [RegExp, string][] = [
   // A stop read inside a sentence, or none where one ends (every text searched, 22 December 2026).
+  [/inscrutabília; investigabília;/g, 'inscrutabília, investigabília;'],
   [/panis vite(?=[;,.])/g, 'panis vitæ'], [/in verbum\. tuum/g, 'in verbum tuum'], [/ánimam\. meam/g, 'ánimam meam'], [/a mórtuis\. hábitat/g, 'a mórtuis, hábitat'],
   [/montem Dómini\. quia/g, 'montem Dómini, quia'], [/sústulit\. ceu/g, 'sústulit ceu'], [/quidquam\. exprobrásse/g, 'quidquam exprobrásse'],
   [/per ornásse/g, 'perornásse'], [/afféctu\. conformári/g, 'afféctu conformári'], [/confundámur\. ab eo/g, 'confundámur ab eo'],

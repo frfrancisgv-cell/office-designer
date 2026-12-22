@@ -3,7 +3,7 @@
  * «gaudia», «superbiam»): the source's lapses, and hymns and antiphons taken from scores that write no
  * accents («Iam lucis orto sidere»). Each has one accentuation only, by the book's own count of its
  * liturgical texts, read through on 22 December 2026. Not here: words that are two («occidit», «maria»),
- * the names printed both ways (Abraham, Israel, Isaac), and doxologies' «Unice».
+ * capitals that have lost their accent (`accentCapitals`, below).
  */
 const ACCENTED = `
   veníte adorémus iubilémus mirábilem putári occúrrens visitatiónem sociávit
@@ -73,4 +73,55 @@ export function accentLapses(text: string, always = false): string {
     return line.split(/((?:Pro|In|Ad) [^:.«]{3,60}:)/).map((part, k) => (k % 2 ? part : part
       .replace(/(?<![\p{L}\p{M}>&]|⟦[^⟧]*|<[^>]*)\p{L}+(?![\p{L}\p{M}<])/gu, (word) => accentedLapse(word) ?? word))).join('');
   }).join('\n');
+}
+
+/**
+ * Volumes III and IV of the Liturgia Horarum leave a capital vowel bare («Israel», «Omnia», «Unice»);
+ * volumes I and II accent it («Ísrael», «Ómnia», «Únice»), and this one book drew on all four. It accents
+ * them all. The list is every such word in the book whose small-letter form is always accented on its
+ * first letter (22 December 2026); not here: «Eadem» (éadem, eádem), «Excidit» and «Edit», which are two words.
+ */
+const CAPITALS = new Map(`
+  áaron ábiit ábraham ábrahæ ábstuli ábstulit áccidit áccipe áccipis áctibus áctio áddidit áddimus ádeo áderat
+  ádiuva ádiuvet ádsumus ádvocans áerem áfferant ágite ália álias álibi álii áliis álios áliter áliud álius áliæ
+  álleva állevat álliga áltera álterum ámalec ámbula ámbulans ámodo ámove ámplius ángeli ángelis ángelo ángelos
+  ángelum ángelus ánima ánimam ánimas ánimo ánimæ ántea ántequam ánulo áperi áperis áquilæ árabum árguam ártifex
+  ártubus áruit ásia áspera áspice áspicis ássidet ástitit átria áttamen áttrahe áudiam áudiat áudiens áudies áudiet
+  áudio áuferam áuferens áuferes áuferet áurea áureum áuribus édidit éfficax éice élige émicat éphesi éphraim
+  équidem érige éripe éritis érue ésurit étenim étiam éxcipis éxcita éxiit éxodi éxpedit éxprimi éxsules íbimus ídeo
+  ígitur ígneo íllico ímpera ímpetret ímpetum ímpetus ímpii íncipit ínclita ínclitos ínclitus ínclyto íncola íncrepa
+  íncrepat íncrepet índica índice índolem índoles índuit ínerat ínnocens ínnova ínopum ínsere ínsitam ínspice
+  ínsulas ínsuper ínterim íntonat ínvicem ínvocat írruit írruunt ísaac ísrael ítaque íterum ítidem óbsecro óculi
+  óculis óculos óculus ódio ódium óleo ómega ómnia ómnibus ómnium ópera óperam ópere óperis óperit óperum ópifex
+  óptima óptimam óptime óptimi óptimum óptimus órdine órdinem órdini órdinis óriens óritur órphanis óstia úbinam
+  última último últimum únctio úndecim úndique únice únicus únio únitas úsquequo útere útile útinam útique útpote
+  ǽdibus
+`.trim().split(/\s+/).map((word) => word.normalize('NFC')).map((word) => [word.replace(/[áéíóúýǽ]/g, (c) => BARE[c]), word]));
+
+function accentCapital(run: string, skip: RegExp): string {
+  const word = run.replace(skip, '');
+  if (!/^[AEIOUYÆ]\p{Ll}/u.test(word)) return run;
+  const right = CAPITALS.get(word.toLowerCase());
+  if (!right) return run;
+  // The word's first letter, past any mark or note before it.
+  let at = 0;
+  for (let m; (m = run.slice(at).match(/^(?:<[^>]*>|\([^()]*\))/)); ) at += m[0].length;
+  return run.slice(0, at) + right[0].toUpperCase() + run.slice(at + 1);
+}
+
+/** A text's capitals with their accents; it may be pointed (`<strong>Is</strong>rael`). */
+export function accentCapitals(text: string): string {
+  return text.normalize('NFC').replace(/(?:<\/?(?:em|strong)>|\p{L})+/gu, (run) => accentCapital(run, /<[^>]*>/g));
+}
+
+/** The same in a score's words, but for its first, whose capital is the great initial. */
+export function accentScoreCapitals(gabc: string): string {
+  const at = gabc.indexOf('%%') + 2;
+  if (at < 2) return gabc;
+  let first = true;
+  return gabc.slice(0, at) + gabc.slice(at).normalize('NFC').replace(/(?:\([^()]*\)|\p{L})+/gu, (run) => {
+    if (!/\p{L}/u.test(run.replace(/\([^()]*\)/g, ''))) return run;
+    if (first) { first = false; return run; }
+    return accentCapital(run, /\([^()]*\)/g);
+  });
 }
