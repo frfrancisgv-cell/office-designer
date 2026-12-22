@@ -297,6 +297,7 @@ export const GREGO_TEXT_FIXES: [string, string, string][] = [
   // Words GregoBase misspells under the notes, which the book prints and sings
   // as they are (the Liturgia Horarum prints them right): one letter each,
   // the notes unchanged. Elided vowels («mir' sibi», «Patr' et») are meant.
+  ['17778', 'Sp(h)ri(g)tu(f)i', 'Spi(h)rí(g)tu(f)i'], // O memoriále mortis Dómini
   ['16123', 'mu(jk)ne(i)rá(ji)rum(h)', 'mu(jk)ne(i)rá(ji)runt(h)'], // Præclára custos vírginum
   ['16157', 'cár(ji)mi(hi)ni(i)', 'cár(ji)mi(hi)nis(i)'], // In plausu grati cárminis
   ['17750', 'flú(f)mie(ed)ne!(d)', 'flú(f)mi(ed)ne!(d)'], // En acétum, fel, arúndo
