@@ -318,6 +318,13 @@ export const GREGO_TEXT_FIXES: [string, string, string][] = [
   ['17688', 'gén(h)gti(g)um;(f)', 'gén(h)ti(g)um;(f)'],
   ['17817', 'hó(f!gwhg)re(fe)a.(e.)', 'hór(f!gwhg)re(fe)a.(e.)'], // O vir beáte, Apóstolis
   ['9831', 'Na(ji)tu(h)', 'Na(ji)to(h)'], // Quæ caritátis fúlgidum (Mary, Mother of the Church)
+  // Two words run together, and a letter lost.
+  ['15763', '\r\ní(fh)gno(f)rum(fe)', '\r\npí(fh)gno(f)rum(fe)'], // Christe, splendor Patris
+  ['16711', 'nec(ef)ma(e)li', 'nec(ef) ma(e)li'], // Dulce fit nobis
+  ['17788', 'ne(h)la(g)ce(hi)rá(h)ri(g)', 'ne(h) la(g)ce(hi)rá(h)ri(g)'], // Salva, Redémptor
+  ['16642', 'de(gh)Vír(h)gi(gh)ne,(h)', 'de(gh) Vír(h)gi(gh)ne,(h)'], // Festum celébre mártyris
+  ['16676', 'que(gf)San(e.)cto(eh)', 'que(gf) San(e.)cto(eh)'], // Vírginis virgo
+  ['15841', 'pra(g)te(f)rí(gh)bit', 'præ(g)te(f)rí(gh)bit'], // Amen dico vobis, quia non præteríbit
   // Spes, Christe, nostræ véniæ (Office for the Dead): each last stanza's rubric ran into its first word («defunctoSed»).
   ['15716', '6. Pro uno defunctoSed(e)', '<c>6.</c> <c><i>Pro uno defuncto:</i></c> S{e}d(e)'],
   ['15716', '6. Pro una defunctaSed(e)', '<c>6.</c> <c><i>Pro una defuncta:</i></c> S{e}d(e)'],

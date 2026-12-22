@@ -114,3 +114,70 @@ export function gabcWordsWithI(gabc: string): string {
 export function latinWithI(text: string): string {
   return text.replace(/(<[^>]*>)|[jJ]/g, (m, tag) => tag ?? (m === 'j' ? 'i' : 'I'));
 }
+
+/**
+ * Words of two syllables printed with an accent, which the Liturgia Horarum
+ * leaves unmarked («hereditátem súam», «Chríste»): each was read in its place
+ * on 22 December 2026. Not here: «iérunt», «iísdem», «árguo», of three
+ * syllables, and «illíc», stressed on its last.
+ */
+const TWO_SYLLABLES = new Set(`ábsque áddens áffert álter bonám cárnem cásta Chrísti Chríste clámo cǽlis córdes córdis crúcis
+  dábo Dábit dáre dátus Déus dícens dómnum dóna éssent fécit Fíli flébant flóres flúctus Fúlget Gáudens gráti grávi gréssa
+  hórum Iámque iácens iácent ílle ímplens ínquit ínter ípse ípsum iústum lége Línguis línguæ lóquens lúcens Lústra máior
+  máius Máius máre Mémor Mísit mísit míssis músto náta nátus návi nóbis nólo nómen novít pánem Páuli pávent píngui plácent
+  plórent pœná póstquam Prǽbes Prǽsta prǽstans Prǽstat quándo quídem quóque quórum Quórum quǽrunt rédit sácro sátor sérvant
+  sígnis stántem státe státim Stémus súam suís témpus túa túrbæ vagós vérbis vídent vírum vítæ vívit vúltu`.split(/\s+/).map((w) => w.normalize('NFC')));
+const UNMARKED: Record<string, string> = { á: 'a', é: 'e', í: 'i', ó: 'o', ú: 'u', ý: 'y', ǽ: 'æ' };
+
+/** A line of Latin with those words unmarked. */
+export function unmarkTwoSyllables(text: string): string {
+  return text.replace(/(?<![\p{L}>-])\p{L}+(?![\p{L}<-])/gu, (word) => (TWO_SYLLABLES.has(word.normalize('NFC'))
+    ? word.normalize('NFC').replace(/[áéíóúýǽ]/g, (c) => UNMARKED[c]) : word));
+}
+
+/**
+ * Words the source misprints or runs together, each as it stands on one page (22 December 2026):
+ * «fi» for «fl», «Ou» for «Qu», «œ» for «æ», an «i» left over from a mark, a space lost. They are
+ * mended here, on the finished blocks, so the English found by the source's spelling is not lost.
+ */
+const MISREAD_WORDS: Record<string, string> = {
+  Afllíxit: 'Afflíxit', Aiudíciis: 'A iudíciis', 'Asǽculo': 'A sǽculo', 'FlaminíqueSancto': 'Flaminíque Sancto',
+  'Iudǽtestaméntum': 'Iudæ testaméntum', 'Iædunt': 'lædunt', Onmes: 'Omnes', 'Philisthœ́um': 'Philisthǽum',
+  'Fædus': 'Fœdus', 'fæderis': 'fœderis', 'Ægýtum': 'Ægýptum', 'Æyýpto': 'Ægýpto', 'Ouómodo': 'Quómodo', Ouia: 'Quia', Ouis: 'Quis',
+  'adoptiánis': 'adoptiónis', 'adseredeúntem': 'ad se redeúntem', 'canticumetantiphonæ': 'canticum et antiphonæ',
+  'cogitatiónein': 'cogitatiónem', 'dumcælumetterra': 'dum cælum et terra', 'effiagitáret': 'efflagitáret',
+  'etquæsequebántur': 'et quæ sequebántur', 'quæpræcedébant': 'quæ præcedébant', fiamma: 'flamma', 'fiagellántur': 'flagellántur',
+  'iapériens': 'apériens', illuis: 'illíus', ills: 'illis', 'imágineni': 'imáginem', 'imágmem': 'imáginem', 'sángumem': 'sánguinem',
+  inchoaviti: 'inchoavit', inexpugnabi1is: 'inexpugnabilis', 'innúmeraalitmília': 'innúmera alit mília',
+  'inxstimábile': 'inæstimábile', 'inǽdibus': 'in ǽdibus', 'iquæ': 'quæ', 'iustítæ': 'iustítiæ', 'locátisper': 'locátis per',
+  necmali: 'nec mali', 'nelacerári': 'ne lacerári', 'prateríbit': 'præteríbit', 'pugnœ': 'pugnæ', sancii: 'sancti', solasi: 'solas',
+  starei: 'staret', 'superffluéntem': 'supereffluéntem', textummenti: 'textum menti', 'tuaǽrea': 'tua ǽrea',
+  'tuædoctrínæ': 'tuæ doctrínæ', 'tœdere': 'tædére', verter: 'vester', 'ærúnmas': 'ærúmnas', 'ígnorum': 'pígnorum',
+  'deVírgine': 'de Vírgine', nAb: 'Ab', 'iMóyses': 'Móyses', 'iEgréssus': 'Egréssus', 'prǽmiúm': 'prǽmium', 'sǽculórum': 'sæculórum',
+  'pharisœ́i': 'pharisǽi', 'pharisœórum': 'pharisæórum', donee: 'donec', 'habitáhit': 'habitábit', tempia: 'templa', piena: 'plena',
+  'prœbens': 'præbens', 'fíliœ': 'fíliæ', 'pæna': 'pœna', 'pœniténtiam': 'pæniténtiam', 'cœlis': 'cælis', notte: 'nocte', fatti: 'facti',
+};
+const MISREAD_PHRASES: [RegExp, string][] = [
+  [/collaudáte cum, omnes/g, 'collaudáte eum, omnes'], [/interrogavérunt cum, et/g, 'interrogavérunt eum, et'],
+  [/vos cum, tremóre/g, 'vos cum tremóre'], [/ipse cum\. Patre/g, 'ipse cum Patre'], [/mundi\s+c[oó]rdes(?=\s*»)/g, 'mundicórdes'],
+  [/ália quálibet creatúra/g, 'ália quǽlibet creatúra'],
+];
+/** «ae» and «oe» left unjoined where the source sets a chant book's words; not in «Israel», «aer», «Noe», nor
+ *  in a word split by its pointing or a page reference's key (⟦lh:…⟧). */
+const UNJOINED = /(?<![\p{L}>]|⟦[^⟧]*)(?:(?:[Qq]u|[Hh]|[Vv]|[LlCcPpSs]|[Uu]naqu|[Cc]oll|[Aa]dh)?[Aa][eé](?=[tcdglmnrsv])\p{L}+|[Pp]ra[eé]\p{L}+|\p{L}{2,}ae|[Vv]ae|[Pp]oen\p{L}+|[Aa]moen\p{L}+|[Pp]roel\p{L}+|[Ff]oed\p{L}+|[Cc]oep\p{L}+|[Cc]oetus)(?![\p{L}<])/gu;
+const NOT_JOINED = /^[Aa][eé]r|^[Cc]aesar$/;
+
+/** A finished line of Latin with the misread words mended. */
+export function mendMisreadWords(text: string): string {
+  let out = text.normalize('NFC');
+  for (const [wrong, right] of MISREAD_PHRASES) out = out.replace(wrong, right);
+  out = out.replace(/(?<![\p{L}\p{M}>]|⟦[^⟧]*)[\p{L}\p{M}\d]+(?![\p{L}\p{M}<])/gu, (word) => (Object.hasOwn(MISREAD_WORDS, word) ? MISREAD_WORDS[word] : word));
+  return out.replace(UNJOINED, (word) => (NOT_JOINED.test(word) ? word : word.replace(/ae/g, 'æ').replace(/Ae/g, 'Æ')
+    .replace(/aé/g, 'ǽ').replace(/Aé/g, 'Ǽ').replace(/oe/g, 'œ')));
+}
+
+/** « Quotations » spaced within, as the Liturgia Horarum sets nearly all of them. */
+export function spacedGuillemets(text: string): string {
+  return text.replace(/«(?=[^\s<&])/g, '« ').replace(/(?<=[^\s>;])»/g, ' »')
+    .replace(/(?<!\.)\.\.(?=\[\[fn:)/g, '.'); // a stop doubled before its note
+}
