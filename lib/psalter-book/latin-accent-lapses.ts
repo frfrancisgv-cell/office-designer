@@ -71,7 +71,7 @@ export function accentedLapse(word: string): string | undefined {
  * «revérteris», «condítus».
  */
 const MISPLACED: Record<string, string> = Object.fromEntries(`
-  glóriosa:gloriósa décora:decóra tempóre:témpore fídelis:fidélis néscitis:nescítis hóminibus:homínibus éremo:erémo alácri:álacri
+  solíta:sólita glóriosa:gloriósa décora:decóra tempóre:témpore fídelis:fidélis néscitis:nescítis hóminibus:homínibus éremo:erémo alácri:álacri
   díligitis:dilígitis béati:beáti béatus:beátus virgínem:vírginem bethlehém:béthlehem esúrit:ésurit díebus:diébus lumíne:lúmine
   pectóre:péctore gratíarum:gratiárum tenébræ:ténebræ testámentum:testaméntum altéri:álteri abnéget:ábneget eténim:étenim
   fámiliam:famíliam perséquentibus:persequéntibus sacrámentis:sacraméntis revelatá:reveláta sacríficio:sacrifício
@@ -150,4 +150,12 @@ export function accentScoreCapitals(gabc: string): string {
     if (first) { first = false; return run; }
     return accentCapital(run, /\([^()]*\)/g);
   });
+}
+
+/** An English score's straight quotation marks curled: the chant font sets «"» as a closing one everywhere. */
+export function curlScoreQuotes(gabc: string): string {
+  const at = gabc.indexOf('%%') + 2;
+  if (at < 2) return gabc;
+  return gabc.slice(0, at) + gabc.slice(at).replace(/\([^()]*\)|<[^>]*>|"/g, (m) => (m[0] !== '"' ? m : '\u0000'))
+    .replace(/\u0000(?=\p{L})/gu, '“').replace(/\u0000/g, '”');
 }
