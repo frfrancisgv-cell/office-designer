@@ -322,8 +322,17 @@ export const GREGO_TEXT_FIXES: [string, string, string][] = [
   ['15716', '6. Pro uno defunctoSed(e)', '<c>6.</c> <c><i>Pro uno defuncto:</i></c> S{e}d(e)'],
   ['15716', '6. Pro una defunctaSed(e)', '<c>6.</c> <c><i>Pro una defuncta:</i></c> S{e}d(e)'],
   ['15716', '6. Pro pluribusSed(e)', '<c>6.</c> <c><i>Pro pluribus:</i></c> S{e}d(e)'],
+  ['15716', 'pa(hg) ti(g)', 'pa(hg)ti(g)'],
+  ['9831', 'cor(ji)pi(h)', 'cor(ji) pi(h)'], // Quæ caritátis fúlgidum
+  ['15660', 'ptæ1983(f.)', 'ptæ(f.)'], // Ut queant laxis
+  ['15663', '\r\nu\r\n4.(::)', '\r\n4.(::)'], // O nimis felix, meritíque celsi
+  ['4613', 'MO-(h)le', 'MO(h)le'], // Mole graváti críminum
+  ['9111', 'I-(ff)ste', 'I(ff)ste'], // Iste Conféssor
+  ['16186', 'ni(dc) um(cd)', 'ni(dc)um(cd)'], // Christe, cælórum habitátor
   ['15716', 'fra(g)res(fe)', 'fra(g)tres(fe)'],
-  // …and that stanza, for several, sings them in the plural, as the Liturgia Horarum prints it.
+  // Its third stanza counted «languóres» for four syllables, and left the last of the line without a note.
+  ['15716', 'lan(f)gu(g)ó(h)res,(ih) pas(g)tor(fgwh) mí(hg)se(g)rens,(;)', 'lan(f)guó(g)res,(h) pas(ih)tor(g) mí(fgwh)se(hg)rens,(g) (;)'],
+  // …and that last stanza, for several, sings them in the plural, as the Liturgia Horarum prints it.
   ['15716', 'dór(fgwh)mi(hg)unt,(g) (;) iam(g) te(i) be(ij)án(ji)te(hg) ví(fgwh)gi(hg)let(g) (,) ti(e)bí(f)que(gh) lau(g)des(fe) ré(fg)fe(gf)rat.', 'dór(fgwh)mi(hg)unt,(g) (;) iam(g) te(i) be(ij)án(ji)te(hg) ví(fgwh)gi(hg)lent(g) (,) ti(e)bí(f)que(gh) lau(g)des(fe) ré(fg)fe(gf)rant.'],
 ];
 
@@ -335,6 +344,10 @@ function loadGregoCache(): GregoCache {
   for (const [id, wrong, right] of GREGO_TEXT_FIXES) {
     const entry = cache[id];
     if (entry?.gabc) entry.gabc = entry.gabc.replace(wrong, right);
+  }
+  // A word broken before its last syllable, an empty note after the break («gemén sque», «Pa tre et»).
+  for (const entry of Object.values(cache)) {
+    if (entry?.gabc) entry.gabc = entry.gabc.replace(/(\p{L}\([^()]*\)) (?=(?:[st]\(\)qu|tre\(\) ))/gu, '$1');
   }
   // Words the chant prints with two accents («ví(j)dé(k)ret»).
   for (const entry of Object.values(cache)) {
