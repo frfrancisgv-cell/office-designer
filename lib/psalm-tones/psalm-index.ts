@@ -153,6 +153,19 @@ function isLoneRefrain(verse: PsalmVerse, verses: PsalmVerse[]): boolean {
     && stropheSize(verses, verse.strophe) === 1;
 }
 
+/**
+ * The Glory Be, in the text of the new English Liturgy of the Hours, which
+ * replaces the old one ("Glory to the Father … and will be for ever. Amen.")
+ * everywhere. The Grail and Abbey files still carry the old one; every psalm
+ * and canticle is given this instead. Divided where English chant has always
+ * divided it, after «ever shall be» (Br. Philip-Thomas's pointing too).
+ */
+export const ENGLISH_DOXOLOGY =
+  'Glóry be to the Fáther, and to the Són,\n' +
+  'and to the Hóly Spírit,\n' +
+  'as it wás in the begínning, is nów, and éver shall bé,\n' +
+  'world without énd. Amén.';
+
 function isDoxology(line: string): boolean {
   const plain = stripStressMarks(line).toLowerCase();
   return plain.startsWith('glory to the father') || plain.startsWith('glory be to the father');
@@ -193,7 +206,8 @@ function parsePsalmFile(rawText: string): ParsedFile {
 
   let doxology = '';
   if (blocks.length && isDoxology(blocks[blocks.length - 1][0])) {
-    doxology = blocks.pop()!.join('\n');
+    blocks.pop();
+    doxology = ENGLISH_DOXOLOGY;
   }
 
   // Text before any label is the verse before the first one written: the Grail
@@ -257,6 +271,16 @@ const TEXT_MISPRINTS: [RegExp, string][] = [
   [/\bFor Ihéy are a rebéllious\b/g, 'For théy are a rebéllious'], // Dt 32, 20
   [/^tor thév will áll\b/gm, 'for théy will áll'], // Tb 13, 13
   [/\bO Lóro, shátters\b/g, 'O Lórd, shátters'], // Ex 15, 6
+  [/\bhimsélf has tom asúnder\b/g, 'himsélf has torn asúnder'], // Hos 6, 1
+  [/\byour fírst-bom\b/g, 'your fírst-born'], // Sir 36
+  [/\benóugh in Lébanon to búm\b/g, 'enóugh in Lébanon to búrn'], // Is 40, 16
+  [/\bMóuntains and lúlls\b/g, 'Móuntains and hílls'], // Is 42, 15
+  [/\ball yon chósen\b/g, 'all you chósen'], // Tb 13, 8
+  [/\bthe ríghteous\.one\./g, 'the ríghteous one.'], // Is 26, 7
+  [/ •$/gm, ''], // Tb 13, 5
+  // Is 61, 8: the scan lost the word after its first, stressed syllable. «Récompense» has its stress there
+  // («rewárd» has not), and is the word of the NRSV and the New American Bible.
+  [/\bgíve them their ré "A,/g, 'gíve them their récompense,'],
 ];
 
 function loadDir(dir: string, source: PsalmCollection, index: PsalmIndex): void {
@@ -615,12 +639,13 @@ function rolesByVerse(lines: ChantLine[]): ChantRole[] {
     else units.push([i]);
   });
   // A one-line verse joins the next, unless the next is even and the one
-  // before is odd: the pair it makes then is the one before.
+  // before is odd: the pair it makes then is the one before. The last joins the
+  // one before in any case (Sir 39, 21), or it is left a first half with no second.
   for (let u = 0; u < units.length; u++) {
     if (units.length < 2 || units[u].length !== 1) continue;
     const prev = units[u - 1];
     const next = units[u + 1];
-    if (prev && prev.length % 2 === 1 && (!next || next.length % 2 === 0)) {
+    if (prev && (!next || (prev.length % 2 === 1 && next.length % 2 === 0))) {
       prev.push(...units[u]);
       units.splice(u, 1);
       u -= 1;
