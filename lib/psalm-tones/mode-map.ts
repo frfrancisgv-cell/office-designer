@@ -87,6 +87,8 @@ const BY_TERMINATION_EXACT: Record<string, [string, string]> = {
   '8c': ['eight', 'a'],
 };
 
+const ROMAN_MODES = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII'];
+
 /**
  * An OCO mode, or an exsurge `annotation:` header, reduced to one spelling.
  *
@@ -102,7 +104,9 @@ const BY_TERMINATION_EXACT: Record<string, [string, string]> = {
 export function normaliseMode(raw: string): string {
   let s = raw.replace(/\s+/g, ' ').trim();
   s = s.replace(/^(?:ant|inv|resp|hymn|off|comm)\.?\s*/i, '');
-  if (/^per\.?$/i.test(s)) return 'per.';
+  if (/^per(?:\.|egrinus)?$/i.test(s)) return 'per.';
+  // "VIII G" is "8 G": the settings and the tone editor name the tones so.
+  s = s.replace(/^(VIII|VII|VI|IV|V|III|II|I)(?=[ .]|$)/, (roman) => String(ROMAN_MODES.indexOf(roman) + 1));
   // "4. alt g" and "4 alt g" are OCO's "4*g".
   s = s.replace(/^([1-8])\.?\s*alt\.?\s*/i, '$1*');
   // "8 G" and "8. G" are "8g"; a lone "8." is "8".
@@ -119,7 +123,7 @@ export function normaliseMode(raw: string): string {
  * does not parse: the `t` is not a serial number and the table has not spoken
  * for it, so it rides the fallback rather than being quietly read as `7a`.
  */
-const OCO_MODE = /^([1-8])(\*{0,2})(?:-[1-8])?([a-z])?(\d)?$/;
+const OCO_MODE = /^([1-8])(\*{0,2})(?:-[1-8])?([a-z])?(\d|\*)?$/;
 
 /** A c-clef puts do on line N, an f-clef fa — three steps below do — there. */
 function doIndex(clef: string): number | null {
@@ -286,7 +290,7 @@ export function resolveToneFromMode(
 
   const english = BY_MODE_ALONE[base]
     ?? (letter && BY_TERMINATION_ANY_SERIAL[base + letter])
-    ?? (letter && !serial && BY_TERMINATION_EXACT[base + letter]);
+    ?? (letter && (!serial || serial === '*') && BY_TERMINATION_EXACT[base + letter]);
 
   if (!english) {
     return {
