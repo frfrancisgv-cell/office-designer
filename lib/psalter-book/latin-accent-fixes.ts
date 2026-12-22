@@ -1,4 +1,4 @@
-import { accentedLapse } from './latin-accent-lapses';
+import { accentedLapse, restressed } from './latin-accent-lapses';
 
 /**
  * Latin words printed with two accents, in the Liturgia Horarum's text
@@ -161,13 +161,25 @@ const TWO_SYLLABLES = new Set(`ábsque áddens áffert álter bonám cárnem cá
   hórum Iámque iácens iácent ílle ímplens ínquit ínter ípse ípsum iústum lége Línguis línguæ lóquens lúcens Lústra máior
   máius Máius máre Mémor Mísit mísit míssis músto náta nátus návi nóbis nólo nómen novít pánem Páuli pávent píngui plácent
   plórent pœná póstquam Prǽbes Prǽsta prǽstans Prǽstat quándo quídem quóque quórum Quórum quǽrunt rédit sácro sátor sérvant
-  sígnis stántem státe státim Stémus súam suís témpus túa túrbæ vagós vérbis vídent vírum vítæ vívit vúltu`.split(/\s+/).map((w) => w.normalize('NFC')));
+  sígnis stántem státe státim Stémus súam suís témpus túa túrbæ vagós vérbis vídent vírum vítæ vívit vúltu
+  áquæ áutem cáptus cúius dédi dúlce flére ílli máre méæ ménti mórtis múnda múndum nátum nóster pánis pástor Pátri Píe pórtas prímum régnum
+  sálvum séras stílla tótum túo úna válle vére vítam vívæ`.split(/\s+/).map((w) => w.normalize('NFC')));
 const UNMARKED: Record<string, string> = { á: 'a', é: 'e', í: 'i', ó: 'o', ú: 'u', ý: 'y', ǽ: 'æ' };
 
 /** A line of Latin with those words unmarked. */
 export function unmarkTwoSyllables(text: string): string {
   return text.replace(/(?<![\p{L}>-])\p{L}+(?![\p{L}<-])/gu, (word) => (TWO_SYLLABLES.has(word.normalize('NFC'))
     ? word.normalize('NFC').replace(/[áéíóúýǽ]/g, (c) => UNMARKED[c]) : word));
+}
+
+/** A score's words unmarked likewise («mú-sto ma-dé-re» is «mu-sto ma-dé-re»), its guillemets spaced as in the text; an English score is left alone. */
+export function unmarkSungTwoSyllables(gabc: string): string {
+  if (/^language:\s*en/im.test(gabc)) return gabc;
+  const sep = gabc.indexOf('%%') + 1 ? gabc.indexOf('%%') + 2 : 0;
+  return gabc.slice(0, sep) + replaceSungWords(gabc.slice(sep), (word) => (TWO_SYLLABLES.has(word) ? unmarkTwoSyllables(word) : restressed(word)))
+    // A guillemet set over a bar («(,)No…) goes with its word after it.
+    .replace(/«\(([,;:]*)\)\s*(?=\p{L})/gu, (_, bar: string) => (bar ? `(${bar}) «` : '«'))
+    .replace(/«(?=\p{L})/gu, '« ').replace(/(?<=\S)»/g, ' »');
 }
 
 /**

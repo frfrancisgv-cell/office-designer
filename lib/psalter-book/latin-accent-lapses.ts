@@ -46,6 +46,8 @@ const ACCENTED = `
   terrárum térrea testimónium tibíque timére timétis torménta tránseat tránseunt tribúnal tropǽum tuórum tutántur ubíque
   último únctio úndique únicus únitas universále univérsi útile útique útpote utriúsque vanitátes vecórdia venérunt
   véniat véniens veritátis vestígiis vestrásque victóriæ víduas vindíctam víneam vírgine vírginis vírginum víribus
+  auxísti commendáre consístat contrário creatúra cǽlicæ desideráta dicénti génera íllico íncipit inítio iúdica látere
+  portátur rátio redémptor árguet
   virórum víscera vítia vivénte vívere vívido vocábitur vocánte volénte voluntátem ætérna ætérne ætérno ætérnum
 `;
 
@@ -63,6 +65,30 @@ export function accentedLapse(word: string): string | undefined {
 }
 
 /**
+ * Words the source accents once or twice on another syllable than everywhere else («seréno lumíne»,
+ * «glóriosa», «díligitis»), and which are no other word so: read through on 22 December 2026. Left
+ * alone, being good Latin both ways: «óccidit», «ádvenit», «incídit», «convénit», «vidéris», «sequéris»,
+ * «revérteris», «condítus».
+ */
+const MISPLACED: Record<string, string> = Object.fromEntries(`
+  glóriosa:gloriósa décora:decóra tempóre:témpore fídelis:fidélis néscitis:nescítis hóminibus:homínibus éremo:erémo alácri:álacri
+  díligitis:dilígitis béati:beáti béatus:beátus virgínem:vírginem bethlehém:béthlehem esúrit:ésurit díebus:diébus lumíne:lúmine
+  pectóre:péctore gratíarum:gratiárum tenébræ:ténebræ testámentum:testaméntum altéri:álteri abnéget:ábneget eténim:étenim
+  fámiliam:famíliam perséquentibus:persequéntibus sacrámentis:sacraméntis revelatá:reveláta sacríficio:sacrifício
+  immáculatum:immaculátum crucífixus:crucifíxus imagínem:imáginem lætitíæ:lætítiæ resídens:résidens colláudate:collaudáte
+  pláteis:platéis creátura:creatúra edúxisti:eduxísti dicítis:dícitis cherubím:chérubim adiúva:ádiuva triádi:tríadi edócet:édocet
+  ámicus:amícus intíme:íntime quamóbrem:quámobrem tántaque:tantáque discíplina:disciplína mísitque:misítque filióli:filíoli
+  fílioli:filíoli homília:homilía eucharistía:eucharístia nécessitas:necéssitas facúltate:facultáte díscrimen:discrímen
+`.trim().normalize('NFC').split(/\s+/).map((pair) => pair.split(':')));
+
+/** The word with its accent on its own syllable, if it is one of these. */
+export function restressed(word: string): string | undefined {
+  const lower = word.toLowerCase(), right = MISPLACED[lower];
+  if (!right || word.slice(1) !== lower.slice(1)) return undefined;
+  return word[0] === lower[0] ? right : right[0].toUpperCase() + right.slice(1);
+}
+
+/**
  * A liturgical text with those words accented. Only in a line that has accents («Pro virgine et martyre:»
  * and other rubrics have none), unless `always`, for the invitatories the source prints with none.
  */
@@ -71,7 +97,7 @@ export function accentLapses(text: string, always = false): string {
     if (!always && !/[áéíóúýǽ]/.test(line)) return line;
     // A rubric inside the line («Pro virgine et martyre:», «6. Pro uno defuncto:») stays as printed.
     return line.split(/((?:Pro|In|Ad) [^:.«]{3,60}:)/).map((part, k) => (k % 2 ? part : part
-      .replace(/(?<![\p{L}\p{M}>&]|⟦[^⟧]*|<[^>]*)\p{L}+(?![\p{L}\p{M}<])/gu, (word) => accentedLapse(word) ?? word))).join('');
+      .replace(/(?<![\p{L}\p{M}>&]|⟦[^⟧]*|<[^>]*)\p{L}+(?![\p{L}\p{M}<])/gu, (word) => restressed(word) ?? accentedLapse(word) ?? word))).join('');
   }).join('\n');
 }
 
