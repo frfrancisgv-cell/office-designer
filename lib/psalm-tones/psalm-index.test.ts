@@ -78,7 +78,9 @@ test('a rendered psalm is its file again, strophes and all', () => {
       .filter(block => !isRefrainBlock(block))
       .map(block => block.map(l => l.match(VERSE_LABEL)?.[1] ?? l).join('\n'))
       .join('\n\n');
-    if (expected !== entry.rawText) wrong.push(key);
+    // The files end with the older Glory Be; the book has one of its own everywhere.
+    const verses = (t: string) => t.replace(/\n\nGl[oó]ry (?:be )?to the F[aá]ther[\s\S]*$/, '');
+    if (verses(expected) !== verses(entry.rawText)) wrong.push(key);
   }
   // Four canticles differ from their files by the misprints mended as they are read
   // (TEXT_MISPRINTS: Ex 15, Dt 32, Tb 13, Wis 9).
