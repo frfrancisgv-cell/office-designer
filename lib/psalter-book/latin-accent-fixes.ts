@@ -1,3 +1,5 @@
+import { accentedLapse } from './latin-accent-lapses';
+
 /**
  * Latin words printed with two accents, in the Liturgia Horarum's text
  * («Dóminúm», «Humíliávit») or in the chant's words («vídéret», «mýstérium»):
@@ -58,8 +60,13 @@ export function fixLatinAccents(text: string): string {
  * («ví(j)dé(k)ret»): each letter keeps its place, so the notes keep theirs.
  */
 export function fixGabcLatinAccents(gabc: string): string {
+  if (!/[áéíóúýǽ][\s\S]*[áéíóúýǽ]/u.test(gabc.normalize('NFC'))) return gabc;
+  return replaceSungWords(gabc, (word) => FIXES.get(word));
+}
+
+/** A score with its sung words put as `mend` gives them, letter for letter: a word of another length stays. */
+function replaceSungWords(gabc: string, mend: (word: string) => string | undefined): string {
   const nfc = gabc.normalize('NFC');
-  if (!/[áéíóúýǽ][\s\S]*[áéíóúýǽ]/u.test(nfc)) return gabc;
   const fixed = nfc.replace(/[^\s]+/g, (token) => {
     // The positions of the token's sung letters, outside its notes and tags.
     const at: number[] = [];
@@ -75,7 +82,7 @@ export function fixGabcLatinAccents(gabc: string): string {
     const sung = at.map((i) => token[i]).join('');
     let out = token;
     for (const m of sung.matchAll(/\p{L}+/gu)) {
-      const right = FIXES.get(m[0].normalize('NFC'));
+      const right = mend(m[0].normalize('NFC'));
       if (!right || right.length !== m[0].length) continue;
       const chars = out.split('');
       for (let k = 0; k < right.length; k++) chars[at[m.index! + k]] = right[k];
@@ -85,6 +92,34 @@ export function fixGabcLatinAccents(gabc: string): string {
   });
   // Unchanged, the score is left as it was written, in whatever normal form.
   return fixed === nfc ? gabc : fixed;
+}
+
+const bare = (word: string) => word.normalize('NFC').replace(/[áéíóúýǽÁÉÍÓÚÝǼ]/g, (c) => c.normalize('NFD')[0]);
+
+/**
+ * A score's unaccented words given the accent its text has («dominum» under the notes,
+ * «dóminum» in the responsory's words; «Igne divini», all without): some GregoBase and
+ * OCO scores write none. A word already accented, or one the text has both ways, stays.
+ */
+export function accentSungWords(gabc: string, text: string): string {
+  if (/^language:\s*en/im.test(gabc)) return gabc;
+  const forms = new Map<string, Set<string>>();
+  for (const [word] of text.normalize('NFC').replace(/<[^>]*>/g, '').matchAll(/\p{L}+/gu)) {
+    const key = bare(word).toLowerCase();
+    forms.set(key, (forms.get(key) ?? new Set()).add(word.toLowerCase()));
+  }
+  const sep = gabc.indexOf('%%') + 1 ? gabc.indexOf('%%') + 2 : 0;
+  return gabc.slice(0, sep) + replaceSungWords(gabc.slice(sep), (word) => {
+    const known = forms.get(word.toLowerCase());
+    if (bare(word) !== word) return undefined;
+    // Its text has not the word at all, or no accent either: the one the rest of the book gives it.
+    if (!known || (known.size === 1 && known.has(word.toLowerCase()))) return accentedLapse(word);
+    if (known.size !== 1) return accentedLapse(word);
+    const [right] = known;
+    if (right === word.toLowerCase()) return undefined;
+    // A capital keeps its letter, and bears no accent the book's text does not give it.
+    return [...right].map((c, k) => (/\p{Lu}/u.test(word[k]) ? (text.includes(c.toUpperCase() + right.slice(k + 1)) ? c.toUpperCase() : word[k]) : c)).join('');
+  });
 }
 
 /**
@@ -161,6 +196,16 @@ const MISREAD_PHRASES: [RegExp, string][] = [
   [/collaudáte cum, omnes/g, 'collaudáte eum, omnes'], [/interrogavérunt cum, et/g, 'interrogavérunt eum, et'],
   [/vos cum, tremóre/g, 'vos cum tremóre'], [/ipse cum\. Patre/g, 'ipse cum Patre'], [/mundi\s+c[oó]rdes(?=\s*»)/g, 'mundicórdes'],
   [/ália quálibet creatúra/g, 'ália quǽlibet creatúra'],
+  // One copy of a psalm or canticle against all its others (each copy compared word by word, 22 December 2026).
+  [/(usque ad occásum \*\s+)laudáte nomen/g, '$1laudábile nomen'], // Ps 112 (113), 3
+  [/\biet secúndum multitúdinem/g, 'et secúndum multitúdinem'], [/erunt tibi fíliis;/g, 'erunt tibi fílii;'], // Ps 50; Ps 44
+  [/super ómnia mánuum tuárum/g, 'super ópera mánuum tuárum'], [/a fácie Dómini, quid venit/g, 'a fácie Dómini, quia venit'], // Ps 8; Ps 95
+  [/illúxit vobis\. \*/g, 'illúxit nobis. *'], [/et sancti tui benedícam tibi/g, 'et sancti tui benedícant tibi'], // Ps 117; Ps 144
+  [/es tu, et Confitébor/g, 'es tu, et confitébor'], [/\bGr[aá]tia[ms] agámus Deo Patri/g, 'Grátias agámus Deo Patri'], // Ps 117; Col 1
+  [/eius, qua superabundávit/g, 'eius, quam superabundávit'], [/\bAccingere gládio/g, 'Accíngere gládio'], // Eph 1; Ps 44
+  [/\bInclina, Dómine, aurem/g, 'Inclína, Dómine, aurem'], [/iudícia sua Ísrael/g, 'iudícia sua Israel'], // Ps 85; Ps 147
+  // Joseph, set «lord of his house»: not the Lord (Ps 104, 21; the Easter form prints it so).
+  [/(Constítuit eum \* )Dóminum(?= domus suæ)/g, '$1dóminum'], [/(possessiónis suæ\. \* )Dóminum(?= domus suæ)/g, '$1dóminum'],
 ];
 /** «ae» and «oe» left unjoined where the source sets a chant book's words; not in «Israel», «aer», «Noe», nor
  *  in a word split by its pointing or a page reference's key (⟦lh:…⟧). */
