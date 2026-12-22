@@ -193,6 +193,32 @@ const MISREAD_WORDS: Record<string, string> = {
   'prœbens': 'præbens', 'fíliœ': 'fíliæ', 'pæna': 'pœna', 'pœniténtiam': 'pæniténtiam', 'cœlis': 'cælis', notte: 'nocte', fatti: 'facti',
 };
 const MISREAD_PHRASES: [RegExp, string][] = [
+  // A stop read inside a sentence, or none where one ends (every text searched, 22 December 2026).
+  [/in verbum\. tuum/g, 'in verbum tuum'], [/ánimam\. meam/g, 'ánimam meam'], [/a mórtuis\. hábitat/g, 'a mórtuis, hábitat'],
+  [/montem Dómini\. quia/g, 'montem Dómini, quia'], [/sústulit\. ceu/g, 'sústulit ceu'], [/quidquam\. exprobrásse/g, 'quidquam exprobrásse'],
+  [/per ornásse/g, 'perornásse'], [/afféctu\. conformári/g, 'afféctu conformári'], [/confundámur\. ab eo/g, 'confundámur ab eo'],
+  [/deférre\. ut possímus/g, 'deférre, ut possímus'], [/insúrgit\. ómnia/g, 'insúrgit. Ómnia'], [/obrýzo\. et/g, 'obrýzo, et'],
+  [/fundaménta terræ\. cum eo eram/g, 'fundaménta terræ, cum eo eram'], [/invéniet vitam\. et/g, 'invéniet vitam et'],
+  [/dabit dolórem\. et/g, 'dabit dolórem, et'], [/in profúndo\. et vita/g, 'in profúndo, et vita'], [/stillæ pluviárum\. et/g, 'stillæ pluviárum, et'],
+  [/cubículum\. regis/g, 'cubículum regis'], [/vidébitur\. et exíbit/g, 'vidébitur, et exíbit'], [/animále\. tunc/g, 'animále, tunc'],
+  [/mundum\. serváre/g, 'mundum serváre'], [/Verum\. ómnia/g, 'Verum ómnia'], [/enim\. Matrem vírginem/g, 'enim Matrem vírginem'],
+  [/me\.Modo/g, 'me. Modo'], [/Væ,qui/g, 'Væ, qui'], [/fœ́deris tui Nonne/g, 'fœ́deris tui. Nonne'], [/in éremo Paráte/g, 'in éremo: Paráte'],
+  [/^Et dixit Beátus quem/g, 'Et dixi: Beátus quem'], [/Christi Fili tui, Dei mei/g, 'Christi Fílii tui, Dei mei'], [/álias álias excípere/g, 'álias alias excípere'],
+  // «dixi:», its colon read as a t: the prophets and the psalms speak in the first person there.
+  [/\b(Et|tunc) dixit «/g, '$1 dixi: «'], [/Nec dixit «/g, 'Nec dixit: «'], [/sapièntiæ/g, 'sapiéntiæ'], [/abiciàmus/g, 'abiciámus'],
+  [/adiuménto habúimus salvári,$/g, 'adiuménto habúimus salvári.'],
+  [/\bIsræl/g, 'Israel'], [/\bIncípit\b/g, 'Íncipit'],
+  // Quotations opened and never closed, or closed and never opened, in their own reading.
+  [/véniat ad me Et vecórdi/g, 'véniat ad me ». Et vecórdi'], [/Et ait rex: Vir bonus est/g, 'Et ait rex: « Vir bonus est'],
+  [/impúberem sive púberem in Israel\.$/g, 'impúberem sive púberem in Israel ».'], [/pro peccáto ánimæ meæ\? Indicátum/g, 'pro peccáto ánimæ meæ? ». Indicátum'],
+  [/investígant eum » Siléte/g, 'investígant eum ». Siléte'], [/in die furóris Dómini »\.$/g, 'in die furóris Dómini.'],
+  [/Ierúsalem: « Custódes/g, 'Ierúsalem: “Custódes'], [/cóntumax erat », dicit/g, 'cóntumax erat”, dicit'],
+  [/búcinæ\? « Quia stultus/g, 'búcinæ? “Quia stultus'], [/fácere nésciunt »\. Aspéxi/g, 'fácere nésciunt”. Aspéxi'],
+  [/Hæc enim dicit Dóminus: « Desérta erit/g, 'Hæc enim dicit Dóminus: “Desérta erit'], [/nec avértar ab eo »\.$/g, 'nec avértar ab eo” ».'],
+  [/Hæc dicit Dóminus: Invénit grátiam in desérto/g, 'Hæc dicit Dóminus: « Invénit grátiam in desérto'],
+  [/supra quam potes ferre\. Non hoc a me/g, 'supra quam potes ferre ». Non hoc a me'], [/cor eius « Et congregávit/g, 'cor eius. Et congregávit'],
+  [/locum immúndum\. « Et cogitavérunt/g, 'locum immúndum. Et cogitavérunt'],
+  [/(moléstos esse homínibus[^]*quia nobíscum Deus)\.$/g, '$1 ».'], [/(complerétur, asportábunt foras castra[^]*ingrediétur in castra)\.$/g, '$1 ».'],
   [/collaudáte cum, omnes/g, 'collaudáte eum, omnes'], [/interrogavérunt cum, et/g, 'interrogavérunt eum, et'],
   [/vos cum, tremóre/g, 'vos cum tremóre'], [/ipse cum\. Patre/g, 'ipse cum Patre'], [/mundi\s+c[oó]rdes(?=\s*»)/g, 'mundicórdes'],
   [/ália quálibet creatúra/g, 'ália quǽlibet creatúra'],
