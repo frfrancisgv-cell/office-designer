@@ -1,5 +1,5 @@
 import type {
-  Block, OverrideEngine, PointingEngine, PsalmPointingPreference, PsalmToneOverride, UserPreferences,
+  Block, IbreviarySection, OverrideEngine, PointingEngine, PsalmPointingPreference, PsalmToneOverride, SecondText, UserPreferences,
 } from './types';
 import type { CreatedTone } from './psalm-tones/creator';
 import { autoPointPsalm } from '@/components/psalm-utils';
@@ -9,7 +9,7 @@ import {
   psalmToneOverrideFor, sectionForHeading,
 } from './user-preferences';
 import { applyChantOptions } from './chant-options';
-import { pairSecondLanguage, secondUnderChant } from './second-language';
+import { chooseLanguages, pairSecondLanguage, secondUnderChant, wholePsalm, type BlockLanguages } from './second-language';
 import { applyChantedOrdinary, ORDINARY_PART_LABELS } from './chanted-ordinary';
 import { stripPointing } from './psalm-tones/strip';
 import { firstVerseRange } from './psalm-tones/first-verse';
@@ -487,4 +487,63 @@ export async function applyUserPreferences(
     }
   }));
   return { blocks: pointed.flat(), errors };
+}
+
+/** A psalm pointed by the preferences, in the language it is in: with its first verse's notes, two blocks. */
+export async function pointByPreferences(block: Block, preferences: UserPreferences): Promise<AppliedPreferences> {
+  const lang = block.lang ?? 'en';
+  const asItIs = { language: 'office' as const };
+  return applyUserPreferences([block], {
+    ...preferences,
+    // The Hour's own parts have no place in one psalm.
+    chantedOrdinary: Object.fromEntries(Object.keys(preferences.chantedOrdinary).map(part => [part, false])) as unknown as UserPreferences['chantedOrdinary'],
+    psalms: { ...preferences.psalms, ...asItIs }, gospelCanticles: { ...preferences.gospelCanticles, ...asItIs },
+  }, 'generated', undefined, lang);
+}
+
+/** One block's text in the office's other language, from the same office, pointed as the preferences have it. */
+async function otherLanguageOf(
+  blocks: Block[], id: string, made: { date: string; hour: string; lang: 'en' | 'la' }, preferences: UserPreferences,
+): Promise<SecondText> {
+  const block = blocks.find(b => b.id === id);
+  const lang = (block?.lang ?? made.lang) === 'la' ? 'en' : 'la';
+  const response = await fetch(`/api/liturgy?${new URLSearchParams({ date: made.date, hour: made.hour, lang }).toString()}`);
+  if (!response.ok) throw new Error(await responseError(response));
+  const data = await response.json();
+  const everywhere = Object.fromEntries(blocks.filter(b => b.type === 'heading')
+    .map(b => [sectionForHeading(b.content), true])) as Record<IbreviarySection, boolean>;
+  const paired = pairSecondLanguage(blocks, (data.blocks ?? []) as Block[], lang, {
+    ...preferences.secondLanguage, layout: 'side-by-side', sections: everywhere,
+  }).blocks.find(b => b.id === id);
+  if (!paired?.second) throw new Error(`This office has no ${lang === 'la' ? 'Latin' : 'English'} at the same place.`);
+  if (paired.type !== 'psalm') return paired.second;
+  const pointed = await pointByPreferences(paired, preferences);
+  if (pointed.errors.length) throw new Error(pointed.errors[0]);
+  return pointed.blocks[0].second!;
+}
+
+/**
+ * The office with one block printed in one language or the other, or in both.
+ * A psalm in one language has its first verse with its notes where the
+ * preferences ask for them; beside a translation it has none, and is whole.
+ */
+export async function withLanguages(
+  blocks: Block[], id: string, choice: BlockLanguages,
+  made: { date: string; hour: string; lang: 'en' | 'la' } | null, preferences: UserPreferences,
+): Promise<Block[]> {
+  const index = blocks.findIndex(b => b.id === id);
+  if (index < 0) return blocks;
+  const { from, whole } = wholePsalm(blocks, index);
+  const put = (...now: Block[]) => [...blocks.slice(0, from), ...now, ...blocks.slice(index + 1)];
+  let pair = whole.second ?? whole.setAside;
+  if (!pair) {
+    if (!made) return blocks;
+    pair = await otherLanguageOf(put(whole), id, made, preferences);
+  }
+  const chosen = { ...whole, ...chooseLanguages(whole.second ? whole : { ...whole, setAside: pair }, choice) };
+  if (chosen.type !== 'psalm' || chosen.second) return put(chosen);
+  const pointed = await pointByPreferences(chosen, preferences);
+  if (pointed.blocks.length !== 2) return put(chosen);
+  const [verse, rest] = pointed.blocks;
+  return put({ ...verse, id: `${id}-verse`, setAside: undefined }, { ...rest, id });
 }

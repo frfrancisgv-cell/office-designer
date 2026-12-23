@@ -123,6 +123,7 @@ export function resetHorarumCorpusCache(): void {
   sectionCache.clear();
   canticleCache = null;
   stropheCache = null;
+  gospelCanticleCache = null;
   englishCache = null;
 }
 
@@ -367,8 +368,31 @@ export function getCorpusLatinCanticle(key: string): string | null {
   return canticleCache.get(key) ?? null;
 }
 
+let gospelCanticleCache: Map<string, string> | null = null;
+
+/** The Latin of the Benedictus, Magnificat or Nunc dimittis as the Liturgia Horarum prints it, in its strophes. */
+export function getCorpusGospelCanticle(name: string): string | null {
+  const entries = index();
+  if (!entries) return null;
+  if (!gospelCanticleCache) {
+    gospelCanticleCache = new Map();
+    for (const entry of entries) {
+      if (!/^(?:psalterium|ordinarium)-/.test(entry.id) || (entry.id.endsWith('-all') && !entry.id.startsWith('ordinarium'))) continue;
+      for (const block of blocksOf(entry.id)) {
+        if (block.type !== 'gospel-canticle' || !block.textLa) continue;
+        const text = block.textLa.replace(/^[ \t]*\d+[a-z]?[ \t]+/gm, '').trim();
+        const canticle = /^(benedictus dominus|magnificat|nunc dimittis)/.exec(latinKey(text))?.[1].replace(' dominus', '');
+        if (canticle && !gospelCanticleCache.has(canticle)) {
+          gospelCanticleCache.set(canticle, /Glória Patri/.test(text) ? text : `${text}\n\n${LATIN_DOXOLOGY}`);
+        }
+      }
+    }
+  }
+  return gospelCanticleCache.get(name.trim().toLowerCase()) ?? null;
+}
+
 let stropheCache: Map<string, Set<string>> | null = null;
-const lineOpening = (line: string) => latinKey(line.replace(/^\s*\d+[a-z]?\s+/, '')).split(' ').slice(0, 5).join(' ');
+const lineOpening = (text: string) => latinKey(text.replace(/^\s*\d+[a-z]?\s+/gm, '')).split(' ').slice(0, 5).join(' ');
 
 /** A psalm's Latin with the strophes of the Liturgia Horarum, whose lines begin alike; its words are not touched. */
 export function withLatinStrophes(text: string, psalm: string | number): string {
@@ -377,11 +401,11 @@ export function withLatinStrophes(text: string, psalm: string | number): string 
   if (!stropheCache) {
     stropheCache = new Map();
     for (const entry of entries) {
-      if (!entry.id.startsWith('psalterium-') || entry.id.endsWith('-all')) continue;
+      if (!/^(?:psalterium|ordinarium)-/.test(entry.id) || (entry.id.endsWith('-all') && !entry.id.startsWith('ordinarium'))) continue;
       for (const block of blocksOf(entry.id)) {
         if (block.type !== 'psalm' || !block.psalmNum || !block.textLa) continue;
         const openings = stropheCache.get(String(block.psalmNum)) ?? new Set<string>();
-        for (const strophe of block.textLa.split(/\n\s*\n/)) openings.add(lineOpening(strophe.trim().split('\n')[0]));
+        for (const strophe of block.textLa.split(/\n\s*\n/)) openings.add(lineOpening(strophe.trim()));
         stropheCache.set(String(block.psalmNum), openings);
       }
     }

@@ -41,7 +41,7 @@ import {
 import { getLatinOfficeReadings } from './latin-office-readings';
 import { getMachineEnglishOfficeReadings } from './machine-office-readings';
 import { getLatinDaytimeText } from './latin-daytime';
-import { getCorpusHour, getCorpusLatinCanticle, PROVISIONAL_NOTICE, withLatinStrophes } from './horarum-corpus';
+import { getCorpusGospelCanticle, getCorpusHour, getCorpusLatinCanticle, PROVISIONAL_NOTICE, withLatinStrophes } from './horarum-corpus';
 
 export interface OfficeSpec {
   date: Date;
@@ -232,7 +232,7 @@ function getGospelCanticleText(canticleName: GospelCanticle, lang: 'en' | 'la'):
   // through to `jgabc-psalms/<name>.txt` — which is Latin. An English Vespers
   // therefore printed the Magnificat in Latin.
   const text = lang === 'la'
-    ? getLatinGospelCanticleText(canticleName)
+    ? getCorpusGospelCanticle(canticleName) || getLatinGospelCanticleText(canticleName)
     : getEnglishGospelCanticleText(canticleName);
   if (text) return text;
 
@@ -557,8 +557,8 @@ export async function generateCanonicalOffice(spec: OfficeSpec): Promise<Block[]
 
       let textContent = '';
       if (isCanticle && lang === 'la') {
-        textContent = getLatinCanticleText(kind, num)
-          || getCorpusLatinCanticle(`${kind.toUpperCase()} ${num}`)
+        textContent = getCorpusLatinCanticle(`${kind.toUpperCase()} ${num}`)
+          || getLatinCanticleText(kind, num)
           || `[Canticum ${kind.toUpperCase()} ${unit.id} — ${unit.title} — nondum in fontibus latinis]`;
       } else if (isCanticle) {
         const c = getCanticleText(kind, isNaN(num) ? 1 : num);

@@ -2,7 +2,8 @@
  * An office in English and Latin together: the same office generated in the
  * other language, its texts laid beside this one's.
  */
-import type { Block, IbreviarySection, SecondLanguagePreference } from './types';
+import type { Block, IbreviarySection, SecondLanguagePreference, SecondText } from './types';
+import { stripPointing } from './psalm-tones/strip';
 import { sectionForHeading } from './user-preferences';
 
 const TEXTS = ['text', 'psalm', 'psalm-prayer', 'antiphon', 'invitatory-antiphon', 'hymn'];
@@ -70,4 +71,46 @@ export function secondUnderChant(blocks: Block[], lang: string): Block[] {
     const latinUnder = lang === 'la' || block.hymnEnglishMode === 'sung';
     return latinUnder ? { ...rest, content: second.content, printTranslation: true } : { ...rest, printTranslation: true };
   });
+}
+
+/** A psalm whose first verse stands before it with its notes, as one block again: `from` is where it begins. */
+export function wholePsalm(blocks: Block[], index: number): { from: number; whole: Block } {
+  const block = blocks[index];
+  const verse = blocks[index - 1];
+  if (block.type !== 'psalm' || block.gabcScore || !block.psalmNumber || verse?.type !== 'antiphon' || !verse.gabcScore
+    || verse.psalmNumber !== block.psalmNumber) return { from: index, whole: block };
+  const plain = (b: Block) => b.originalContent ?? stripPointing(b.content);
+  return { from: index - 1, whole: { ...block, content: `${verse.content}\n${block.content}`, originalContent: `${plain(verse)}\n${plain(block)}` } };
+}
+
+/** What a block prints: one language, or both. */
+export type BlockLanguages = 'en' | 'la' | SecondText['layout'];
+
+const OWN = ['originalContent', 'ibreviaryContent', 'lypsautierantAccents', 'lypsautierantAccentsDerived',
+  'lypsautierantFamily', 'lypsautierantMode', 'lypsautierantVariation', 'createdTone'] as const satisfies readonly (keyof Block)[];
+
+export const blockLanguages = (block: Block, officeLang: 'en' | 'la'): BlockLanguages => {
+  const other = block.second ?? block.setAside;
+  return block.second?.layout ?? block.lang ?? (other ? (other.lang === 'la' ? 'en' : 'la') : officeLang);
+};
+
+/**
+ * The changes that make a block print one of its two languages, or both. The
+ * one not printed is set aside, pointing and all, so that it can be had again.
+ */
+export function chooseLanguages(block: Block, choice: BlockLanguages): Partial<Block> {
+  const pair = block.second ?? block.setAside;
+  if (!pair) return {};
+  if (choice === 'side-by-side' || choice === 'stacked') return { second: { ...pair, layout: choice }, setAside: undefined };
+  if (choice !== pair.lang) return { second: undefined, setAside: pair };
+  const own = Object.fromEntries(OWN.map(key => [key, block[key]])) as Partial<Block>;
+  return {
+    ...Object.fromEntries(OWN.map(key => [key, undefined])),
+    originalContent: stripPointing(pair.content),
+    ...pair.own,
+    content: pair.content,
+    lang: pair.lang,
+    second: undefined,
+    setAside: { content: block.content, lang: pair.lang === 'la' ? 'en' : 'la', layout: pair.layout, first: !pair.first, own },
+  };
 }

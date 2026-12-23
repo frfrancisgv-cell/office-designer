@@ -24,6 +24,8 @@ export interface SecondText {
   layout: 'side-by-side' | 'stacked';
   /** It stands at the left, or above, rather than after. */
   first?: boolean;
+  /** What belongs to this text while it is the block's own, kept for when it is again. */
+  own?: Partial<Block>;
 }
 
 /** A single GABC candidate from OCO / gregobase for user selection */
@@ -52,6 +54,8 @@ export interface Block {
   hymnPlain?: { content: string; gabcScore?: string; fullHymnText?: string; printTranslation?: boolean };
   /** The same text in the office's other language, beside or under it. */
   second?: SecondText;
+  /** The same, not printed now: chosen again in the block's Languages. */
+  setAside?: SecondText;
   id: string;
   type: BlockType;
   content: string;

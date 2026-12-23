@@ -47,6 +47,15 @@ function fontSetup(settings: OfficeSettings): string {
 }`;
 }
 
+/**
+ * A psalm in two columns, from its heading to the end of its first strophe. A
+ * strophe is never parted, so where the first did not fit, the columns had
+ * begun and ran over the folio: the page is ended before the heading instead.
+ */
+const FIRST_STROPHE = /((?:\\officeheadingspace(?:(?!\\officeheadingspace|\\gregorioscore|\\begin\{psalm)[\s\S])*)?)(\\begin\{psalmcolumns\}\n)(\\begin\{psalmverse\}[\s\S]*?\\end\{psalmverse\})/g;
+const roomForStrophe = (_: string, heading: string, columns: string, strophe: string) =>
+  `\\officerowroom[45]{${heading ? '\\strut\\par\\strut\\par\\strut\\par' : ''}${strophe}}{}${heading}${columns}${strophe}`;
+
 const RAW_PARAGRAPH = new RegExp(`\\\\officevsm\\n[^\\n]*${RAW}(\\d+)X[^\\n]*`, 'g');
 
 const FONT = /\\IfFontExistsTF\{[^}]*\}\{%\n[^\n]*\n\}\{%\n[^\n]*\n\}/;
@@ -59,7 +68,7 @@ export function buildLatexDocument(blocks: Block[], given: OfficeSettings): Rend
     [{ section: officeSection(title), blocks: bookBlocks }], bookSettings(settings, blocks));
   if (!FONT.test(texContent)) throw new Error('The book\'s preamble names its font in another way: see FONT in lib/latex/renderer.ts');
   return {
-    texContent: texContent.replace(FONT, () => fontSetup(settings)).replace(RAW_PARAGRAPH, (_, n) => raws[Number(n)]),
+    texContent: texContent.replace(FONT, () => fontSetup(settings)).replace(RAW_PARAGRAPH, (_, n) => raws[Number(n)]).replace(FIRST_STROPHE, roomForStrophe),
     gabcFiles, imageFiles,
   };
 }

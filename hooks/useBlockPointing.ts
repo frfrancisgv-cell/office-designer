@@ -3,13 +3,15 @@ import { Block } from '@/lib/types';
 import { getToneNames, getVariants, getPresetGabc, hasSolemnForm, SOLEMN_BY_DEFAULT } from '@/lib/psalm-tones/tone-data';
 import { stripPointing } from '@/lib/psalm-tones/strip';
 import { firstVerseRange } from '@/lib/psalm-tones/first-verse';
+import type { AppliedPreferences } from '@/lib/apply-user-preferences';
 import { autoPointPsalm } from '@/components/psalm-utils';
 
 export function useBlockPointing(
   block: Block,
   updateBlock: (id: string, updates: Partial<Block>) => void,
   insertBlock?: (index: number, newBlock: Omit<Block, 'id'>) => void,
-  index?: number
+  index?: number,
+  pointText?: (block: Block) => Promise<AppliedPreferences>,
 ) {
   const [showPointEditor, setShowPointEditor] = useState(false);
   const toneNames = useMemo(() => [...getToneNames(), 'Custom'], []);
@@ -42,8 +44,7 @@ export function useBlockPointing(
   );
 
   const [isApplyingTone, setIsApplyingTone] = useState(false);
-  const [isLoadingStress, setIsLoadingStress] = useState(false);
-  const [isLoadingLatin, setIsLoadingLatin] = useState(false);
+  const [isLoadingText, setIsLoadingText] = useState(false);
 
   /**
    * The last failure from any of the three server round-trips, for display
@@ -153,7 +154,7 @@ export function useBlockPointing(
       }
       const data = await res.json();
       if (data.result) {
-        if (data.gabcScore && insertBlock && index !== undefined && (block.type === 'psalm' || block.type === 'psalm-prayer')) {
+        if (data.gabcScore && !block.second && insertBlock && index !== undefined && (block.type === 'psalm' || block.type === 'psalm-prayer')) {
           // Split the returned HTML by newline. The verse the score was
           // engraved from is not always one line — iBreviary prints the
           // termination half under the mediant — so the whole of it goes
@@ -183,6 +184,7 @@ export function useBlockPointing(
               content: firstVerseHtml,
               originalContent: baseFirstVerse,
               gabcScore: data.gabcScore,
+              setAside: undefined, // it goes with the psalm, below
               psalmTone: selectedTone,
               psalmVariant: selectedVariant,
               solemnTone: solemn,
@@ -198,6 +200,7 @@ export function useBlockPointing(
               psalmVariant: selectedVariant,
               solemnTone: solemn,
               lang: block.lang,
+              setAside: block.setAside,
               // Do not attach gabcScore to the remaining block
             });
             
@@ -208,7 +211,7 @@ export function useBlockPointing(
         
         // Fallback if no split needed
         const updates: Partial<Block> = { content: data.result, originalContent: baseText };
-        if (data.gabcScore) updates.gabcScore = data.gabcScore;
+        if (data.gabcScore && !block.second) updates.gabcScore = data.gabcScore;
         updateBlock(block.id, updates);
         setShowPointEditor(true);
         return;
@@ -241,77 +244,31 @@ export function useBlockPointing(
     }
   };
 
-  const handleLoadStressedText = async () => {
-    if (!block.psalmNumber) return;
-    setIsLoadingStress(true);
+  /** The psalm's text from the psalter in either language, pointed at once as the settings have it. */
+  const handleLoadText = async (lang: 'en' | 'la') => {
+    if (!block.psalmNumber || !pointText) return;
+    setIsLoadingText(true);
     setPointingError(null);
+    const name = `${lang === 'la' ? 'Latin' : 'English'} text for ${block.psalmNumber}`;
     try {
-      const res = await fetch(`/api/psalm-text?psalm=${encodeURIComponent(String(block.psalmNumber))}`);
-      if (!res.ok) {
-        setPointingError(await errorFrom(res, `No stressed English text for ${block.psalmNumber}`));
-        return;
-      }
+      const res = await fetch(`/api/psalm-text?psalm=${encodeURIComponent(String(block.psalmNumber))}${lang === 'la' ? '&collection=jgabc' : ''}`);
+      if (!res.ok) { setPointingError(await errorFrom(res, `No ${name}`)); return; }
       const data = await res.json();
-      if (!data.rawText) {
-        setPointingError(`No stressed English text for ${block.psalmNumber}.`);
-        return;
-      }
-      const ibreviaryText = block.ibreviaryContent || stripPointing(block.content);
-      // Any accents held for the lypsautierant tones belonged to the text
-      // being replaced. Clearing them lets the new text supply its own —
-      // psautier's psalter carries acutes of its own, and iBreviary's does
-      // not and gets them from the stress dictionary.
-      updateBlock(block.id, {
-        content: data.rawText,
-        originalContent: data.rawText,
-        ibreviaryContent: ibreviaryText,
-        lang: 'en',
-        lypsautierantAccents: undefined,
-        lypsautierantAccentsDerived: undefined,
-      });
-      setShowPointEditor(true);
+      if (!data.rawText) { setPointingError(`No ${name}.`); return; }
+      // Accents held for the stress-aware tones belonged to the text replaced.
+      const loaded: Partial<Block> = {
+        content: data.rawText, originalContent: data.rawText, lang,
+        ibreviaryContent: block.ibreviaryContent || stripPointing(block.content),
+        lypsautierantAccents: undefined, lypsautierantAccentsDerived: undefined, createdTone: undefined, gabcScore: undefined,
+      };
+      const { blocks: [first, rest], errors } = await pointText({ ...block, ...loaded });
+      updateBlock(block.id, { ...loaded, ...first, id: block.id });
+      if (rest && insertBlock && index !== undefined) { const { id: _, ...after } = rest; insertBlock(index + 1, after); }
+      if (errors.length) setPointingError(errors[0]);
     } catch (e) {
-      console.error('[LoadStressedText] Error:', e);
       setPointingError(e instanceof Error ? e.message : String(e));
     } finally {
-      setIsLoadingStress(false);
-    }
-  };
-
-  const handleLoadLatinText = async () => {
-    if (!block.psalmNumber) return;
-    setIsLoadingLatin(true);
-    setPointingError(null);
-    try {
-      const res = await fetch(`/api/psalm-text?psalm=${encodeURIComponent(String(block.psalmNumber))}&collection=jgabc`);
-      if (!res.ok) {
-        setPointingError(await errorFrom(res, `No Latin text for ${block.psalmNumber}`));
-        return;
-      }
-      const data = await res.json();
-      if (!data.rawText) {
-        setPointingError(`No Latin text for ${block.psalmNumber}.`);
-        return;
-      }
-      const ibreviaryText = block.ibreviaryContent || stripPointing(block.content);
-      // Any accents held for the lypsautierant tones belonged to the text
-      // being replaced. Clearing them lets the new text supply its own —
-      // psautier's psalter carries acutes of its own, and iBreviary's does
-      // not and gets them from the stress dictionary.
-      updateBlock(block.id, {
-        content: data.rawText,
-        originalContent: data.rawText,
-        ibreviaryContent: ibreviaryText,
-        lang: 'la',
-        lypsautierantAccents: undefined,
-        lypsautierantAccentsDerived: undefined,
-      });
-      setShowPointEditor(true);
-    } catch (e) {
-      console.error('[LoadLatinText] Error:', e);
-      setPointingError(e instanceof Error ? e.message : String(e));
-    } finally {
-      setIsLoadingLatin(false);
+      setIsLoadingText(false);
     }
   };
 
@@ -345,16 +302,14 @@ export function useBlockPointing(
     showCustomTonePanel,
     setShowCustomTonePanel,
     isApplyingTone,
-    isLoadingStress,
-    isLoadingLatin,
+    isLoadingText,
     pointingError,
     clearPointingError: () => setPointingError(null),
     handleToneChange,
     handleVariantChange,
     handleApplyTone,
     handlePhilipThomas,
-    handleLoadStressedText,
-    handleLoadLatinText,
+    handleLoadText,
     handleRestoreIbreviaryText,
     handleAutoPoint: (n: 1 | 2 | 3) => {
       const baseText = block.originalContent || stripPointing(block.content);

@@ -8,7 +8,7 @@ import fs from 'fs';
 import path from 'path';
 import { getLiturgicalContext } from './calendar-context';
 import type { OfficeHour } from './calendar-context';
-import { corpusLayers, englishAntiphon, getCorpusHour, getCorpusLatinCanticle } from './horarum-corpus';
+import { corpusLayers, englishAntiphon, getCorpusGospelCanticle, getCorpusHour, getCorpusLatinCanticle } from './horarum-corpus';
 
 const present = fs.existsSync(path.join(process.cwd(), 'liturgia-horarum', 'corpus', 'index.json'));
 const day = (date: string, hour: OfficeHour) => getLiturgicalContext(new Date(`${date}T00:00:00.000Z`), hour);
@@ -65,4 +65,14 @@ test('the psalter’s Latin canticles are found by their Abbey number', { skip: 
   assert.match(text, /Glória Patri/);
   assert.doesNotMatch(text, /^\d/m);
   assert.match(getCorpusLatinCanticle('NT 12') ?? '', /allel[uú]ia/i);
+});
+
+test('the Gospel canticles are the breviary’s own Latin, in its strophes', { skip: !present }, () => {
+  for (const [name, words] of [['Magnificat', /sanctum nomen eius/], ['Benedictus', /quia visitávit/], ['Nunc dimittis', /in pace/]] as const) {
+    const text = getCorpusGospelCanticle(name)!;
+    assert.match(text, words);
+    assert.match(text, /Glória Patri/);
+    const strophes = text.split(/\n\s*\n/);
+    if (name !== 'Nunc dimittis') assert.ok(strophes.length >= 3, name);
+  }
 });

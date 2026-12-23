@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
-import { Block, GabcCandidate, HymnEnglishMode, SecondText } from '@/lib/types';
+import { Block, GabcCandidate, HymnEnglishMode } from '@/lib/types';
 import { setHymnEnglish, stanzasAfterScore } from '@/lib/hymn-options';
 import { PsalmSyllableEditor } from './PsalmSyllableEditor';
 import { GabcRenderer, type BookScore } from './GabcRenderer';
@@ -11,6 +11,8 @@ import { EditableText } from './EditableText';
 import { clickedPlace, placeCaret, type ClickedPlace } from '@/lib/caret';
 import { InsertPageBreak } from './InsertPageBreak';
 import { useBlockPointing } from '@/hooks/useBlockPointing';
+import { blockLanguages, type BlockLanguages } from '@/lib/second-language';
+import type { AppliedPreferences } from '@/lib/apply-user-preferences';
 import { stripLypsautierantHtml } from '@/lib/psalm-tones/lypsautierant-strip';
 import { accentuateEnglish } from '@/lib/psalm-tones/english-phonetic';
 import { findSavedAccents } from '@/lib/psalm-tones/accent-corrections';
@@ -42,6 +44,11 @@ interface BlockEditorProps {
   /** The date and hour the office was built for, for the chant search by day. */
   officeDate?: string;
   officeHour?: string;
+  /** The language the office was made in; none for an office from iBreviary, whose other language is not to be had. */
+  officeLang?: 'en' | 'la';
+  chooseLanguage: (choice: BlockLanguages) => Promise<void>;
+  /** Points a psalm as the settings have it. */
+  pointText: (block: Block) => Promise<AppliedPreferences>;
 }
 
 export function BlockEditor({
@@ -61,15 +68,35 @@ export function BlockEditor({
   onClick,
   officeDate,
   officeHour,
+  officeLang,
+  chooseLanguage,
+  pointText,
 }: BlockEditorProps) {
   const [isDragOver, setIsDragOver] = useState(false);
   const hasTranslation = !!(block.gabcScore || block.musicDataUri) && ['antiphon', 'invitatory-antiphon', 'hymn'].includes(block.type);
+  /** Whether its Languages can be chosen: a chant with notes has its translation under it instead. */
+  const hasLanguages = !block.gabcScore && !block.musicDataUri && (!!(block.second || block.setAside)
+    || (!!officeLang && ['text', 'psalm', 'psalm-prayer', 'antiphon', 'invitatory-antiphon', 'hymn'].includes(block.type)));
   /** Which of the day's candidates the score in the editor is, if it is one. */
   const chosenCandidate = block.gabcCandidates?.findIndex(c => c.gabc === block.gabcScore) ?? -1;
 
   // ── Lypsautierant panel state ──
   const [pointingMethod, setPointingMethod] = useState<'gregorian' | 'stress' | 'philip-thomas' | 'simple' | 'created'>(block.createdTone ? 'created' : block.lypsautierantFamily ? 'stress' : 'gregorian');
-  const [textChoice, setTextChoice] = useState<'current' | 'english' | 'latin' | 'imported'>('current');
+  const [isChangingLanguage, setIsChangingLanguage] = useState(false);
+  const [languageError, setLanguageError] = useState('');
+  const setLanguages = async (choice: BlockLanguages) => {
+    setLanguageError('');
+    setIsChangingLanguage(true);
+    try {
+      await chooseLanguage(choice);
+      // Latin is pointed as Gregorian chant is; the marks under the syllables are for English.
+      if (choice === 'la') { setPointingMethod('gregorian'); setShowLypsPanel(false); }
+    } catch (e) {
+      setLanguageError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setIsChangingLanguage(false);
+    }
+  };
   const [showLypsPanel, setShowLypsPanel] = useState(!!block.lypsautierantFamily);
   const [lypsFamily, setLypsFamily] = useState<string>(block.lypsautierantFamily ?? 'english');
   const [lypsMode, setLypsMode] = useState<string>(block.lypsautierantMode ?? 'eight');
@@ -362,19 +389,17 @@ export function BlockEditor({
     showCustomTonePanel,
     setShowCustomTonePanel,
     isApplyingTone,
-    isLoadingStress,
-    isLoadingLatin,
+    isLoadingText,
     pointingError,
     clearPointingError,
     handleToneChange,
     handleVariantChange,
     handleApplyTone,
-    handleLoadStressedText,
-    handleLoadLatinText,
+    handleLoadText,
     handleRestoreIbreviaryText,
     handleAutoPoint,
     handlePhilipThomas,
-  } = useBlockPointing(block, updateBlock, insertBlock, index);
+  } = useBlockPointing(block, updateBlock, insertBlock, index, pointText);
 
   // The click that opens a block also puts the cursor where it fell.
   const rootRef = React.useRef<HTMLDivElement>(null);
@@ -441,7 +466,7 @@ export function BlockEditor({
                   : { content: val, originalContent: val }
               );
             }}
-            className="w-full bg-transparent focus:outline-none focus:ring-1 focus:ring-[#e0e0e0] rounded"
+            className={`w-full bg-transparent focus:outline-none focus:ring-1 focus:ring-[#e0e0e0] rounded ${block.type === 'psalm' && !block.second ? 'psalm-columns' : ''}`}
             style={{ ...textStyle, minHeight: block.content ? undefined : '1.25em' }}
             placeholder={`Enter ${block.type} text...`}
           />;
@@ -471,33 +496,32 @@ export function BlockEditor({
               {block.hymnEnglish.score && <option value="sung">Rhymed, under the notes</option>}
             </select>
           </label>}
-          {block.second && <div className="flex flex-wrap items-center gap-2">
-            <label className="pointing-row">{block.second.lang === 'la' ? 'Latin' : 'English'} text:
-              <select value={block.second.layout} onChange={e => updateBlock(block.id, { second: { ...block.second!, layout: e.target.value as SecondText['layout'] } })}>
-                <option value="side-by-side">Side by side</option>
-                <option value="stacked">{block.second.first ? 'Above' : 'Below'}</option>
-              </select>
-            </label>
-            <button onClick={() => updateBlock(block.id, { second: undefined })}>Remove it from this block</button>
-          </div>}
+          {hasLanguages && <label className="pointing-row">Languages:
+            <select value={blockLanguages(block, officeLang ?? 'en')} disabled={isChangingLanguage} onChange={e => void setLanguages(e.target.value as BlockLanguages)}>
+              <option value="en">English</option>
+              <option value="la">Latin</option>
+              <option value="side-by-side">Both, side by side</option>
+              <option value="stacked">Both, one under the other</option>
+            </select>
+          </label>}
+          {languageError && <p role="alert" className="text-sm">{languageError}</p>}
           {block.type === 'psalm' && <div className="pointing-workflow">
-            <section>
+            {!hasLanguages && <section>
               <label className="pointing-row">Text:
-                <select value={textChoice} disabled={isLoadingStress || isLoadingLatin} onChange={e => setTextChoice(e.target.value as typeof textChoice)}>
-                  <option value="current">Keep current text</option>
-                  <option value="english" disabled={!block.psalmNumber}>New English translation</option>
-                  <option value="latin" disabled={!block.psalmNumber}>Latin</option>
-                  {block.ibreviaryContent && <option value="imported">Original iBreviary text</option>}
+                <select value="" disabled={isLoadingText || !block.psalmNumber} onChange={e => {
+                  setShowPointEditor(false);
+                  if (e.target.value === 'imported') { handleRestoreIbreviaryText(); return; }
+                  if (e.target.value === 'la') { setPointingMethod('gregorian'); setShowLypsPanel(false); }
+                  void handleLoadText(e.target.value as 'en' | 'la');
+                }}>
+                  <option value="">{isLoadingText ? 'Loading…' : 'Change to…'}</option>
+                  <option value="en">New English translation</option>
+                  <option value="la">Latin</option>
+                  {block.ibreviaryContent && <option value="imported">The text it came with</option>}
                 </select>
               </label>
-              {textChoice !== 'current' && <button disabled={isLoadingStress || isLoadingLatin} onClick={async () => {
-                if (textChoice === 'english') await handleLoadStressedText();
-                else if (textChoice === 'latin') await handleLoadLatinText();
-                else handleRestoreIbreviaryText();
-                setShowPointEditor(false);
-              }}>{isLoadingStress || isLoadingLatin ? 'Loading text…' : 'Use this text'}</button>}
-              {!block.psalmNumber && <p>Text alternatives require an identified psalm or canticle.</p>}
-            </section>
+              {!block.psalmNumber && <p>Other texts require an identified psalm or canticle.</p>}
+            </section>}
 
             <section>
               <label className="pointing-row">Method:
@@ -586,7 +610,7 @@ export function BlockEditor({
                 <p>Bold marks the accent; italics mark the preparatory syllables.</p>
               </>}
 
-              <button className="pointing-apply" disabled={isApplyingTone || isApplyingLyps || isApplyingCreated || isLoadingStress || isLoadingLatin || (pointingMethod === 'stress' && !lypsVariation) || (pointingMethod === 'created' && !createdToneId)} onClick={() => {
+              <button className="pointing-apply" disabled={isApplyingTone || isApplyingLyps || isApplyingCreated || isLoadingText || isChangingLanguage || (pointingMethod === 'stress' && !lypsVariation) || (pointingMethod === 'created' && !createdToneId)} onClick={() => {
                 if (pointingMethod === 'gregorian') void handleApplyTone();
                 else if (pointingMethod === 'stress') void handleApplyLypsautierant();
                 else if (pointingMethod === 'philip-thomas') void handlePhilipThomas();

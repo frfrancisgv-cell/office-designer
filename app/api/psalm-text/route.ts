@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getEntryByKey, getPsalmText, getCanticleText, listAllKeys, PsalmCollection } from '@/lib/psalm-tones/psalm-index';
 import { hebrewToVulgate } from '@/lib/liturgy/psalm-numbering';
-import { withLatinStrophes } from '@/lib/liturgy/horarum-corpus';
+import { getCorpusGospelCanticle, getCorpusLatinCanticle, withLatinStrophes } from '@/lib/liturgy/horarum-corpus';
 import { getLatinPsalmText, getLatinCanticleText, getLatinGospelCanticleText } from '@/lib/liturgy/latin-texts';
 import { getEnglishGospelCanticleText } from '@/lib/liturgy/english-canticles';
 import type { GospelCanticle } from '@/lib/liturgy/english-canticles';
@@ -98,7 +98,7 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
       if (collection === 'jgabc' || lang === 'la') {
         const type = canticleMatch[1].toLowerCase() as 'ot' | 'nt';
         const num = parseInt(canticleMatch[2], 10);
-        const rawText = getLatinCanticleText(type, num);
+        const rawText = getCorpusLatinCanticle(`${type.toUpperCase()} ${num}`) || getLatinCanticleText(type, num);
         if (!rawText) {
           return NextResponse.json({ error: `Canticle ${psalmNum} has no Latin text mapped yet` }, { status: 404 });
         }
@@ -122,7 +122,7 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
     if (gospelMatch) {
       if (collection === 'jgabc' || lang === 'la') {
         const canticleName = gospelMatch[1];
-        const rawText = getLatinGospelCanticleText(canticleName);
+        const rawText = getCorpusGospelCanticle(canticleName) || getLatinGospelCanticleText(canticleName);
         if (!rawText) {
           return NextResponse.json({ error: `No Latin text on file for ${canticleName}` }, { status: 404 });
         }

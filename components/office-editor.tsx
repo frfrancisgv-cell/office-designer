@@ -14,7 +14,7 @@ import { useOfficeBlocks } from '@/hooks/useOfficeBlocks';
 import { isPsalmRubric, isSuppressedAttribution } from '@/lib/blocks';
 import { useOfficeSettings } from '@/hooks/useOfficeSettings';
 import { useUserPreferences } from '@/hooks/useUserPreferences';
-import { applyUserPreferences } from '@/lib/apply-user-preferences';
+import { applyUserPreferences, pointByPreferences, withLanguages } from '@/lib/apply-user-preferences';
 
 export default function OfficeEditor() {
   const { preferences, setPreferences, resetPreferences } = useUserPreferences();
@@ -34,6 +34,8 @@ export default function OfficeEditor() {
   const [isClient, setIsClient] = useState(false);
   const [collapsedSections, setCollapsedSections] = useState<Set<string>>(new Set());
   const [finalePreps, setFinalePreps] = useState<1 | 2 | 3>(preferences.psalms.simplePreparations);
+  /** What Generate made the office on the page from: its other language is had from there. */
+  const [made, setMade] = useState<{ date: string; hour: string; lang: 'en' | 'la' } | null>(null);
   const [fetchVersion, setFetchVersion] = useState(0);
   const [activeBlockId, setActiveBlockId] = useState<string | null>(null);
   const [toolsTarget, setToolsTarget] = useState<HTMLDivElement | null>(null);
@@ -128,6 +130,7 @@ export default function OfficeEditor() {
       if (data.blocks && data.blocks.length > 0) {
         const applied = await applyUserPreferences(data.blocks, preferences, 'generated', selectedHour, selectedLang, selectedDate);
         setBlocks(applied.blocks);
+        setMade(selectedLang === 'en' || selectedLang === 'la' ? { date: selectedDate, hour: selectedHour, lang: selectedLang } : null);
         setPreferenceErrors(applied.errors);
         setFetchVersion(v => v + 1);
       } else if (data.error) {
@@ -151,6 +154,7 @@ export default function OfficeEditor() {
       if (data.blocks && data.blocks.length > 0) {
         const applied = await applyUserPreferences(data.blocks, preferences, 'ibreviary', selectedHour, selectedLang, selectedDate);
         setBlocks(applied.blocks);
+        setMade(null);
         setPreferenceErrors(applied.errors);
         if (data.availableOccasions) {
           setAvailableOccasions(data.availableOccasions);
@@ -376,6 +380,8 @@ export default function OfficeEditor() {
                       isActive={isActive}
                       toolsTarget={toolsTarget}
                       officeDate={selectedDate} officeHour={selectedHour}
+                      officeLang={made?.lang} chooseLanguage={async choice => setBlocks(await withLanguages(blocks, block.id, choice, made, preferences))}
+                      pointText={psalm => pointByPreferences(psalm, preferences)}
                       onClick={() => { setActiveBlockId(block.id); scrollSidebarToBlock(block.id); setInsertAfterIdx(idx); }}
                     />
                   </React.Fragment>
