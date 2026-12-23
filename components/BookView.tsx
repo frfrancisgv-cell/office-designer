@@ -4,7 +4,7 @@
  * One of the book's blocks on the screen, as the PDF prints it: englishPsalter's
  * own web page (LiturgicalBlockView in its app/page.tsx), without its editing.
  * scripts/sync-from-psalter.sh says when that has changed since this was taken:
- * carried from englishPsalter: LiturgicalBlockView 7ef8df4c1a
+ * carried from englishPsalter: LiturgicalBlockView ad9390570c
  */
 import React from 'react';
 import type { AreaLanguageMode, PsalterBlock, PsalterBlockType, PsalterBookSettings } from '@/lib/psalter-book/types';
@@ -111,7 +111,7 @@ export function BookView({ block, settings, baseFontSize, printBaseFontSize, fon
     const la = isolateDoxology(block.textLa), en = isolateDoxology(block.textEn);
     const divided = strophesLikeLatin(en.html, la.html);
     const a = parts(divided), b = parts(la.html);
-    if (strophesMatch(divided, la.html) && a.length === b.length) return a.map((strophe, k) => ({ en: strophe, la: b[k] }));
+    if (strophesMatch(divided, la.html, block.verseLinesEn, block.verseLinesLa) && a.length === b.length) return a.map((strophe, k) => ({ en: strophe, la: b[k] }));
     if (!la.hasDoxology || !en.hasDoxology) return null;
     return [{ en: a.slice(0, -1).join('\n\n'), la: b.slice(0, -1).join('\n\n') }, { en: a[a.length - 1], la: b[b.length - 1] }];
   })();
