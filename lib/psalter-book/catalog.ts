@@ -52,13 +52,21 @@ let cachedSectionMap: Map<string, BookSection> | null = null;
 
 /**
  * Misprints of a single line of the source that only its place shows
- * («tome:page:line as printed» → as it should read).
+ * («tome:page:line as printed» → as it should read; «#2» where the page prints the line twice
+ * and the second is the misprint).
  */
 const SOURCE_LINE_MISPRINTS: Record<string, string> = {
   // 2 January, Office of Readings: the second reading is headed as a short reading.
   '1:1038:LECTIO BREVIS': 'LECTIO ALTERA',
   // Second Sunday of Lent, Daytime Prayer: every other Sunday of Lent cites the Hour's own hymn, p. 35.
   '2:126:HYMNUS, 33.': 'HYMNUS, 35.',
+  // Verse numbers misprinted in one volume or two, right in the others. The English follows them:
+  // «114» for 104 set Psalm 119's v. 114 for its v. 104, and «1» for 2 lost the opening of Psalm 69.
+  '1:743:41#2': '45',
+  '3:900:114': '104',
+  '4:850:114': '104',
+  '3:947:1': '2',
+  '4:897:1': '2',
 };
 
 export function getAllLiturgiaPages(): RawLiturgiaPage[] {
@@ -79,8 +87,11 @@ export function getAllLiturgiaPages(): RawLiturgiaPage[] {
       const parsed = JSON.parse(trimmed) as RawLiturgiaPage;
       // A lone speck between lines («.», «,», «’») is not text: one split «gravíssi- | mis» into two paragraphs.
       parsed.lines = parsed.lines.filter((ln) => !/^\s*[.,:’‘´/^-]\s*$/.test(ln.text));
+      const printed = new Map<string, number>();
       for (const ln of parsed.lines) {
-        const fix = SOURCE_LINE_MISPRINTS[`${parsed.tome}:${parsed.page}:${ln.text}`];
+        const nth = (printed.get(ln.text) ?? 0) + 1;
+        printed.set(ln.text, nth);
+        const fix = SOURCE_LINE_MISPRINTS[`${parsed.tome}:${parsed.page}:${ln.text}${nth > 1 ? `#${nth}` : ''}`];
         if (fix) ln.text = fix;
       }
       pages.push(parsed);
