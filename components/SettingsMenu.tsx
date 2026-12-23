@@ -8,6 +8,7 @@ import type {
 import {
   BLOCK_VISIBILITY_LABELS, IBREVIARY_SECTION_LABELS, effectiveBlockVisibility, structureFromBlocks,
 } from '@/lib/user-preferences';
+import { ChantSettings, SecondLanguage } from './ChantSettings';
 import { PsalmToneOverrides } from './PsalmToneOverrides';
 import {
   ORDINARY_PART_FIELDS, ORDINARY_PART_LABELS, chantsForPart, type OrdinaryPart,
@@ -25,7 +26,7 @@ function PointingDefaults({ title, description, value, onChange }: {
     <p className="mb-2 text-[11px] text-slate-500">{description}</p>
     <div className="grid grid-cols-2 gap-2">
       <label className={label}>Language<select className={field} value={value.language} onChange={e => onChange({ ...value, language: e.target.value as PsalmPointingPreference['language'] })}><option value="office">Use office language</option><option value="en">English</option><option value="la">Latin</option></select></label>
-      <label className={label}>Pointing engine<select className={field} value={value.engine} onChange={e => onChange({ ...value, engine: e.target.value as PsalmPointingPreference['engine'] })}><option value="gregorian">Gregorian GABC</option><option value="lypsautierant">Stress-aware + / −</option><option value="simple">Simple bold / italic</option><option value="none">Leave unpointed</option></select></label>
+      <label className={label}>Pointing engine<select className={field} value={value.engine} onChange={e => onChange({ ...value, engine: e.target.value as PsalmPointingPreference['engine'] })}><option value="gregorian">Gregorian GABC</option><option value="lypsautierant">Stress-aware + / −</option><option value="philip-thomas">Br. Philip-Thomas (English)</option><option value="simple">Simple bold / italic</option><option value="none">Leave unpointed</option></select></label>
       {value.engine === 'lypsautierant' && <label className={`${label} col-span-2`}>Family<select className={field} value={value.family} onChange={e => onChange({ ...value, family: e.target.value as PsalmPointingPreference['family'] })}><option value="auto">From the antiphon</option><option value="english">English — stress aware</option><option value="gregorian">Gregorian — stress aware</option><option value="modes">Modal — syllable count</option><option value="french">French — syllable count</option></select></label>}
       {value.engine === 'simple' && <label className={label}>Preparatory syllables<select className={field} value={value.simplePreparations} onChange={e => onChange({ ...value, simplePreparations: Number(e.target.value) as 1 | 2 | 3 })}><option>1</option><option>2</option><option>3</option></select></label>}
       {value.engine === 'gregorian' && <label className="col-span-2 flex items-center gap-2 text-xs text-slate-700"><input type="checkbox" checked={value.solemnTone} onChange={e => onChange({ ...value, solemnTone: e.target.checked })} />Solemn mediant<span className="text-[11px] text-slate-500">&mdash; the fuller cadence at the asterisk</span></label>}
@@ -67,7 +68,7 @@ export function SettingsMenu({ preferences, onChange, onReset, blocks, hour }: {
   preferences: UserPreferences; onChange: (value: UserPreferences) => void; onReset: () => void;
   blocks: Block[]; hour: string;
 }) {
-  const [tab, setTab] = React.useState<'general' | 'structure' | 'advanced'>('general');
+  const [tab, setTab] = React.useState<'general' | 'chant' | 'structure' | 'advanced'>('general');
   // Which hour the "saved" confirmation belongs to: a structure saved for one
   // hour says nothing about the next, so the confirmation goes when the hour
   // under the button changes.
@@ -98,18 +99,22 @@ export function SettingsMenu({ preferences, onChange, onReset, blocks, hour }: {
 
   return <div className="w-full">
     <div className="mb-3 flex border-b border-slate-200" role="tablist">
-      {(['general', 'structure', 'advanced'] as const).map(value => <button key={value} type="button" role="tab" aria-selected={tab === value} onClick={() => setTab(value)} className={`px-3 py-2 text-xs font-semibold capitalize ${tab === value ? 'border-b-2 border-red-700 text-red-800' : 'text-slate-500'}`}>{value}</button>)}
+      {(['general', 'chant', 'structure', 'advanced'] as const).map(value => <button key={value} type="button" role="tab" aria-selected={tab === value} onClick={() => setTab(value)} className={`px-3 py-2 text-xs font-semibold capitalize ${tab === value ? 'border-b-2 border-red-700 text-red-800' : 'text-slate-500'}`}>{value}</button>)}
     </div>
     {tab === 'general' && <div className="max-h-[70vh] space-y-4 overflow-y-auto pr-1">
       <section><h3 className="text-xs font-semibold text-slate-900">Office defaults</h3><div className="mt-2 grid grid-cols-2 gap-2">
         <label className={label}>Office language<select className={field} value={preferences.defaultLanguage} onChange={e => set('defaultLanguage', e.target.value as UserPreferences['defaultLanguage'])}><option value="en">English</option><option value="la">Latin</option><option value="it">Italiano</option><option value="fr">Français</option><option value="es">Español</option></select></label>
         <label className="mt-5 flex items-center gap-2 text-xs text-slate-700"><input type="checkbox" checked={preferences.showTranslations} onChange={e => set('showTranslations', e.target.checked)} />Show chant translations</label>
       </div></section>
+      <SecondLanguage value={preferences.secondLanguage} onChange={value => set('secondLanguage', value)} />
       <PointingDefaults title="Psalm defaults" description="Language, engine, and family for the psalmody." value={preferences.psalms} onChange={value => set('psalms', value)} />
       <PointingDefaults title="Gospel Canticle defaults" description="Independent defaults for the Magnificat, Benedictus, and Nunc Dimittis." value={preferences.gospelCanticles} onChange={value => set('gospelCanticles', value)} />
       <label className="flex items-start gap-2 rounded bg-slate-50 p-2 text-xs text-slate-700"><input className="mt-0.5" type="checkbox" checked={preferences.selectProperGospelAntiphon} onChange={e => set('selectProperGospelAntiphon', e.target.checked)} /><span><strong className="block font-semibold text-slate-900">Select the proper Gospel antiphon</strong>Sing the antiphon the day appoints — its own proper first, and on a Sunday the one for this year&rsquo;s cycle — instead of leaving the OCO choice unresolved.</span></label>
       <label className="flex items-start gap-2 rounded bg-slate-50 p-2 text-xs text-slate-700"><input className="mt-0.5" type="checkbox" checked={preferences.sundayCollectOnFerials} onChange={e => set('sundayCollectOnFerials', e.target.checked)} /><span><strong className="block font-semibold text-slate-900">Sunday&rsquo;s collect on ferial weekdays</strong>On a weekday of Ordinary Time, say the collect of that week&rsquo;s Sunday in place of the psalter&rsquo;s own prayer for the day — at Lauds, Vespers and the Office of Readings, which are the hours that say the day&rsquo;s collect.</span></label>
       <ChantedOrdinary value={preferences.chantedOrdinary} onChange={value => set('chantedOrdinary', value)} />
+    </div>}
+    {tab === 'chant' && <div className="max-h-[70vh] overflow-y-auto pr-1">
+      <ChantSettings value={preferences.chant} onChange={value => set('chant', value)} />
     </div>}
     {tab === 'structure' && <div className="max-h-[70vh] space-y-4 overflow-y-auto pr-1">
       <section><h3 className="text-xs font-semibold text-slate-900">Default structure for {hour}</h3><p className="mt-1 text-[11px] leading-relaxed text-slate-500">Arrange or remove sections <em>and</em> blocks in the current office, then save it as the default for future {hour} offices. Saving records the section set and order, and which of the blocks below the office kept.</p>

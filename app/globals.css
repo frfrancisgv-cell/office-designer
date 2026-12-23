@@ -838,3 +838,9 @@
 .tc-save:hover:not(:disabled) { background: #334155; }
 .tc-alert { color: #b91c1c; font-size: 12px; }
 .tc-status { color: #15803d; font-size: 12px; }
+
+/* A text in English and Latin side by side. On a phone held upright two columns
+   would be two words wide, so there the second goes under the first. */
+.both-languages { display: grid; grid-template-columns: 1fr 1fr; column-gap: 1.25em; }
+.both-languages > * { min-width: 0; }
+@media screen and (max-width: 480px) { .both-languages { grid-template-columns: 1fr; } }

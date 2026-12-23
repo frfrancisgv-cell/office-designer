@@ -37,3 +37,6 @@ tsconfig.tsbuildinfo
 .next-releases/
 
 *.bak
+
+# The psalter hook's worktree, log and list (scripts/psalter-hook.sh).
+/build-cache/

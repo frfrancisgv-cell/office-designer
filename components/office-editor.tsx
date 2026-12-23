@@ -1,7 +1,7 @@
 'use client';
 import React, { useState, useEffect, useRef } from 'react';
 
-import { OfficeSettings } from '@/lib/types';
+import { fontCss, marginsOf, paperOf } from '@/lib/office-settings';
 import { Check, ChevronDown, ChevronUp, Copy, ExternalLink, FileText, Share2, Trash2, X } from 'lucide-react';
 
 import { BlockEditor, InsertPageBreak } from './BlockEditor';
@@ -10,6 +10,7 @@ import { LeftSidebar } from './LeftSidebar';
 import { RightSidebar } from './RightSidebar';
 import { useOfficeBlocks } from '@/hooks/useOfficeBlocks';
 import { isPsalmRubric, isSuppressedAttribution } from '@/lib/blocks';
+import { useOfficeSettings } from '@/hooks/useOfficeSettings';
 import { useUserPreferences } from '@/hooks/useUserPreferences';
 import { applyUserPreferences } from '@/lib/apply-user-preferences';
 
@@ -22,14 +23,10 @@ export default function OfficeEditor() {
     deleteSection, moveSection, moveBlock, reorderBlock,
   } = useOfficeBlocks();
 
-  const [settings, setSettings] = useState<OfficeSettings>({
-    paperSize: 'HalfLetter',
-    baseFontSize: 12,
-    fontFamily: 'serif',
-    rubricColor: '#C00000',
-    lineSpacing: 'tight',
-  });
-  
+  const { settings, setSettings } = useOfficeSettings();
+  const paper = paperOf(settings);
+  const margins = marginsOf(settings);
+
   const [isLoading, setIsLoading] = useState(false);
   const [preferenceErrors, setPreferenceErrors] = useState<string[]>([]);
   const [isClient, setIsClient] = useState(false);
@@ -321,22 +318,22 @@ export default function OfficeEditor() {
             )}
           </div>
         )}
-        <style dangerouslySetInnerHTML={{ __html: `@media print { @page { size: ${settings.paperSize === 'HalfLetter' ? '5.5in 8.5in' : settings.paperSize === 'Letter' ? '8.5in 11in' : settings.paperSize === 'A5' ? 'A5' : 'A4'}; margin: 15mm; } .page-sheet { width:100%!important;min-height:0!important;padding:0!important;margin:0!important;box-shadow:none!important;border:none!important; } }` }} />
+        <style dangerouslySetInnerHTML={{ __html: `@media print { @page { size: ${paper.printSize}; margin: ${margins.top}in ${margins.outer}in ${margins.bottom}in ${margins.inner}in; } .page-sheet { width:100%!important;min-height:0!important;padding:0!important;margin:0!important;box-shadow:none!important;border:none!important; } }` }} />
         <div className="print:block flex flex-col items-stretch sm:items-center w-full pb-20 sm:pb-32">
           <div
             className="page-sheet bg-white shadow-2xl relative print:w-auto print:min-h-0 print:border-none print:shadow-none print:p-0 print:m-0 transition-all duration-300"
             style={{
-              width: settings.paperSize === 'HalfLetter' ? '5.5in' : settings.paperSize === 'Letter' ? '8.5in' : settings.paperSize === 'A5' ? '148mm' : '210mm',
+              width: paper.widthCss,
               maxWidth: '100%',
               // A floor the office grows past, never a height. aspect-ratio cannot
               // serve here: the sheet is a flex item, so its automatic minimum comes
               // from the ratio rather than from the content, and a long hour spills
               // off the bottom of the paper. The ratio below is for the narrow screens
               // where this fixed height is the wrong shape; globals.css puts it to work.
-              minHeight: settings.paperSize === 'HalfLetter' ? '8.5in' : settings.paperSize === 'Letter' ? '11in' : settings.paperSize === 'A5' ? '210mm' : '297mm',
-              ...({ '--page-ratio': settings.paperSize === 'HalfLetter' ? '154.5%' : settings.paperSize === 'Letter' ? '129.4%' : settings.paperSize === 'A5' ? '141.9%' : '141.4%' } as React.CSSProperties),
+              minHeight: paper.heightCss,
+              ...({ '--page-ratio': `${(paper.heightIn / paper.widthIn * 100).toFixed(1)}%` } as React.CSSProperties),
               padding: '40px',
-              fontFamily: settings.fontFamily === 'serif' ? 'var(--font-serif)' : 'var(--font-sans)',
+              fontFamily: fontCss(settings),
               fontSize: `${settings.baseFontSize}pt`,
               lineHeight: settings.lineSpacing === 'tight' ? '1.15' : settings.lineSpacing === 'normal' ? '1.3' : '1.6',
             }}

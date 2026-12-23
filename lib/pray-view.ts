@@ -26,25 +26,13 @@
  * page box, which is why the geometry below is stated once and read three ways.
  */
 
-import type { OfficeSettings, PaperSize } from './types';
+import type { OfficeSettings } from './types';
+import { paperOf } from './office-settings';
 
 const CSS_PX_PER_IN = 96;
-const MM_PER_IN = 25.4;
 const PT_PER_IN = 72;
 
-/**
- * Physical page boxes: how wide each one is, how it is written as a CSS width,
- * and the `@page size` it prints as.
- */
-export const PAPER_GEOMETRY: Record<PaperSize, { widthIn: number; widthCss: string; printSize: string }> = {
-  Letter: { widthIn: 8.5, widthCss: '8.5in', printSize: '8.5in 11in' },
-  HalfLetter: { widthIn: 5.5, widthCss: '5.5in', printSize: '5.5in 8.5in' },
-  A4: { widthIn: 210 / MM_PER_IN, widthCss: '210mm', printSize: 'A4' },
-  A5: { widthIn: 148 / MM_PER_IN, widthCss: '148mm', printSize: 'A5' },
-};
-
-/** What a booklet with no stated paper is: the half-letter hand missal. */
-export const DEFAULT_PAPER_SIZE: PaperSize = 'HalfLetter';
+export { paperSizeOf, DEFAULT_PAPER_SIZE } from './office-settings';
 export const DEFAULT_BASE_FONT_PT = 12;
 
 /**
@@ -69,25 +57,20 @@ function round(value: number): number {
   return Math.round(value * 10) / 10;
 }
 
-export function paperSizeOf(settings: Pick<OfficeSettings, 'paperSize'> | undefined): PaperSize {
-  const named = settings?.paperSize as PaperSize | undefined;
-  return named && named in PAPER_GEOMETRY ? named : DEFAULT_PAPER_SIZE;
-}
-
-export function basePointSizeOf(settings: Pick<OfficeSettings, 'baseFontSize'> | undefined): number {
+export function basePointSizeOf(settings: Partial<OfficeSettings> | undefined): number {
   const pt = settings?.baseFontSize;
   return typeof pt === 'number' && pt > 0 ? pt : DEFAULT_BASE_FONT_PT;
 }
 
 /** The `@page size` for the paper the booklet was designed against. */
-export function printPageSize(settings: Pick<OfficeSettings, 'paperSize'> | undefined): string {
-  return PAPER_GEOMETRY[paperSizeOf(settings)].printSize;
+export function printPageSize(settings: Partial<OfficeSettings> | undefined): string {
+  return paperOf(settings).printSize;
 }
 
 /** The paper's width as a CSS length, which is how wide its page reads on a
  *  screen at the size the author designed it. */
-export function readingPageWidthCss(settings: Pick<OfficeSettings, 'paperSize'> | undefined): string {
-  return PAPER_GEOMETRY[paperSizeOf(settings)].widthCss;
+export function readingPageWidthCss(settings: Partial<OfficeSettings> | undefined): string {
+  return paperOf(settings).widthCss;
 }
 
 /**
@@ -100,8 +83,8 @@ export function readingPageWidthCss(settings: Pick<OfficeSettings, 'paperSize'> 
  * It is the *page* width and not the text column, because the sheet carries
  * its own padding inside this measure the way paper carries its margins.
  */
-export function readingMeasureEm(settings: Pick<OfficeSettings, 'paperSize' | 'baseFontSize'> | undefined): number {
-  const pagePx = PAPER_GEOMETRY[paperSizeOf(settings)].widthIn * CSS_PX_PER_IN;
+export function readingMeasureEm(settings: Partial<OfficeSettings> | undefined): number {
+  const pagePx = paperOf(settings).widthIn * CSS_PX_PER_IN;
   const fontPx = (basePointSizeOf(settings) / PT_PER_IN) * CSS_PX_PER_IN;
   return round(pagePx / fontPx);
 }
@@ -148,7 +131,7 @@ export function readingFontPx({
 }: {
   rootFontPx?: number;
   scale?: number;
-  settings?: Pick<OfficeSettings, 'baseFontSize'>;
+  settings?: Partial<OfficeSettings>;
 }): number {
   const root = Number.isFinite(rootFontPx) && rootFontPx > 0 ? rootFontPx : 16;
   const designRatio = basePointSizeOf(settings) / DEFAULT_BASE_FONT_PT;

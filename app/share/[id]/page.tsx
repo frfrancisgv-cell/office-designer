@@ -17,6 +17,8 @@
 
 import React, { useCallback, useEffect, useState } from 'react';
 import { Block, OfficeSettings } from '@/lib/types';
+import { fontOf, marginsOf } from '@/lib/office-settings';
+import { stanzasAfterScore } from '@/lib/hymn-options';
 import { isPsalmRubric, isSuppressedAttribution } from '@/lib/blocks';
 import { GabcRenderer, prepareGabcForPrint } from '@/components/GabcRenderer';
 import {
@@ -41,6 +43,15 @@ function BlockView({
   printBaseFontSize: number;
   centerRubric?: boolean;
 }) {
+  const { second } = block;
+  if (second && !block.gabcScore) {
+    const view = (shown: Block) => <BlockView block={{ ...shown, second: undefined }} rubricColor={rubricColor} baseFontSize={baseFontSize} printBaseFontSize={printBaseFontSize} centerRubric={centerRubric} />;
+    const facing = view({ ...block, content: second.content, lang: second.lang });
+    return <div className={second.layout === 'side-by-side' ? 'both-languages' : ''}>
+      <div lang={second.first ? second.lang : undefined}>{second.first ? facing : view(block)}</div>
+      <div lang={second.first ? undefined : second.lang}>{second.first ? view(block) : facing}</div>
+    </div>;
+  }
   const isRubric = block.type === 'rubric' || block.type === 'subheading';
   const style = isRubric || block.type === 'heading' ? { color: rubricColor } : {};
 
@@ -59,9 +70,10 @@ function BlockView({
           {block.gabcScore
             ? <>
                 <GabcRenderer gabc={block.gabcScore} baseFontSize={baseFontSize} printBaseFontSize={printBaseFontSize} />
-                {block.content && block.printTranslation !== false && <p className="text-[0.82em] italic text-center text-gray-600 mt-[0.125em]">{block.content}</p>}
+                {stanzasAfterScore(block) && <p className="whitespace-pre-wrap mt-[0.25em]">{stanzasAfterScore(block)}</p>}
+                {block.content && block.printTranslation !== false && <p className="text-[0.82em] italic text-center text-gray-600 mt-[0.125em] whitespace-pre-wrap">{block.content}</p>}
               </>
-            : <p className="italic text-justify">{block.content}</p>
+            : <p className={`${block.type === 'hymn' ? '' : 'italic text-justify'} whitespace-pre-wrap`}>{block.content}</p>
           }
         </div>
       );
@@ -185,7 +197,8 @@ export default function SharePage({ params }: { params: Promise<{ id: string }> 
 
   const { blocks, settings, title, createdAt } = payload;
   const rubricColor = settings.rubricColor || '#C00000';
-  const fontFamily = settings.fontFamily === 'sans' ? 'sans-serif' : 'Georgia, serif';
+  const fontFamily = fontOf(settings) === 'Inter' ? 'sans-serif' : `"${fontOf(settings)}", Georgia, serif`;
+  const margins = marginsOf(settings);
   const lineHeight = settings.lineSpacing === 'tight' ? '1.2' : settings.lineSpacing === 'relaxed' ? '1.6' : '1.35';
 
   // The size this device reads at, and the size its paper prints at.
@@ -282,7 +295,7 @@ export default function SharePage({ params }: { params: Promise<{ id: string }> 
         @media print {
           .no-print { display: none !important; }
           .pray-sheet { font-size: var(--pray-print-font); max-width: none; }
-          @page { size: ${printPageSize(settings)}; margin: 15mm; }
+          @page { size: ${printPageSize(settings)}; margin: ${margins.top}in ${margins.outer}in ${margins.bottom}in ${margins.inner}in; }
         }
       `}</style>
     </>

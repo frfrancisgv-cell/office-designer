@@ -222,6 +222,25 @@ export function useBlockPointing(
     }
   };
 
+  const handlePhilipThomas = async () => {
+    setIsApplyingTone(true);
+    setPointingError(null);
+    const baseText = block.originalContent || stripPointing(block.content);
+    try {
+      const res = await fetch('/api/psalm-tone', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'philip-thomas', text: baseText, tone: block.psalmTone || '8.' }),
+      });
+      if (!res.ok) { setPointingError(await errorFrom(res, 'Could not point this psalm')); return; }
+      const data = await res.json();
+      updateBlock(block.id, { content: data.result, originalContent: baseText, gabcScore: undefined });
+    } catch (e) {
+      setPointingError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setIsApplyingTone(false);
+    }
+  };
+
   const handleLoadStressedText = async () => {
     if (!block.psalmNumber) return;
     setIsLoadingStress(true);
@@ -333,6 +352,7 @@ export function useBlockPointing(
     handleToneChange,
     handleVariantChange,
     handleApplyTone,
+    handlePhilipThomas,
     handleLoadStressedText,
     handleLoadLatinText,
     handleRestoreIbreviaryText,

@@ -21,7 +21,9 @@ const HOURS = ['lauds', 'vespers', 'compline', 'terce', 'sext', 'none', 'reading
 export async function GET(request: NextRequest) {
   const { searchParams } = new URL(request.url);
   const dateParam = searchParams.get('date') || new Date().toISOString().split('T')[0];
-  const hour = (searchParams.get('hour') || 'vespers').toLowerCase() as OfficeHour;
+  const hourParam = (searchParams.get('hour') || 'vespers').toLowerCase();
+  // The editor's menu calls the Office of Readings «matins».
+  const hour = (hourParam === 'matins' ? 'readings' : hourParam) as OfficeHour;
 
   try {
     const date = new Date(dateParam + 'T00:00:00.000Z');

@@ -1,0 +1,10 @@
+[Unit]
+Description=office-designer: copy, test and release what englishPsalter shares
+
+[Service]
+Type=oneshot
+WorkingDirectory=%h/office-designer
+Environment=PATH=/usr/local/bin:/usr/bin:/bin:%h/.local/bin
+ExecStart=%h/office-designer/scripts/psalter-hook.sh
+TimeoutStartSec=45min
+Nice=10

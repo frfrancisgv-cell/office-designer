@@ -1,4 +1,5 @@
-import { hymnTextAfterScore } from '@/lib/liturgy/hymn-text';
+import fs from 'node:fs';
+import path from 'node:path';
 /**
  * Converts an array of Blocks + OfficeSettings into a LuaLaTeX document string.
  * Also returns a map of { filename -> content } for .gabc files that must be
@@ -14,7 +15,9 @@ import { hymnTextAfterScore } from '@/lib/liturgy/hymn-text';
  *     so gregoriotex never tries to shell out during the lualatex run.
  */
 
-import type { Block, OfficeSettings, PaperSize } from '@/lib/types';
+import type { Block, OfficeSettings } from '@/lib/types';
+import { fontOf, marginsOf, normalizeOfficeSettings, paperOf } from '@/lib/office-settings';
+import { stanzasAfterScore } from '@/lib/hymn-options';
 import { buildGabcFile } from '@/lib/latex/gabc-file';
 import { isPsalmRubric, isSuppressedAttribution } from '@/lib/blocks';
 
@@ -371,14 +374,33 @@ function psalmToLatexStrophes(content: string): string[] {
 // Geometry
 // ---------------------------------------------------------------------------
 
-function geometryOptions(size: PaperSize): string {
-  switch (size) {
-    case 'Letter':     return 'letterpaper, top=1in, bottom=1in, left=1in, right=1in';
-    case 'HalfLetter': return 'paperwidth=5.5in, paperheight=8.5in, top=0.75in, bottom=0.75in, left=0.75in, right=0.6in';
-    case 'A4':         return 'a4paper, top=25mm, bottom=25mm, left=25mm, right=25mm';
-    case 'A5':         return 'a5paper, top=18mm, bottom=18mm, left=18mm, right=15mm';
-    default:           return 'letterpaper, top=1in, bottom=1in, left=1in, right=1in';
+function geometryOptions(settings: OfficeSettings): string {
+  const { widthIn, heightIn } = paperOf(settings);
+  const m = marginsOf(settings);
+  const inches = (n: number) => `${Number(n.toFixed(3))}in`;
+  return `paperwidth=${inches(widthIn)}, paperheight=${inches(heightIn)}, top=${inches(m.top)}, bottom=${inches(m.bottom)}, `
+    + `${settings.twoSide ? 'inner' : 'left'}=${inches(m.inner)}, ${settings.twoSide ? 'outer' : 'right'}=${inches(m.outer)}`;
+}
+
+/** The face's own setup: the Adobe ones are files beside psautier, the others the system's. */
+function fontSetup(settings: OfficeSettings): string {
+  const font = fontOf(settings);
+  // Several faces have no «ǽ», ℣ or ℟: those letters are EB Garamond's.
+  const borrowed = font === 'EB Garamond' ? '' : ', RawFeature={fallback=officeletters}';
+  const setup = borrowed && '\\directlua{luaotfload.add_fallback("officeletters", {"EBGaramond:mode=node;"})}\n';
+  const adobe = { 'Adobe Caslon Pro': ['ACaslonPro', 'Italic', 'Semibold', 'SemiboldItalic'], 'Adobe Jenson Pro': ['AJensonPro', 'It', 'Bold', 'BoldIt'] }[font as string];
+  if (adobe) {
+    const dir = path.join(process.cwd(), 'lypsautierant/psautier/fonts');
+    const [family, italic, bold, boldItalic] = adobe;
+    if (fs.existsSync(path.join(dir, `${family}-Regular.otf`))) {
+      return `${setup}\\setmainfont{${family}}[Path=${dir}/, Extension=.otf, UprightFont=*-Regular, ItalicFont=*-${italic}, BoldFont=*-${bold}, BoldItalicFont=*-${boldItalic}, Ligatures=TeX${borrowed}]`;
+    }
   }
+  return `${setup}\\IfFontExistsTF{${font}}{%
+  \\setmainfont{${font}}[Ligatures=TeX${borrowed}]%
+}{%
+  \\setmainfont{${font === 'Inter' ? 'Latin Modern Sans' : 'Latin Modern Roman'}}[Ligatures=TeX]%
+}`;
 }
 
 // ---------------------------------------------------------------------------
@@ -401,17 +423,23 @@ function nearestBaseFontSize(requested: number): number {
   );
 }
 
-function buildPreamble(settings: OfficeSettings): string {
-  const geo = geometryOptions(settings.paperSize);
-  const fontSize = `${nearestBaseFontSize(settings.baseFontSize)}pt`;
+/** Page numbers at the foot; the office's name at the head of every page after the first. */
+function pageStyle(settings: OfficeSettings, title: string): string {
+  if (!settings.runningHeader) return `\\pagestyle{${settings.showPageNumbers ? 'plain' : 'empty'}}`;
+  const foot = settings.showPageNumbers ? '\\fancyfoot[C]{\\thepage}' : '';
+  return `\\usepackage{fancyhdr}
+\\setlength{\\headheight}{16pt}
+\\fancyhf{}
+\\fancyhead[C]{\\small\\color{rubricred}\\scshape ${escLtx(title)}}
+${foot}
+\\renewcommand{\\headrulewidth}{0pt}
+\\pagestyle{fancy}
+\\AtBeginDocument{\\thispagestyle{${settings.showPageNumbers ? 'plain' : 'empty'}}}`;
+}
 
-  // Match the names the Typography selector shows (LeftSidebar). Both are
-  // installed system-wide here; \IfFontExistsTF below keeps the document
-  // building on a machine where they are not.
-  const mainFont =
-    settings.fontFamily === 'sans' ? 'Inter' : 'EB Garamond';
-  const fallbackFont =
-    settings.fontFamily === 'sans' ? 'Latin Modern Sans' : 'Latin Modern Roman';
+function buildPreamble(settings: OfficeSettings, title: string): string {
+  const geo = geometryOptions(settings);
+  const fontSize = `${nearestBaseFontSize(settings.baseFontSize)}pt`;
 
   // Line-height multiplier only — does NOT affect parskip or paragraph spacing
   const baselineStretch =
@@ -420,7 +448,7 @@ function buildPreamble(settings: OfficeSettings): string {
 
   const rubricHex = settings.rubricColor.replace(/^#/, '');
 
-  return `\\documentclass[${fontSize}, final]{extarticle}
+  return `\\documentclass[${fontSize}, final${settings.twoSide ? ', twoside' : ''}]{extarticle}
 
 % ── Engine ───────────────────────────────────────────────────────────────────
 \\usepackage{fontspec}
@@ -430,11 +458,7 @@ function buildPreamble(settings: OfficeSettings): string {
 \\usepackage[${geo}]{geometry}
 
 % ── Font ─────────────────────────────────────────────────────────────────────
-\\IfFontExistsTF{${mainFont}}{%
-  \\setmainfont{${mainFont}}[Ligatures=TeX]%
-}{%
-  \\setmainfont{${fallbackFont}}[Ligatures=TeX]%
-}
+${fontSetup(settings)}
 
 % ── Line spacing (baseline only — no parskip magic) ──────────────────────────
 \\renewcommand{\\baselinestretch}{${baselineStretch}}
@@ -455,6 +479,7 @@ function buildPreamble(settings: OfficeSettings): string {
 \\usepackage{gregoriotex}
 % Scores are pre-compiled to .gtex before lualatex runs; never shell out.
 \\gresetcompilegabc{never}
+\\grechangestaffsize{${settings.staffSize}}
 % Gregorio compiles <sp>V/</sp> and <sp>R/</sp> to these commands, but does
 % not define their appearance. Keep the liturgical signs—and the responsory
 % star used by OCO—in the document's selected rubric color.
@@ -562,6 +587,10 @@ function buildPreamble(settings: OfficeSettings): string {
 % \\rule{2ex}{.5pt} — a short lengthening stroke after a syllable.
 \\newcommand{\\lypsrule}{\\rule{2ex}{.5pt}}
 
+% ── English and Latin side by side ───────────────────────────────────────────
+\\usepackage{paracol}
+\\setlength{\\columnsep}{12pt}
+
 % ── Office vertical rhythm macros ────────────────────────────────────────────
 % Use these instead of \\smallskip / \\medskip to keep full control.
 \\newcommand{\\officevsm}{\\vspace{3pt}}      % small gap between inline elements
@@ -573,7 +602,7 @@ function buildPreamble(settings: OfficeSettings): string {
 \\newenvironment{psalmverse}{%
   \\par\\officevsm
   \\begin{list}{}{%
-    \\setlength{\\leftmargin}{1.2em}%
+    \\setlength{\\leftmargin}{${settings.verseIndentEm}em}%
     \\setlength{\\rightmargin}{0pt}%
     \\setlength{\\topsep}{0pt}%
     \\setlength{\\partopsep}{0pt}%
@@ -589,7 +618,7 @@ function buildPreamble(settings: OfficeSettings): string {
 }
 
 % ── Misc ─────────────────────────────────────────────────────────────────────
-\\pagestyle{plain}
+${pageStyle(settings, title)}
 \\hyphenpenalty=9999       % avoid hyphenation in short liturgical lines
 \\exhyphenpenalty=9999
 
@@ -643,14 +672,41 @@ function registerImage(
 // Block rendering
 // ---------------------------------------------------------------------------
 
+/** Verses under a score, stanza by stanza: htmlToLatex alone would run the stanzas together. */
+function stanzaLines(text: string): string {
+  return text.split(/\n\s*\n/).map(htmlToLatex).filter(Boolean).join('\\\\[4pt]\n');
+}
+
+/**
+ * A text in both languages: one under the other, or in two columns. Where the
+ * two have as many strophes or paragraphs, each begins level with its fellow.
+ */
+function bothLanguages(blocks: [Block, Block], layout: 'side-by-side' | 'stacked', render: (block: Block) => string): string {
+  if (layout === 'stacked') return blocks.map(render).join('\\officevsm\n');
+  const parts = blocks.map(b => b.content.trim().split(/\n\s*\n/).filter(p => p.trim()));
+  const level = parts[0].length === parts[1].length ? parts[0].length : 1;
+  const column = (side: 0 | 1, row: number) =>
+    `{\\raggedright ${render({ ...blocks[side], content: level > 1 ? parts[side][row] : blocks[side].content })}}`;
+  const rows = Array.from({ length: level }, (_, row) => `${column(0, row)}\\switchcolumn\n${column(1, row)}`);
+  return `\\begin{paracol}{2}\n${rows.join('\\switchcolumn*\n')}\\end{paracol}\n`;
+}
+
 function renderBlock(
   block: Block,
   gabcIndex: { count: number },
   gabcFiles: Record<string, string>,
   imageFiles: Record<string, string>,
   centerRubric = false,
+  showModes = true,
 ): string {
   const out: string[] = [];
+
+  if (block.second && !block.gabcScore && !block.musicDataUri) {
+    const { second, ...own } = block;
+    const render = (b: Block) => renderBlock(b, gabcIndex, gabcFiles, imageFiles, centerRubric, showModes);
+    const facing: Block = { ...own, content: second.content, lang: second.lang };
+    return bothLanguages(second.first ? [facing, own] : [own, facing], second.layout, render);
+  }
 
   // An uploaded score image replaces the engraved GABC score but not the
   // block's own text, matching the editor: BlockEditor renders EditableText,
@@ -660,7 +716,7 @@ function renderBlock(
   // browser print and then vanished from the server PDF.
   if (block.musicDataUri) {
     const withoutImage = { ...block, musicDataUri: undefined, gabcScore: undefined };
-    const body = renderBlock(withoutImage, gabcIndex, gabcFiles, imageFiles, centerRubric);
+    const body = renderBlock(withoutImage, gabcIndex, gabcFiles, imageFiles, centerRubric, showModes);
     const filename = registerImage(block.musicDataUri, gabcIndex.count++, imageFiles);
     const figure = filename
       ? `\\noindent\\includegraphics[width=\\linewidth]{${filename}}\\par`
@@ -696,15 +752,12 @@ function renderBlock(
         const idx = gabcIndex.count++;
         const gabcFilename = `hymn-${idx}.gabc`;
         const title = block.content.split(/[\n<]/)[0].slice(0, 60).replace(/[^a-zA-Z0-9 ]/g, '').trim();
-        gabcFiles[gabcFilename] = buildGabcFile(title || `Hymn ${idx}`, block.gabcScore);
+        gabcFiles[gabcFilename] = buildGabcFile(title || `Hymn ${idx}`, block.gabcScore, showModes);
         out.push(`\\gregorioscore{hymn-${idx}.gtex}`);
-        const completeText = block.fullHymnText || block.gabcCandidates?.find(c => c.gabc === block.gabcScore)?.text;
-        const remaining = completeText ? hymnTextAfterScore(completeText, block.gabcScore) : '';
-        if (remaining) out.push(`\\officevsm\n\\noindent ${htmlToLatex(remaining.replace(/\n/g, '<br>'))}\\par`);
-        if (block.content && block.content !== completeText && block.printTranslation !== false) {
-          // Stanza by stanza: htmlToLatex joins every line it is given.
-          const stanzas = block.content.split(/\n\s*\n/).map(htmlToLatex).filter(Boolean).join('\\\\[4pt]\n');
-          out.push(`\\officevsm\n\\begin{center}\\itshape\\small ${stanzas}\\end{center}\\par`);
+        const remaining = stanzasAfterScore(block);
+        if (remaining) out.push(`\\officevsm\n\\noindent ${stanzaLines(remaining)}\\par`);
+        if (block.content && block.content !== block.fullHymnText && block.printTranslation !== false) {
+          out.push(`\\officevsm\n\\begin{center}\\itshape\\small ${stanzaLines(block.content)}\\end{center}\\par`);
         }
       } else {
         const stanzas = block.content
@@ -734,7 +787,7 @@ function renderBlock(
         const gabcFilename = `psalm-${idx}.gabc`;
         const title = block.content.split(/[\n<]/)[0].slice(0, 60)
           .replace(/[^a-zA-Z0-9 ]/g, '').trim();
-        gabcFiles[gabcFilename] = buildGabcFile(title || `Psalm ${idx}`, block.gabcScore);
+        gabcFiles[gabcFilename] = buildGabcFile(title || `Psalm ${idx}`, block.gabcScore, showModes);
         out.push(`\\gregorioscore{psalm-${idx}.gtex}`);
         out.push('\\officevsm');
         break;
@@ -761,7 +814,7 @@ function renderBlock(
         const gabcFilename = `antiphon-${idx}.gabc`;
         const title = block.content.split(/[\n<]/)[0].slice(0, 60)
           .replace(/[^a-zA-Z0-9 ]/g, '').trim();
-        gabcFiles[gabcFilename] = buildGabcFile(title || `Antiphon ${idx}`, block.gabcScore);
+        gabcFiles[gabcFilename] = buildGabcFile(title || `Antiphon ${idx}`, block.gabcScore, showModes);
         // Reference the pre-compiled .gtex file directly
         out.push(`\\gregorioscore{antiphon-${idx}.gtex}`);
         if (block.content && block.printTranslation !== false) {
@@ -769,7 +822,8 @@ function renderBlock(
         }
       } else {
         const text = htmlToLatex(block.content);
-        out.push(`\\noindent{\\itshape Ant.\\enspace ${text}}\\par`);
+        // The office's own antiphons are labelled already («Ant. 1.»).
+        out.push(`\\noindent{\\itshape ${/^\s*Ant\./.test(text) ? '' : 'Ant.\\enspace '}${text}}\\par`);
       }
       out.push('\\officevsm');
       break;
@@ -790,12 +844,14 @@ function renderBlock(
 // Main entry point
 // ---------------------------------------------------------------------------
 
-export function buildLatexDocument(blocks: Block[], settings: OfficeSettings): RenderedDocument {
+export function buildLatexDocument(blocks: Block[], given: OfficeSettings): RenderedDocument {
+  const settings = normalizeOfficeSettings(given);
+  const title = blocks.find(b => b.type === 'heading')?.content.replace(/<[^>]*>/g, '').trim() ?? '';
   const gabcFiles: Record<string, string> = {};
   const imageFiles: Record<string, string> = {};
   const gabcIndex = { count: 0 };
 
-  const preamble = buildPreamble(settings);
+  const preamble = buildPreamble(settings, title);
 
   const bodyParts: string[] = [];
   for (let i = 0; i < blocks.length; i++) {
@@ -803,7 +859,7 @@ export function buildLatexDocument(blocks: Block[], settings: OfficeSettings): R
     // belong to already carries a GABC score. Shared with the preview so the
     // two cannot diverge — see lib/blocks.ts.
     if (isSuppressedAttribution(blocks, i)) continue;
-    bodyParts.push(renderBlock(blocks[i], gabcIndex, gabcFiles, imageFiles, isPsalmRubric(blocks, i)));
+    bodyParts.push(renderBlock(blocks[i], gabcIndex, gabcFiles, imageFiles, isPsalmRubric(blocks, i), settings.showModes));
   }
 
   const texContent = preamble + '\n' + bodyParts.join('\n') + '\n\\end{document}\n';

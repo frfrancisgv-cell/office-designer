@@ -131,15 +131,18 @@ machinery. The app never reads it, so clone it only if you need those:
 ## Using it
 
 1. **Choose the day.** Date, hour (Matins through Compline) and language in the
-   left sidebar. Offline generation does not accept Matins yet — see
-   [Status](#status).
+   left sidebar.
 2. **Fill the booklet.** *Grab from iBreviary* scrapes the day's office —
    English, Latin, Italian, French or Spanish — and enriches it with chant. Or
    *Generate Office (Offline)* builds it from local data with no network at all.
    Where iBreviary offers alternatives for the day, an **Occasion** dropdown
    appears; changing it re-fetches.
-3. **Set the page.** Paper size (Half Letter and A5 are the booklet sizes),
-   line spacing, base font size, EB Garamond or Inter.
+3. **Set the page.** In the *Page* menu: paper (or a custom size), margins,
+   typeface, text and chant size, line spacing, the color of the rubrics, page
+   numbers and a running head. It is kept in the browser. *Settings* holds how
+   offices are made: English and Latin together, which chant has its notes, the
+   hymn's English (plain, rhymed, or sung under the notes), the psalm tones and
+   their endings, and the pointing. It applies to the next office loaded.
 4. **Edit.** Click any block to edit its text in place. The right sidebar is the
    document outline: click to jump, drag to reorder, change a block's type from
    its dropdown, collapse a whole section, or move and delete a section at once.
@@ -305,17 +308,26 @@ what is publishable, not by what is coded.
 - **Still gaps** — a solemnity or feast takes only what its own office prints:
   what it would take from a Common (and the proper psalmody of some
   solemnities at Vespers and the Office of Readings) is still a named gap.
-- **Shared code** — the modules listed in englishPsalter's
-  `scripts/office-designer-shared.txt` are edited there; its hook copies a
-  changed one here, runs the unit tests, commits and releases. Edit them here
-  and the next copy is refused until the two agree.
+- **In step with englishPsalter** — what it commits is here a few minutes
+  later. `office-designer-psalter.path` (systemd, user; `scripts/systemd/`)
+  starts [scripts/psalter-hook.sh](scripts/psalter-hook.sh) when that
+  repository's HEAD moves. It copies every shared file that differs (its own
+  `scripts/office-designer-shared.txt` and our
+  [scripts/psalter-shared.txt](scripts/psalter-shared.txt)) into a worktree of
+  its own, tests them there, and only then commits to `main` and releases; one
+  that fails is left as it was and tried again at the next commit. Edit those
+  files in englishPsalter, never here. `npm run sync:psalter -- --check` says
+  what differs now; the log is `build-cache/psalter-hook.log`.
+- **New settings in englishPsalter** cannot be copied: they are built here. The
+  hook compares its `PsalterBookSettings` with
+  [lib/psalter-settings-map.json](lib/psalter-settings-map.json), which says
+  where each setting is found here or why it has no place in a booklet, and
+  lists what is new, or changed in a function kept by hand (`lib/latex/gabc-file.ts`,
+  `lib/psalm-tones/philip-thomas/point-text.ts`). `npm run psalter:todo` prints the
+  list. When one is built, run `npm run psalter:settings -- --accept` and fill in its `here`.
 - **Releases** — `npm run release` builds into `.next-releases/<time>`, points
   `.next-releases/live` at it and restarts; the server runs `live` (pm2 sets
   `OFFICE_NEXT_DIST_DIR`). A plain `next build` changes nothing that is served.
-- **Known bug** — the left sidebar's *Matins / Readings* option sends
-  `hour=matins`, which `/api/liturgy` rejects (`unsupported hour: matins`); the
-  hour it accepts is `readings`. Offline Matins therefore errors from the UI
-  today. iBreviary handles that hour fine.
 - **Not built, deliberately** — psalm prayers and intercessions.
 - **Sharing** exists as an API and a read-only page but has no button in the
   editor yet.

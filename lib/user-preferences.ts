@@ -1,6 +1,6 @@
 import type {
-  Block, ChantedOrdinaryPreference, IbreviarySection, OfficeBlockVisibility, OfficeStructureTemplate,
-  OverrideEngine, PointingFamily, PsalmToneOverride, UserPreferences,
+  Block, ChantPreference, ChantedOrdinaryPreference, IbreviarySection, OfficeBlockVisibility, OfficeStructureTemplate,
+  OverrideEngine, PointingFamily, PsalmToneOverride, SecondLanguagePreference, UserPreferences,
 } from './types';
 import { PSALM_TONES, getVariants } from './psalm-tones/tone-data';
 
@@ -27,6 +27,10 @@ export const BLOCK_VISIBILITY_LABELS: Record<keyof OfficeBlockVisibility, string
   repeatedAntiphons: 'Repeated antiphons',
 };
 
+function everySection(): Record<IbreviarySection, boolean> {
+  return Object.fromEntries(Object.keys(IBREVIARY_SECTION_LABELS).map(key => [key, true])) as Record<IbreviarySection, boolean>;
+}
+
 export const DEFAULT_USER_PREFERENCES: UserPreferences = {
   version: 1,
   defaultLanguage: 'en',
@@ -38,9 +42,15 @@ export const DEFAULT_USER_PREFERENCES: UserPreferences = {
   // The ferial settings, which is what an ordinary weekday asks for; each part
   // is turned off by clearing its select.
   chantedOrdinary: { introduction: '4121', lordsPrayer: '8161', dismissal: '15741' },
-  ibreviarySections: Object.fromEntries(
-    Object.keys(IBREVIARY_SECTION_LABELS).map(key => [key, true]),
-  ) as Record<IbreviarySection, boolean>,
+  chant: {
+    scores: 'all', hymnEnglish: 'read', hymnStanzas: 'full',
+    toneSource: 'antiphon', fixedTone: '8.', fixedVariant: 'G',
+    oneEndingPerMode: false,
+    endingPerMode: { '1': '1D', '2': '2D', '3': '3a', '4': '4E', '5': '5a', '6': '6F', '7': '7d', '8': '8G' },
+    gloriaPatri: true,
+  },
+  secondLanguage: { layout: 'none', order: 'en-la', sections: everySection() },
+  ibreviarySections: everySection(),
   blockVisibility: { metadata: true, rubrics: true, psalmPrayers: true, repeatedAntiphons: true },
   psalmToneOverrides: {},
   structureTemplates: {},
@@ -60,7 +70,46 @@ export function normalizeUserPreferences(value: unknown): UserPreferences {
     blockVisibility: { ...DEFAULT_USER_PREFERENCES.blockVisibility, ...(raw.blockVisibility || {}) },
     psalmToneOverrides: normalizePsalmToneOverrides(raw.psalmToneOverrides),
     chantedOrdinary: normalizeChantedOrdinary(raw.chantedOrdinary),
+    chant: normalizeChant(raw.chant),
+    secondLanguage: normalizeSecondLanguage(raw.secondLanguage),
     structureTemplates: normalizeStructureTemplates(raw.structureTemplates),
+  };
+}
+
+function oneOf<T extends string>(value: unknown, known: readonly T[], fallback: T): T {
+  return known.includes(value as T) ? value as T : fallback;
+}
+
+function normalizeChant(raw: unknown): ChantPreference {
+  const stored = (raw && typeof raw === 'object' ? raw : {}) as Partial<ChantPreference>;
+  const base = DEFAULT_USER_PREFERENCES.chant;
+  const fixedTone = stored.fixedTone && PSALM_TONES[stored.fixedTone] ? stored.fixedTone : base.fixedTone;
+  const variants = getVariants(fixedTone);
+  const wanted = stored.fixedVariant ?? base.fixedVariant;
+  const endings = Object.fromEntries(Object.entries(base.endingPerMode).map(([mode, own]) => {
+    const ending = stored.endingPerMode?.[mode];
+    return [mode, typeof ending === 'string' && ending.startsWith(mode) ? ending : own];
+  }));
+  return {
+    scores: oneOf(stored.scores, ['all', 'antiphons-only', 'text-only'], base.scores),
+    hymnEnglish: oneOf(stored.hymnEnglish, ['read', 'rhymed', 'sung'], base.hymnEnglish),
+    hymnStanzas: oneOf(stored.hymnStanzas, ['full', 'first-verse'], base.hymnStanzas),
+    toneSource: oneOf(stored.toneSource, ['antiphon', 'fixed'], base.toneSource),
+    fixedTone,
+    fixedVariant: variants.includes(wanted) ? wanted : variants[0] ?? '',
+    oneEndingPerMode: stored.oneEndingPerMode === true,
+    endingPerMode: endings,
+    gloriaPatri: stored.gloriaPatri !== false,
+  };
+}
+
+function normalizeSecondLanguage(raw: unknown): SecondLanguagePreference {
+  const stored = (raw && typeof raw === 'object' ? raw : {}) as Partial<SecondLanguagePreference>;
+  const base = DEFAULT_USER_PREFERENCES.secondLanguage;
+  return {
+    layout: oneOf(stored.layout, ['none', 'side-by-side', 'stacked'], base.layout),
+    order: oneOf(stored.order, ['en-la', 'la-en'], base.order),
+    sections: { ...base.sections, ...(stored.sections || {}) },
   };
 }
 

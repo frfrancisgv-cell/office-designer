@@ -14,6 +14,18 @@ export type BlockType =
 /** A hymn's rhymed English, verse by verse, and its score with those words under the notes. */
 export interface HymnEnglish { text: string; score?: string }
 
+/** `read`, a plain translation; `rhymed`, the rhymed one; `sung`, that one under the notes. */
+export type HymnEnglishMode = 'read' | 'rhymed' | 'sung';
+
+/** A block's text in the office's other language. */
+export interface SecondText {
+  content: string;
+  lang: 'en' | 'la';
+  layout: 'side-by-side' | 'stacked';
+  /** It stands at the left, or above, rather than after. */
+  first?: boolean;
+}
+
 /** A single GABC candidate from OCO / gregobase for user selection */
 export interface GabcCandidate {
   incipit: string;
@@ -35,6 +47,11 @@ export interface Block {
   fullHymnText?: string;
   /** The rhymed English of the hymn whose score this is. */
   hymnEnglish?: HymnEnglish;
+  /** Which of its Englishes the hymn is in, and what it was before (`setHymnEnglish`). */
+  hymnEnglishMode?: HymnEnglishMode;
+  hymnPlain?: { content: string; gabcScore?: string; fullHymnText?: string; printTranslation?: boolean };
+  /** The same text in the office's other language, beside or under it. */
+  second?: SecondText;
   id: string;
   type: BlockType;
   content: string;
@@ -101,18 +118,42 @@ export interface Block {
 
 
 
-export type PaperSize = 'Letter' | 'HalfLetter' | 'A4' | 'A5';
+export type PaperSize = 'Letter' | 'HalfLetter' | 'Trade6x9' | 'RoyalOctavo' | 'A4' | 'A5' | 'Custom';
 
+export type BookFont =
+  | 'EB Garamond' | 'Adobe Caslon Pro' | 'Adobe Jenson Pro' | 'Charis SIL'
+  | 'Berenis ADF Pro' | 'Latin Modern Roman' | 'Inter';
+
+export interface OfficeMargins { top: number; bottom: number; inner: number; outer: number }
+
+/** Read through lib/office-settings.ts: an office shared earlier lacks what was added since. */
 export interface OfficeSettings {
   paperSize: PaperSize;
+  /** The page of a `Custom` paper. */
+  paperWidthIn?: number;
+  paperHeightIn?: number;
+  /** Unset: the paper's own margins. */
+  marginsIn?: OfficeMargins;
+  /** Inner and outer margins change sides from page to page, as in a bound book. */
+  twoSide?: boolean;
   baseFontSize: number;
-  fontFamily: 'serif' | 'sans';
-  rubricColor: string; 
+  /** `serif` and `sans` are how offices shared before 2027 name EB Garamond and Inter. */
+  fontFamily: BookFont | 'serif' | 'sans';
+  rubricColor: string;
   lineSpacing: 'tight' | 'normal' | 'relaxed';
+  /** The chant's size in the PDF, in Gregorio's own measure. */
+  staffSize?: number;
+  /** The mode over a score's initial. */
+  showModes?: boolean;
+  showPageNumbers?: boolean;
+  /** The office's name at the head of each page after the first. */
+  runningHeader?: boolean;
+  /** How far psalms and unscored hymns stand in from the margin. */
+  verseIndentEm?: number;
 }
 
 export type OfficeLanguage = 'en' | 'la' | 'it' | 'fr' | 'es';
-export type PointingEngine = 'gregorian' | 'lypsautierant' | 'simple' | 'none';
+export type PointingEngine = 'gregorian' | 'lypsautierant' | 'philip-thomas' | 'simple' | 'none';
 export type PointingSystem = 'auto' | 'english' | 'gregorian' | 'modes' | 'french';
 
 export type PsalmLanguage = 'office' | 'en' | 'la';
@@ -217,6 +258,33 @@ export interface ChantedOrdinaryPreference {
   dismissal: string;
 }
 
+/** How the chant is printed and what the psalms are sung to. */
+export interface ChantPreference {
+  /** Which chant has its notes: all, the antiphons' alone, or none. */
+  scores: 'all' | 'antiphons-only' | 'text-only';
+  /** An English office's hymn: a plain translation, or the rhymed one, printed or under the notes. */
+  hymnEnglish: HymnEnglishMode;
+  /** Notes for every stanza, or for the first with the rest as text. */
+  hymnStanzas: 'full' | 'first-verse';
+  /** Each psalm to its antiphon's tone, or all to one. */
+  toneSource: 'antiphon' | 'fixed';
+  fixedTone: string;
+  fixedVariant: string;
+  /** Sing every psalm of a mode to one ending, whatever its antiphon asks. */
+  oneEndingPerMode: boolean;
+  /** By mode, `1` to `8`: `8G`, `4E`. */
+  endingPerMode: Record<string, string>;
+  gloriaPatri: boolean;
+}
+
+/** An office in both English and Latin. */
+export interface SecondLanguagePreference {
+  layout: 'none' | SecondText['layout'];
+  /** Which stands at the left, or above. */
+  order: 'en-la' | 'la-en';
+  sections: Record<IbreviarySection, boolean>;
+}
+
 /** Browser-local defaults used when a new office is loaded or generated. */
 export interface UserPreferences {
   version: 1;
@@ -231,6 +299,8 @@ export interface UserPreferences {
    */
   sundayCollectOnFerials: boolean;
   chantedOrdinary: ChantedOrdinaryPreference;
+  chant: ChantPreference;
+  secondLanguage: SecondLanguagePreference;
   ibreviarySections: Record<IbreviarySection, boolean>;
   /**
    * Per-tone overrides, keyed by `psalmToneOverrideKey(tone, variant)` — the

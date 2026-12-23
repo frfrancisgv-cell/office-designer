@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { PSALM_TONES } from '@/lib/psalm-tones/tone-data';
 import { pointPsalm, NO_FORMULA_PREFIX } from '@/lib/psalm-tones/psalm-tone-engine';
 import { applyPsalmTone } from '@/lib/psalm-tones/psalmtone-wrapper';
+import { philipThomasToneFromMode, pointEnglishPhilipThomas } from '@/lib/psalm-tones/philip-thomas/point-text';
 import { firstVerseText } from '@/lib/psalm-tones/first-verse';
 
 /**
@@ -13,6 +14,8 @@ import { firstVerseText } from '@/lib/psalm-tones/first-verse';
  * Body (JSON):
  *   { action: 'point', text: string, tone: string, variant: string, lang?: 'en'|'la', solemn?: boolean }
  *     → point psalm text using the tone engine; returns { result: string } (HTML)
+ *   { action: 'philip-thomas', text: string, tone: string }
+ *     → an English psalm in Br. Philip-Thomas's tone for that mode; { result: string } (HTML)
  */
 export async function POST(request: NextRequest): Promise<NextResponse> {
   let body: Record<string, string | boolean>;
@@ -23,6 +26,12 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
   }
 
   const { action } = body;
+
+  if (action === 'philip-thomas') {
+    const tone = philipThomasToneFromMode(String(body.tone ?? ''));
+    if (!body.text || !tone) return NextResponse.json({ error: 'text and a mode Br. Philip-Thomas has a tone for are required' }, { status: 400 });
+    return NextResponse.json({ result: pointEnglishPhilipThomas(String(body.text), tone) });
+  }
 
   if (action === 'point') {
     const { text, tone, variant = '', customMediant, customTermination, lang = 'en', solemn } = body as Record<string, string | boolean>;

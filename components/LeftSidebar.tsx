@@ -1,8 +1,9 @@
 'use client';
 
 import React from 'react';
-import { Block, PaperSize, OfficeSettings, BlockType, OfficeLanguage, UserPreferences } from '@/lib/types';
+import { Block, OfficeSettings, BlockType, OfficeLanguage, UserPreferences } from '@/lib/types';
 import { ChevronDown, Download, FileDown, Music4, Printer, Settings2, Share2, Zap } from 'lucide-react';
+import { PageMenu } from './PageMenu';
 import { SettingsMenu } from './SettingsMenu';
 
 interface LeftSidebarProps {
@@ -50,7 +51,8 @@ export function LeftSidebar({
   const [openMenu, setOpenMenu] = React.useState<string | null>(null);
   const menu = (label: string) => ({
     isOpen: openMenu === label,
-    onToggle: (isOpen: boolean) => setOpenMenu(isOpen ? label : null),
+    // The menu closing because another opened says so after the other has: it may only close itself.
+    onToggle: (isOpen: boolean) => setOpenMenu(open => isOpen ? label : open === label ? null : open),
   });
 
   React.useEffect(() => {
@@ -93,18 +95,7 @@ export function LeftSidebar({
         </div>
       </Menu>
       <Menu label="Page" {...menu('Page')}>
-        <div className="space-y-3">
-          <label className={labelClass}>Paper size
-            <select value={settings.paperSize} onChange={e => setSettings({ ...settings, paperSize: e.target.value as PaperSize })} className={fieldClass}>
-              <option value="Letter">US Letter</option><option value="HalfLetter">Half Letter booklet</option><option value="A4">A4</option><option value="A5">A5 booklet</option>
-            </select>
-          </label>
-          <div className="grid grid-cols-2 gap-3">
-            <label className={labelClass}>Text size<select value={settings.baseFontSize} onChange={e => setSettings({ ...settings, baseFontSize: Number(e.target.value) })} className={fieldClass}>{[8, 9, 10, 11, 12, 14, 17, 20].map(n => <option key={n} value={n}>{n} pt</option>)}</select></label>
-            <label className={labelClass}>Type<select value={settings.fontFamily} onChange={e => setSettings({ ...settings, fontFamily: e.target.value as 'serif' | 'sans' })} className={fieldClass}><option value="serif">Book serif</option><option value="sans">Modern sans</option></select></label>
-          </div>
-          <label className={labelClass}>Line spacing<select value={settings.lineSpacing} onChange={e => setSettings({ ...settings, lineSpacing: e.target.value as OfficeSettings['lineSpacing'] })} className={fieldClass}><option value="tight">Tight</option><option value="normal">Normal</option><option value="relaxed">Relaxed</option></select></label>
-        </div>
+        <PageMenu settings={settings} setSettings={setSettings} />
       </Menu>
       <Menu label="Settings" wide {...menu('Settings')}>
         <SettingsMenu preferences={preferences} onChange={setPreferences} onReset={resetPreferences} blocks={blocks} hour={selectedHour} />

@@ -8,6 +8,8 @@ import {
   applyStructureTemplate, filterIBreviarySections, filterOfficeBlocks, isGospelCanticle,
   psalmToneOverrideFor, sectionForHeading,
 } from './user-preferences';
+import { applyChantOptions } from './chant-options';
+import { pairSecondLanguage, secondUnderChant } from './second-language';
 import { applyChantedOrdinary, ORDINARY_PART_LABELS } from './chanted-ordinary';
 import { stripPointing } from './psalm-tones/strip';
 import { firstVerseRange } from './psalm-tones/first-verse';
@@ -97,7 +99,7 @@ function splitFirstVerse(block: Block, pointed: string, gabcScore: string, baseT
  * simple mediant.
  */
 async function pointGregorian(
-  block: Block, profile: PsalmPointingPreference, override?: PsalmToneOverride,
+  block: Block, profile: PsalmPointingPreference, override?: PsalmToneOverride, withScore = true,
 ): Promise<Block[]> {
   const tone = override?.tone || block.psalmTone || '8.';
   const validVariants = getVariants(tone);
@@ -113,7 +115,19 @@ async function pointGregorian(
   const data = await response.json();
   if (!data.result) throw new Error('The Gregorian pointing service returned no text.');
   const pointed = { ...block, originalContent, psalmTone: tone, psalmVariant: variant, solemnTone: solemn };
-  return splitFirstVerse(pointed, data.result, String(data.gabcScore || ''), originalContent);
+  return splitFirstVerse(pointed, data.result, withScore ? String(data.gabcScore || '') : '', originalContent);
+}
+
+/** Br. Philip-Thomas's pointing: accents bold, the syllables before them italic. English only. */
+async function pointPhilipThomasTone(block: Block): Promise<Block> {
+  const originalContent = block.originalContent || stripPointing(block.content);
+  const response = await fetch('/api/psalm-tone', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ action: 'philip-thomas', text: originalContent, tone: block.psalmTone || '8.' }),
+  });
+  if (!response.ok) throw new Error(await responseError(response));
+  const data = await response.json();
+  return { ...block, content: String(data.result), originalContent, gabcScore: undefined };
 }
 
 async function pointLypsautierant(
@@ -309,14 +323,41 @@ export interface AppliedPreferences {
   errors: string[];
 }
 
+/** The office's other language beside it, where the preferences ask for both. */
+async function withSecondLanguage(
+  blocks: Block[], preferences: UserPreferences, source: LoadSource, hour: string | undefined,
+  lang: string, date: string | undefined, errors: string[],
+): Promise<Block[]> {
+  const chosen = preferences.secondLanguage;
+  if (chosen.layout === 'none' || !hour || !date) return blocks;
+  if (source !== 'generated' || (lang !== 'en' && lang !== 'la')) {
+    errors.push('English and Latin together are only for an office made with Generate, in English or Latin. This one is in one language.');
+    return blocks;
+  }
+  const other = lang === 'en' ? 'la' : 'en';
+  try {
+    const response = await fetch(`/api/liturgy?${new URLSearchParams({ date, hour, lang: other }).toString()}`);
+    if (!response.ok) throw new Error(await responseError(response));
+    const data = await response.json();
+    const result = pairSecondLanguage(blocks, (data.blocks ?? []) as Block[], other, chosen);
+    if (result.unpaired) errors.push(`${result.unpaired} text${result.unpaired === 1 ? ' has' : 's have'} no counterpart in ${other === 'la' ? 'Latin' : 'English'} at the same place, and ${result.unpaired === 1 ? 'is' : 'are'} in one language.`);
+    return result.blocks;
+  } catch (error) {
+    errors.push(`The ${other === 'la' ? 'Latin' : 'English'} office could not be read: ${error instanceof Error ? error.message : String(error)}`);
+    return blocks;
+  }
+}
+
 /** Apply browser preferences after either office source has produced blocks. */
 export async function applyUserPreferences(
-  input: Block[], preferences: UserPreferences, _source: LoadSource, hour?: string,
+  input: Block[], preferences: UserPreferences, source: LoadSource, hour?: string,
   officeLanguage: UserPreferences['defaultLanguage'] = preferences.defaultLanguage,
   date?: string,
 ): Promise<AppliedPreferences> {
+  const errors: string[] = [];
+  const paired = await withSecondLanguage(input, preferences, source, hour, officeLanguage, date, errors);
   const template = hour ? preferences.structureTemplates[hour] : undefined;
-  const included = filterIBreviarySections(input, preferences.ibreviarySections);
+  const included = filterIBreviarySections(paired, preferences.ibreviarySections);
   const structured = applyStructureTemplate(included, template);
   // The hour's saved structure carries its own block-level switches, read off
   // the office the user arranged; where it has none the general ones stand.
@@ -327,8 +368,6 @@ export async function applyUserPreferences(
       ? { printTranslation: preferences.showTranslations } : {}),
   }));
   if (preferences.selectProperGospelAntiphon) prepared = propagateTones(selectProperGospelAntiphons(prepared));
-
-  const errors: string[] = [];
 
   // ── The ordinary: the day's collect and the three sung parts ──────────────
   // Both read from the server and neither depends on the other, so they go out
@@ -369,6 +408,9 @@ export async function applyUserPreferences(
     }
   }
 
+  const { chant } = preferences;
+  prepared = secondUnderChant(applyChantOptions(prepared, chant, officeLanguage), officeLanguage);
+
   // What each psalm will be pointed by, decided once: the accent corrections
   // and the created-tone library are each fetched only if something needs
   // them, and an override can put a tone in play that the general defaults
@@ -396,29 +438,46 @@ export async function applyUserPreferences(
     }
   }
 
+  /** One psalm in one language, by the engine its tone or its profile names. */
+  const point = async (block: Block, profile: PsalmPointingPreference, language: UserPreferences['defaultLanguage']): Promise<Block[]> => {
+    const { engine, override } = engines.get(block.id) ?? { engine: profile.engine };
+    // The language stays the profile's: an override names a tone, not a
+    // psalter, and the psalm is still sung in the office's own language.
+    const localized = await loadPreferredText(block, profile, language);
+    if (engine === 'none') return [localized];
+    if (engine === 'philip-thomas' && localized.lang !== 'la') return [await pointPhilipThomasTone(localized)];
+    if (engine === 'gregorian' || engine === 'philip-thomas') {
+      return await pointGregorian(localized, profile, override, chant.scores === 'all' && !block.second && engine === 'gregorian');
+    }
+    if (engine === 'lypsautierant') return [await pointLypsautierant(localized, profile, corrections, override)];
+    if (engine === 'created') {
+      const tone = override?.createdToneId ? createdTones.get(override.createdToneId) : undefined;
+      if (!tone) {
+        // Deliberately not "was deleted": the library may simply have
+        // failed to load, and that failure is already reported above.
+        const name = override?.createdToneName ? `"${override.createdToneName}"` : 'the tone it names';
+        throw new Error(`the override for this tone could not be sung — ${name} is not in the saved tone library.`);
+      }
+      return [await pointCreatedTone(localized, tone)];
+    }
+    const originalContent = localized.originalContent || stripPointing(localized.content);
+    return [{ ...localized, originalContent, content: autoPointPsalm(originalContent, profile.simplePreparations), gabcScore: undefined }];
+  };
+
   const pointed = await Promise.all(prepared.map(async (block): Promise<Block[]> => {
     if (block.type !== 'psalm' || block.gabcScore) return [block];
-    const profile = isGospelCanticle(block) ? preferences.gospelCanticles : preferences.psalms;
-    const { engine, override } = engines.get(block.id) ?? { engine: profile.engine };
+    const chosen = isGospelCanticle(block) ? preferences.gospelCanticles : preferences.psalms;
+    // A psalm in both languages has each already: neither is to be replaced.
+    const profile = block.second ? { ...chosen, language: 'office' as const } : chosen;
     try {
-      // The language stays the profile's: an override names a tone, not a
-      // psalter, and the psalm is still sung in the office's own language.
-      const localized = await loadPreferredText(block, profile, officeLanguage);
-      if (engine === 'none') return [localized];
-      if (engine === 'gregorian') return await pointGregorian(localized, profile, override);
-      if (engine === 'lypsautierant') return [await pointLypsautierant(localized, profile, corrections, override)];
-      if (engine === 'created') {
-        const tone = override?.createdToneId ? createdTones.get(override.createdToneId) : undefined;
-        if (!tone) {
-          // Deliberately not "was deleted": the library may simply have
-          // failed to load, and that failure is already reported above.
-          const name = override?.createdToneName ? `"${override.createdToneName}"` : 'the tone it names';
-          throw new Error(`the override for this tone could not be sung — ${name} is not in the saved tone library.`);
-        }
-        return [await pointCreatedTone(localized, tone)];
-      }
-      const originalContent = localized.originalContent || stripPointing(localized.content);
-      return [{ ...localized, originalContent, content: autoPointPsalm(originalContent, profile.simplePreparations), gabcScore: undefined }];
+      const result = await point(block, profile, officeLanguage);
+      const { second } = block;
+      if (!second) return result;
+      const [facing] = await point({
+        ...block, content: second.content, originalContent: undefined, lang: second.lang,
+        second: { ...second }, lypsautierantAccents: undefined, lypsautierantAccentsDerived: undefined,
+      }, profile, second.lang);
+      return [{ ...result[0], second: { ...second, content: facing.content } }];
     } catch (error) {
       errors.push(`${block.psalmNumber || 'Psalm'}: ${error instanceof Error ? error.message : String(error)}`);
       return [block];

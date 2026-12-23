@@ -26,7 +26,9 @@ import type { Block } from '@/lib/types';
 export async function GET(request: NextRequest) {
   const { searchParams } = new URL(request.url);
   const dateParam = searchParams.get('date') || new Date().toISOString().split('T')[0];
-  const hour = (searchParams.get('hour') || 'vespers').toLowerCase() as OfficeHour;
+  const hourParam = (searchParams.get('hour') || 'vespers').toLowerCase();
+  // The editor's menu calls the Office of Readings «matins».
+  const hour = (hourParam === 'matins' ? 'readings' : hourParam) as OfficeHour;
   const lang = (searchParams.get('lang') || 'en') as 'en' | 'la';
   const collection = (searchParams.get('collection') || 'grail') as 'grail' | 'abbey';
   const daytimePsalmody = searchParams.get('daytimePsalmody') === 'complementary'

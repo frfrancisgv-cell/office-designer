@@ -17,6 +17,8 @@
     "clean": "next clean",
     "build:english-stress": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --import ./scripts/test-register.mjs scripts/build-english-stress.mjs",
     "sync:psalter": "./scripts/sync-from-psalter.sh",
+    "psalter:settings": "node scripts/psalter-settings.mjs",
+    "psalter:todo": "cat build-cache/psalter-to-build.txt",
     "release": "./scripts/release.sh"
   },
   "dependencies": {

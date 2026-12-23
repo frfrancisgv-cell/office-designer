@@ -1,0 +1,210 @@
+{
+  "paperSize": {
+    "type": "'HalfLetter' | 'A5' | 'Trade6x9' | 'RoyalOctavo' | 'Letter' | 'A4' | 'Custom'",
+    "here": "Page menu: Paper size"
+  },
+  "paperWidthIn": {
+    "type": "number",
+    "here": "Page menu: Custom paper"
+  },
+  "paperHeightIn": {
+    "type": "number",
+    "here": "Page menu: Custom paper"
+  },
+  "twoSide": {
+    "type": "boolean",
+    "here": "Page menu: Two-sided"
+  },
+  "marginsIn": {
+    "type": "{ top: number; bottom: number; inner: number; outer: number }",
+    "here": "Page menu: Margins"
+  },
+  "showRunningHeaders": {
+    "type": "boolean",
+    "here": "Page menu: Name of the office at the head of each page"
+  },
+  "runningHeaderRule": {
+    "type": "boolean",
+    "here": "Not here: the running head has no rule under it."
+  },
+  "runningHeaderColor": {
+    "type": "'black' | 'rubric'",
+    "here": "Not here: the running head is in the color of the rubrics."
+  },
+  "showPageNumbers": {
+    "type": "boolean",
+    "here": "Page menu: Page numbers"
+  },
+  "includeTitlePage": {
+    "type": "boolean",
+    "here": "Not here: it belongs to a whole book, and this app makes a booklet of one office."
+  },
+  "includeTableOfContents": {
+    "type": "boolean",
+    "here": "Not here: it belongs to a whole book, and this app makes a booklet of one office."
+  },
+  "partOrder": {
+    "type": "'liturgia-horarum' | 'seasons-first'",
+    "here": "Not here: it belongs to a whole book, and this app makes a booklet of one office."
+  },
+  "bookTitle": {
+    "type": "string",
+    "here": "Not here: it belongs to a whole book, and this app makes a booklet of one office."
+  },
+  "bookSubtitle": {
+    "type": "string",
+    "here": "Not here: it belongs to a whole book, and this app makes a booklet of one office."
+  },
+  "fontFamily": {
+    "type": "'EB Garamond' | 'Adobe Caslon Pro' | 'Adobe Jenson Pro' | 'Charis SIL' | 'Berenis ADF Pro' | 'Inter' | 'Latin Modern Roman'",
+    "here": "Page menu: Typeface"
+  },
+  "baseFontSizePt": {
+    "type": "number",
+    "here": "Page menu: Text size"
+  },
+  "lineSpread": {
+    "type": "number",
+    "here": "Page menu: Line spacing (three steps)"
+  },
+  "rubricColorHex": {
+    "type": "string",
+    "here": "Page menu: Color of rubrics"
+  },
+  "gabcStaffSize": {
+    "type": "number",
+    "here": "Page menu: Chant size in the PDF"
+  },
+  "gabcAnnotateMode": {
+    "type": "boolean",
+    "here": "Page menu: Mode over each chant's initial"
+  },
+  "verseIndentEm": {
+    "type": "number",
+    "here": "Page menu: Verse indent"
+  },
+  "elementStyles": {
+    "type": "Record<'dayHeading' | 'hourHeading' | 'sectionHeading' | 'rubric' | 'psalmHeading' | 'psalmSubtitle' | 'psalmQuote' | 'antiphon' | 'psalmBody' | 'readingBody' | 'responsory' | 'preces' | 'collect', { fontSizeScale: number; shape: 'upright' | 'italic' | 'scshape' | 'uppercase'; weight: 'regular' | 'bold'; color: 'black' | 'rubric'; align: 'left' | 'center' | 'justify' }>",
+    "here": "Not here: each block can be made bold, italic or underlined by hand; there is no style for a whole kind of block."
+  },
+  "renderChantScores": {
+    "type": "'all' | 'antiphons-only' | 'text-only'",
+    "here": "Settings, Chant: Print notes for"
+  },
+  "reprintSungText": {
+    "type": "boolean",
+    "here": "The block's own «Print translation below chant»; Settings, General: Show chant translations"
+  },
+  "hymnScoreEdition": {
+    "type": "'full' | 'first-verse'",
+    "here": "Settings, Chant: Hymn stanzas with notes"
+  },
+  "englishHymns": {
+    "type": "'read' | 'sung' | 'sung-always'",
+    "here": "Settings, Chant: English of the hymn; and on each hymn block"
+  },
+  "engraveChantOnce": {
+    "type": "boolean",
+    "here": "Not here: it belongs to a whole book, and this app makes a booklet of one office."
+  },
+  "psalmPointingEngine": {
+    "type": "'lypsautierant' | 'gregorian' | 'none'",
+    "here": "Settings, General: Psalm defaults"
+  },
+  "canticlePointingEngine": {
+    "type": "'lypsautierant' | 'gregorian' | 'none'",
+    "here": "Settings, General: Gospel Canticle defaults"
+  },
+  "englishPointingStyle": {
+    "type": "'tone' | 'philip-thomas'",
+    "here": "Settings, General: Pointing engine «Br. Philip-Thomas»; and on each psalm block"
+  },
+  "pointingStyleFamily": {
+    "type": "'english' | 'gregorian' | 'modes' | 'french'",
+    "here": "Settings, General: Family"
+  },
+  "defaultToneSource": {
+    "type": "'antiphon-oco' | 'fixed'",
+    "here": "Settings, Chant: Sing psalms to"
+  },
+  "fixedTone": {
+    "type": "string",
+    "here": "Settings, Chant: Tone and Ending"
+  },
+  "solemnGospelCanticleTone": {
+    "type": "boolean",
+    "here": "Settings, General: Solemn mediant"
+  },
+  "toneOverrides": {
+    "type": "Record<string, string>",
+    "here": "Settings, Advanced: psalm-tone overrides"
+  },
+  "useUnverifiedEnglishFallback": {
+    "type": "boolean",
+    "here": "Always so here, with the notice that the English is unofficial."
+  },
+  "showProvenanceBadgesInPreview": {
+    "type": "boolean",
+    "here": "Not here: the notice stands in the office itself."
+  },
+  "includePsalmNumberingVulgate": {
+    "type": "boolean",
+    "here": "Not here: the titles are blocks, and can be edited."
+  },
+  "includePsalmSubtitles": {
+    "type": "boolean",
+    "here": "Settings, Structure: Rubrics; or delete the block"
+  },
+  "includePatristicQuotes": {
+    "type": "boolean",
+    "here": "Settings, Structure: Rubrics; or delete the block"
+  },
+  "includeGloriaPatri": {
+    "type": "boolean",
+    "here": "Settings, Chant: Print the Glory Be"
+  },
+  "repeatAntiphonAfterPsalm": {
+    "type": "boolean",
+    "here": "Settings, Structure: Repeated antiphons"
+  },
+  "inlineOrdinaryTexts": {
+    "type": "boolean",
+    "here": "Always so here: every office is printed whole."
+  },
+  "includeSeasonalHistoricalPsalms": {
+    "type": "boolean",
+    "here": "Always so here: the day decides its psalms."
+  },
+  "enabledHours": {
+    "type": "Record<'vespers1' | 'invitatory' | 'readings' | 'lauds' | 'daytime' | 'vespers2' | 'compline', boolean>",
+    "here": "Office menu: Hour"
+  },
+  "contentScope": {
+    "type": "'full' | 'psalmody'",
+    "here": "Settings, Structure: Sections to include"
+  },
+  "includeResponsories": {
+    "type": "boolean",
+    "here": "Settings, Structure: Sections to include, Responsories"
+  },
+  "oneEndingPerMode": {
+    "type": "boolean",
+    "here": "Settings, Chant: Sing each mode to one ending only"
+  },
+  "endingPerMode": {
+    "type": "Record<string, string>",
+    "here": "Settings, Chant: the ending of each mode"
+  },
+  "bilingualColumnOrder": {
+    "type": "'en-la' | 'la-en'",
+    "here": "Settings, General: English and Latin together, At the left"
+  },
+  "areaLanguages": {
+    "type": "Record<'headings' | 'rubrics' | 'ordinarium' | 'invitatory' | 'hymns' | 'antiphons' | 'psalm-headings' | 'psalmody' | 'gospel-canticles' | 'readings' | 'responsories' | 'preces' | 'collects' | 'front-matter', 'en' | 'la' | 'bilingual-side-by-side' | 'bilingual-stacked'>",
+    "here": "Settings, General: English and Latin together, by section"
+  },
+  "selectiveBilingual": {
+    "type": "{ enabled: boolean; mode: Extract<'en' | 'la' | 'bilingual-side-by-side' | 'bilingual-stacked', 'bilingual-side-by-side' | 'bilingual-stacked'>; sundays: boolean; solemnities: boolean; compline: boolean; ordinary: boolean; antiphons: boolean; ntCanticlesAtVespers: boolean; hymns: 'base' | 'sundays-and-seasons' | 'all'; headingsAndRubrics: boolean; intercessions: boolean; frontMatter: boolean }",
+    "here": "Settings, General: English and Latin together; the office is chosen when it is made"
+  }
+}

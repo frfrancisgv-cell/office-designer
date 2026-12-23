@@ -2,7 +2,8 @@
 
 import React, { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
-import { Block, GabcCandidate } from '@/lib/types';
+import { Block, GabcCandidate, HymnEnglishMode, SecondText } from '@/lib/types';
+import { setHymnEnglish, stanzasAfterScore } from '@/lib/hymn-options';
 import { PsalmSyllableEditor } from './PsalmSyllableEditor';
 import { GabcRenderer } from './GabcRenderer';
 import { GabcSearchPanel } from './GabcSearchPanel';
@@ -62,7 +63,7 @@ export function BlockEditor({
   const chosenCandidate = block.gabcCandidates?.findIndex(c => c.gabc === block.gabcScore) ?? -1;
 
   // ── Lypsautierant panel state ──
-  const [pointingMethod, setPointingMethod] = useState<'gregorian' | 'stress' | 'simple' | 'created'>(block.createdTone ? 'created' : block.lypsautierantFamily ? 'stress' : 'gregorian');
+  const [pointingMethod, setPointingMethod] = useState<'gregorian' | 'stress' | 'philip-thomas' | 'simple' | 'created'>(block.createdTone ? 'created' : block.lypsautierantFamily ? 'stress' : 'gregorian');
   const [textChoice, setTextChoice] = useState<'current' | 'english' | 'latin' | 'imported'>('current');
   const [showLypsPanel, setShowLypsPanel] = useState(!!block.lypsautierantFamily);
   const [lypsFamily, setLypsFamily] = useState<string>(block.lypsautierantFamily ?? 'english');
@@ -367,6 +368,7 @@ export function BlockEditor({
     handleLoadLatinText,
     handleRestoreIbreviaryText,
     handleAutoPoint,
+    handlePhilipThomas,
   } = useBlockPointing(block, updateBlock, insertBlock, index);
 
   return (
@@ -405,7 +407,8 @@ export function BlockEditor({
       ) : (
         <>
           {/* Editable Content */}
-          {!hasTranslation && !(block.type === 'psalm' && block.gabcScore) && <EditableText
+          {!hasTranslation && !(block.type === 'psalm' && block.gabcScore) && (() => {
+            const own = <EditableText
             value={block.content}
             onChange={(val: string) => {
               // originalContent is the clean baseline both pointing paths
@@ -438,13 +441,42 @@ export function BlockEditor({
               minHeight: block.content ? undefined : '1.25em',
             }}
             placeholder={`Enter ${block.type} text...`}
-          />}
+          />;
+            const { second } = block;
+            if (!second) return own;
+            const facing = <EditableText
+              value={second.content}
+              onChange={content => updateBlock(block.id, { second: { ...second, content } })}
+              className="w-full bg-transparent focus:outline-none focus:ring-1 focus:ring-[#e0e0e0] rounded mb-1"
+              placeholder={`${second.lang === 'la' ? 'Latin' : 'English'} ${block.type} text...`}
+            />;
+            return <div className={second.layout === 'side-by-side' ? 'both-languages' : ''}>
+              <div key={second.first ? 'second' : 'own'}>{second.first ? facing : own}</div>
+              <div key={second.first ? 'own' : 'second'}>{second.first ? own : facing}</div>
+            </div>;
+          })()}
 
           {isActive && toolsTarget && createPortal(<div className="block-tools" onClick={e => e.stopPropagation()} onDragOver={e => e.stopPropagation()} onDrop={e => e.stopPropagation()}>
           {hasTranslation && block.content && <label className="flex items-center gap-2 text-sm text-slate-700">
             <input type="checkbox" checked={block.printTranslation !== false} onChange={e => updateBlock(block.id, { printTranslation: e.target.checked })} />
             Print translation below chant
           </label>}
+          {block.hymnEnglish && <label className="pointing-row">English:
+            <select value={block.hymnEnglishMode ?? 'read'} onChange={e => updateBlock(block.id, setHymnEnglish(block, e.target.value as HymnEnglishMode))}>
+              <option value="read">As the office came</option>
+              <option value="rhymed">Rhymed, under the Latin chant</option>
+              {block.hymnEnglish.score && <option value="sung">Rhymed, under the notes</option>}
+            </select>
+          </label>}
+          {block.second && <div className="flex flex-wrap items-center gap-2">
+            <label className="pointing-row">{block.second.lang === 'la' ? 'Latin' : 'English'} text:
+              <select value={block.second.layout} onChange={e => updateBlock(block.id, { second: { ...block.second!, layout: e.target.value as SecondText['layout'] } })}>
+                <option value="side-by-side">Side by side</option>
+                <option value="stacked">{block.second.first ? 'Above' : 'Below'}</option>
+              </select>
+            </label>
+            <button onClick={() => updateBlock(block.id, { second: undefined })}>Remove it from this block</button>
+          </div>}
           {block.type === 'psalm' && <div className="pointing-workflow">
             <section>
               <label className="pointing-row">Text:
@@ -474,6 +506,7 @@ export function BlockEditor({
                 }}>
                   <option value="gregorian">Gregorian</option>
                   <option value="stress">+/− stress aware</option>
+                  <option value="philip-thomas" disabled={block.lang === 'la'}>Br. Philip-Thomas</option>
                   <option value="simple">Simple — bold / italics</option>
                   <option value="created">Custom Tone</option>
                 </select>
@@ -533,6 +566,8 @@ export function BlockEditor({
                 {lypsWarnings.map((warning, i) => <p key={i}>{warning}</p>)}
               </>}
 
+              {pointingMethod === 'philip-thomas' && <p>His tone for this psalm&rsquo;s mode ({block.psalmTone || '8.'}): accents bold, the syllables before them italic.</p>}
+
               {pointingMethod === 'created' && <>
                 <label className="pointing-row">Tone:<select value={createdToneId} onChange={e => setCreatedToneId(e.target.value)} disabled={!createdTones.length}>
                   {createdTones.length ? createdTones.map(t => <option key={t.id} value={t.id}>{t.name} ({t.backend === 'lyps' ? '+ − =' : t.backend === 'jgabc' ? 'GABC' : 'Conditional'})</option>) : <option value="">No tones saved yet</option>}
@@ -551,6 +586,7 @@ export function BlockEditor({
               <button className="pointing-apply" disabled={isApplyingTone || isApplyingLyps || isApplyingCreated || isLoadingStress || isLoadingLatin || (pointingMethod === 'stress' && !lypsVariation) || (pointingMethod === 'created' && !createdToneId)} onClick={() => {
                 if (pointingMethod === 'gregorian') void handleApplyTone();
                 else if (pointingMethod === 'stress') void handleApplyLypsautierant();
+                else if (pointingMethod === 'philip-thomas') void handlePhilipThomas();
                 else if (pointingMethod === 'created') void handleApplyCreatedTone();
                 else handleAutoPoint(finalePreps);
               }}>{isApplyingTone || isApplyingLyps || isApplyingCreated ? 'Applying…' : 'Apply pointing'}</button>
@@ -595,7 +631,7 @@ export function BlockEditor({
                       const idx = parseInt(e.target.value, 10);
                       if (!isNaN(idx)) {
                         const c = block.gabcCandidates![idx];
-                        updateBlock(block.id, { gabcScore: c.gabc, ...(block.type === 'hymn' ? { fullHymnText: c.text } : {}) });
+                        updateBlock(block.id, { gabcScore: c.gabc, ...(block.type === 'hymn' ? { fullHymnText: c.text, hymnEnglish: c.hymnEnglish, hymnPlain: undefined, hymnEnglishMode: undefined } : {}) });
                       }
                     }}
                   >
@@ -679,6 +715,7 @@ export function BlockEditor({
                 </button>
               </div>
             )}
+          {!block.musicDataUri && stanzasAfterScore(block) && <p className="whitespace-pre-wrap mt-1">{stanzasAfterScore(block)}</p>}
           {hasTranslation && block.printTranslation !== false && <EditableText
             value={block.content}
             onChange={content => updateBlock(block.id, { content })}

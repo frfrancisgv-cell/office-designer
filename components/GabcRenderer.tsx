@@ -91,6 +91,8 @@ export function GabcRenderer({ gabc, baseFontSize = 12, printBaseFontSize }: {
       .replace(/<sp>V\/<\/sp>/g, '\u2123')
       .replace(/<sp>R\/<\/sp>/g, '\u211F')
       .replace(/<sp>[^<]*<\/sp>/g, '')
+      // A stanza's red number: Exsurge writes red between carets.
+      .replace(/<c>(.*?)<\/c>/g, '^$1^')
       .replace(/\\u([0-9a-fA-F]{4})/g, (_, hex) => String.fromCharCode(parseInt(hex, 16)));
 
     if (safeGabc.includes('%%')) {
@@ -177,9 +179,9 @@ export function GabcRenderer({ gabc, baseFontSize = 12, printBaseFontSize }: {
               // An SVG is atomic to the browser paginator. One SVG per staff
               // line gives it real break opportunities without ever cutting
               // through notes, lyrics, a custos, or a clef.
-              container.innerHTML = score.lines.map((line: any) => {
+              container.innerHTML = score.lines.map((line: any, index: number) => {
                 const height = line.bounds.height + gap;
-                const svg = `<svg xmlns="http://www.w3.org/2000/svg" version="1.1" xmlns:xlink="http://www.w3.org/1999/xlink" class="ChantScore gabc-line" width="${layoutWidth}" height="${height}" viewBox="0 ${top} ${layoutWidth} ${height}"><defs>${defs}</defs>${line.createSvgFragment(ctxt)}</svg>`;
+                const svg = `<svg xmlns="http://www.w3.org/2000/svg" version="1.1" xmlns:xlink="http://www.w3.org/1999/xlink" class="ChantScore gabc-line"${index === 0 ? ' style="overflow:visible"' : ''} width="${layoutWidth}" height="${height}" viewBox="0 ${top} ${layoutWidth} ${height}"><defs>${defs}</defs>${line.createSvgFragment(ctxt)}</svg>`;
                 top += height;
                 return svg;
               }).join('');

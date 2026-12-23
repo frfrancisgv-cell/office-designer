@@ -1,0 +1,10 @@
+[Unit]
+Description=Bring englishPsalter's commits into office-designer the moment they are made
+
+[Path]
+# The log of HEAD is written at every commit, merge and reset.
+PathModified=%h/englishPsalter/.git/logs/HEAD
+Unit=office-designer-psalter.service
+
+[Install]
+WantedBy=default.target

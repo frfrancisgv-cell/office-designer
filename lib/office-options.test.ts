@@ -1,0 +1,109 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { getHyms } from '@/app/api/ibreviary/gabc-loaders';
+import { hymnByCodes } from '@/app/api/ibreviary/gabc-lookup';
+import { firstHymnStanza } from '@/lib/chant-tools/hymn-edition';
+import { buildLatexDocument } from '@/lib/latex/renderer';
+import { applyChantOptions, withoutGloria } from './chant-options';
+import { firstStanzaScore, setHymnEnglish } from './hymn-options';
+import { normalizeOfficeSettings, paperOf } from './office-settings';
+import { pairSecondLanguage, secondUnderChant } from './second-language';
+import type { Block, OfficeSettings } from './types';
+import { DEFAULT_USER_PREFERENCES, normalizeUserPreferences } from './user-preferences';
+
+const chant = DEFAULT_USER_PREFERENCES.chant;
+const hymn: Block = {
+  id: 'h', type: 'hymn', content: 'Plain', gabcScore: '%%\n(c4) La(g)tin(g) (::) Se(g)cond(g) (::)', fullHymnText: 'Latin\n\nSecond',
+  hymnEnglish: { text: 'Rhymed\n\nAgain', score: 'language: en;\n%%\n(c4) Rhy(g)med(g) (::) A(g)gain(g) (::)' },
+};
+
+test('the first stanza is cut here as the shared module cuts it', () => {
+  let seen = 0;
+  for (const code of new Set(getHyms().map(h => h.seasonCode))) for (const c of hymnByCodes([code], 'lauds')) {
+    assert.equal(firstStanzaScore(c.gabc), firstHymnStanza(c.gabc)); seen += 1;
+  }
+  assert.ok(seen > 20, `${seen} hymns`);
+});
+
+test('a hymn goes to its rhymed English and back unchanged', () => {
+  const sung = { ...hymn, ...setHymnEnglish(hymn, 'sung') };
+  assert.match(sung.gabcScore!, /Rhy/);
+  assert.equal(sung.printTranslation, false);
+  const rhymed = { ...sung, ...setHymnEnglish(sung, 'rhymed') };
+  assert.equal(rhymed.gabcScore, hymn.gabcScore);
+  assert.equal(rhymed.content, 'Rhymed\n\nAgain');
+  const back = { ...rhymed, ...setHymnEnglish(rhymed, 'read') };
+  assert.deepEqual(JSON.parse(JSON.stringify(back)), hymn);
+});
+
+test('notes for the antiphons only leave the hymn and the responsory as words', () => {
+  const blocks: Block[] = [
+    { id: '1', type: 'heading', content: 'HYMN' }, hymn,
+    { id: '2', type: 'heading', content: 'PSALMODY' }, { id: 'a', type: 'antiphon', content: 'Ant.', gabcScore: '(c4) A(g)' },
+    { id: '3', type: 'heading', content: 'RESPONSORY' }, { id: 'r', type: 'antiphon', content: 'R', gabcScore: '(c4) R(g)' },
+  ];
+  const scored = (scores: typeof chant.scores) => applyChantOptions(blocks, { ...chant, scores }, 'en').filter(b => b.gabcScore).map(b => b.id);
+  assert.deepEqual(scored('all'), ['h', 'a', 'r']);
+  assert.deepEqual(scored('antiphons-only'), ['a']);
+  assert.deepEqual(scored('text-only'), []);
+});
+
+test('psalms take the one tone, or the one ending of their mode', () => {
+  const psalm: Block = { id: 'p', type: 'psalm', content: 'A * b', psalmTone: '8.', psalmVariant: 'c' };
+  const tone = (options: object) => { const [b] = applyChantOptions([psalm], { ...chant, ...options }, 'en'); return [b.psalmTone, b.psalmVariant]; };
+  assert.deepEqual(tone({}), ['8.', 'c']);
+  assert.deepEqual(tone({ oneEndingPerMode: true }), ['8.', 'G']);
+  assert.deepEqual(tone({ toneSource: 'fixed', fixedTone: '6.', fixedVariant: 'F' })[0], '6.');
+});
+
+test('the Glory Be goes, accented or not, and nothing else', () => {
+  assert.equal(withoutGloria('Praise him.\n\nGlóry be to the Fáther, and to the Són,\nAmén.'), 'Praise him.');
+  assert.equal(withoutGloria('Laudáte.\n\nGlória Patri, et Fílio.\nAmen.'), 'Laudáte.');
+  assert.equal(withoutGloria('Glory in his holy name.'), 'Glory in his holy name.');
+});
+
+test('the two languages are paired by section, and never with the wrong psalm', () => {
+  const office = (a: string, number: number): Block[] => [
+    { id: `${a}1`, type: 'heading', content: 'PSALMODY' }, { id: `${a}2`, type: 'psalm', content: `${a} psalm`, psalmNumber: number },
+    { id: `${a}3`, type: 'heading', content: 'READING' }, { id: `${a}4`, type: 'text', content: `${a} reading` },
+  ];
+  const both = { ...DEFAULT_USER_PREFERENCES.secondLanguage, layout: 'side-by-side' as const };
+  const good = pairSecondLanguage(office('en', 5), office('la', 5), 'la', both);
+  assert.equal(good.unpaired, 0);
+  assert.deepEqual(good.blocks[1].second, { content: 'la psalm', lang: 'la', layout: 'side-by-side', first: false });
+  const wrong = pairSecondLanguage(office('en', 5), office('la', 6), 'la', both);
+  assert.equal(wrong.unpaired, 1);
+  assert.equal(wrong.blocks[1].second, undefined);
+  assert.equal(wrong.blocks[3].second?.content, 'la reading');
+});
+
+test('under a Latin chant stands the English', () => {
+  const second = { content: 'From Zion', lang: 'en' as const, layout: 'side-by-side' as const };
+  const [a] = secondUnderChant([{ id: 'a', type: 'antiphon', content: 'De Sion', gabcScore: '(c4) De(g)', second }], 'la');
+  assert.equal(a.content, 'From Zion');
+  assert.equal(a.second, undefined);
+});
+
+test('an office shared before the newer page settings still prints', () => {
+  const old = { paperSize: 'HalfLetter', baseFontSize: 11, fontFamily: 'sans', rubricColor: '#C00000', lineSpacing: 'tight' } as OfficeSettings;
+  const { texContent } = buildLatexDocument([{ id: 't', type: 'text', content: 'Words' }], old);
+  assert.match(texContent, /\\setmainfont\{Inter\}/);
+  assert.match(texContent, /paperwidth=5\.5in, paperheight=8\.5in, top=0\.75in, bottom=0\.75in, left=0\.75in, right=0\.6in/);
+});
+
+test('settings that cannot be are put right', () => {
+  const s = normalizeOfficeSettings({ paperSize: 'Papyrus', staffSize: 900, marginsIn: { top: 99 }, rubricColor: '}\\input' });
+  assert.equal(s.paperSize, 'HalfLetter');
+  assert.equal(s.staffSize, 30);
+  assert.ok(s.marginsIn!.top < paperOf(s).heightIn / 2);
+  assert.equal(s.rubricColor, '#C00000');
+  assert.equal(normalizeUserPreferences({ chant: { scores: 'x', fixedTone: 'nope' } }).chant.scores, 'all');
+});
+
+test('both languages are set in columns, strophe level with strophe', () => {
+  const { texContent } = buildLatexDocument([{
+    id: 'p', type: 'psalm', content: 'One\n\nTwo', second: { content: 'Unus\n\nDuo', lang: 'la', layout: 'side-by-side', first: true },
+  }], { paperSize: 'A5' } as OfficeSettings);
+  assert.equal(texContent.match(/\\switchcolumn\*/g)?.length, 1);
+  assert.ok(texContent.indexOf('Unus') < texContent.lastIndexOf('One'));
+});
