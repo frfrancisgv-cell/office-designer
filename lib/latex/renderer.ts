@@ -15,6 +15,7 @@ import { hymnTextAfterScore } from '@/lib/liturgy/hymn-text';
  */
 
 import type { Block, OfficeSettings, PaperSize } from '@/lib/types';
+import { buildGabcFile } from '@/lib/latex/gabc-file';
 import { isPsalmRubric, isSuppressedAttribution } from '@/lib/blocks';
 
 // ---------------------------------------------------------------------------
@@ -701,7 +702,9 @@ function renderBlock(
         const remaining = completeText ? hymnTextAfterScore(completeText, block.gabcScore) : '';
         if (remaining) out.push(`\\officevsm\n\\noindent ${htmlToLatex(remaining.replace(/\n/g, '<br>'))}\\par`);
         if (block.content && block.content !== completeText && block.printTranslation !== false) {
-          out.push(`\\officevsm\n\\begin{center}\\itshape\\small ${htmlToLatex(block.content)}\\end{center}\\par`);
+          // Stanza by stanza: htmlToLatex joins every line it is given.
+          const stanzas = block.content.split(/\n\s*\n/).map(htmlToLatex).filter(Boolean).join('\\\\[4pt]\n');
+          out.push(`\\officevsm\n\\begin{center}\\itshape\\small ${stanzas}\\end{center}\\par`);
         }
       } else {
         const stanzas = block.content
@@ -781,42 +784,6 @@ function renderBlock(
   }
 
   return out.join('\n') + '\n';
-}
-
-// ---------------------------------------------------------------------------
-// GABC file builder
-// ---------------------------------------------------------------------------
-
-/**
- * Wrap raw GABC notation in a proper .gabc file.
- * Preserves annotation: and other headers if already present.
- */
-function buildGabcFile(name: string, rawGabc: string): string {
-  const sepIndex = rawGabc.indexOf('%%');
-  let annotation = '';
-  let body = rawGabc.trim();
-  if (sepIndex !== -1) {
-    const headers = rawGabc.slice(0, sepIndex);
-    const annMatch = headers.match(/annotation:\s*([^;\n]+);/);
-    if (annMatch) annotation = annMatch[1].trim();
-    body = rawGabc.slice(sepIndex + 2).trim();
-  }
-  // OCO contains both Gregorio's tagged form and a bare TeX command. A bare
-  // command is parsed as lyric text (and printed literally as
-  // "\\greheightstar"); make it a verbatim Gregorio syllable before the
-  // .gabc file is compiled. Already-tagged stars must remain single-wrapped.
-  body = body.replace(/(?<!<v>)\\greheightstar(?!<\/v>)/g, '<v>\\greheightstar</v>');
-  // The indexes likewise mix proper Gregorio specials with literal `V/` and
-  // `R/`. Left bare, gregorio faithfully engraves the ASCII "V/."/"R/."
-  // seen in the PDF instead of the ℣/℟ glyphs. Normalize only untagged forms.
-  body = body.replace(/(?<!<sp>)([VR])\/(?!<\/sp>)/g, '<sp>$1/</sp>');
-  const annLine = annotation ? `annotation: ${annotation};\n` : '';
-  return `name: ${name.replace(/[;]/g, ',')};
-gabc-copyright: ;
-${annLine}score-copyright: ;
-%%
-${body}
-`;
 }
 
 // ---------------------------------------------------------------------------

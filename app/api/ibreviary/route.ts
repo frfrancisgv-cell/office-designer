@@ -7,6 +7,7 @@ import { deriveContext } from './derive-context';
 import { FEAST_CALENDAR } from './constants';
 import { parseBlocks, selectDaytimeOffice } from './parse-blocks';
 import { getIBreviarySessions } from '@/lib/ibreviary/session';
+import { mendChant } from '@/lib/liturgy/mend-chant';
 import { propagateTones } from '@/lib/psalm-tones/propagate';
 import { placeGregorianInvitatory } from '@/lib/liturgy/invitatory';
 
@@ -286,7 +287,7 @@ export async function GET(request: NextRequest) {
     );
 
     // ── Phase 3: Psalm number extraction + tone propagation ─────────────────
-    const fullyEnrichedBlocks = propagateTones(enrichedBlocks);
+    const fullyEnrichedBlocks = propagateTones(mendChant(enrichedBlocks));
 
     console.log(`Parsed ${fullyEnrichedBlocks.length} blocks deterministically using Cheerio.`);
 

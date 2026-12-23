@@ -12,20 +12,12 @@
  * — so an English Vespers printed the Magnificat in Latin.
  */
 
-import { getEntryByKey } from '../psalm-tones/psalm-index';
+import { ENGLISH_DOXOLOGY, getEntryByKey } from '../psalm-tones/psalm-index';
 
 export type GospelCanticle = 'Benedictus' | 'Magnificat' | 'Nunc dimittis';
 
-/**
- * Accented to match the Grail psalter's own doxology, so that a canticle and
- * the psalms around it point and typeset alike. Used where an Abbey file
- * carries no Glory Be of its own.
- */
-export const ENGLISH_DOXOLOGY =
-  'Glóry to the Fáther, and to the Són,\n' +
-  'and to the Hóly Spírit:\n' +
-  'as it wás in the begínning, is nów,\n' +
-  'and will be for éver. Amén.';
+/** The Glory Be (psalm-index.ts), for an Abbey canticle that carries none of its own. */
+export { ENGLISH_DOXOLOGY };
 
 const ABBEY_KEY: Record<GospelCanticle, string> = {
   'Magnificat': 'nt-1',

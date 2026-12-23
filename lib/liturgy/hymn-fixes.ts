@@ -1,0 +1,103 @@
+/**
+ * Misprints of the hymn scores, whose words the hymn's text is taken from: a
+ * vowel elided in singing and so left out («quem mir sibi», «in flet orántes»),
+ * or a wrong letter («Mercéde quo nunc»). The Liturgia Horarum's own text, line
+ * for line beside them, gives the right word. Where a score follows another
+ * recension («Cónditor alme», Urban VIII's texts), its words are left.
+ * An elided vowel is in italics in the score and has no note of its own.
+ */
+const FIXES: [text: string, right: string, score?: RegExp, scoreRight?: string][] = [
+  ['quem mir sibi', 'quem mire sibi', /mir\(d\) si\(/, 'mir<i>e</i>(d) si('],
+  ['cum Patr et', 'cum Patre et', /Patr\(ed\) et\(/, 'Patr<i>e</i>(ed) et('],
+  ['germen benedíct ab', 'germen benedícta ab', /díct\(fe\) ab\(/, 'díct<i>a</i>(fe) ab('],
+  ['in flet orántes', 'in fletu orántes', /flet\(f\) o\(/, 'flet<i>u</i>(f) o('],
+  ['hærébant ist assíduis', 'hærébant istæ assíduis', /ist\(h\) as\(/, 'ist<i>æ</i>(h) as('],
+  ['largíre dona Spíritus', 'largíre dona, o Spíritus', /na\(ed\) Spí\(ef\)/, 'n<i>a</i>, o(ed) Spí(ef)'],
+  ['qui parvis síderis', 'qui parvi síderis', /par\(f\)vis\(ef\) sí/, 'par(f)vi(ef) sí'],
+  ['natúra lucis pérpetis', 'natúra lucis pérpeti', /pér\(g\)pe\(f\)tis\./, 'pér(g)pe(f)ti.'],
+  ['clarum dies labóribus', 'clarum diem labóribus', /di\(f\)es\(e\) la\(/, 'di(f)em(e) la('],
+  ['tu casta dírige', 'tu castam dírige', /cas\(h\)ta\(f\) dí/, 'cas(h)tam(f) dí'],
+  ['nec ulla pérferant', 'nec ullas pérferant', /ul\(e\)la\(d\) pér/, 'ul(e)las(d) pér'],
+  ['Mercéde quo nunc', 'Mercéde quos nunc', /quo\(h\) nunc\(f\) ád/, 'quos(h) nunc(f) ád'],
+  ['ábditos nobis vetústos', 'ábditos novis vetústos', /no\(e\)bis\(eh\) ve\(g\)tú/, 'no(e)vis(eh) ve(g)tú'],
+  ['Mundo corde et córpore', 'Mundos corde et córpore', /Mun\(fi\)do\(h\) cor/, 'Mun(fi)dos(h) cor'],
+  ['cucúrrit fórtier', 'cucúrrit fórtiter', /fór\(d'\)ti\(d\)er,/, "fór(d')ti(d)ter,"],
+  ['suis minístrum múneris', 'sui minístrum múneris', /su\(g\)is\(h\) mi\(g\)ní/, 'su(g)i(h) mi(g)ní'],
+  ['puris fovéas áctibus', 'puris fovébas áctibus', /fo\(e\)vé\(gfh\)as\(gf\)/, 'fo(e)vé(gfh)bas(gf)'],
+  ['dignis corónas gáudiis', 'dignis corónat gáudiis', /ró\(gfh\)nas\(gf\) gáu/, 'ró(gfh)nat(gf) gáu'],
+  ['Arcentes lupos e', 'Arcent lupos e', /Ar\(f\)cen\(ffe\)tes\(d\) lu\(e\)pos e\(g\)/, 'Ar(f)cent(ffe) lu(d)pos(e) e(g)'],
+  ['et nos tu in cæléstibus', 'et nos ut in cæléstibus', /nos\(i'\) tu\(j\) in\(k\)/, "nos(i') ut(j) in(k)"],
+  ['de vértice.\nCarméli', 'de vértice\nCarméli', /ce\.\(g\.\) \(;\) Car/, 'ce(g.) (;) Car'],
+  ['tenébras détegit', 'tenébras détegis', /(dé\([^()]*\)te\([^()]*\))git(?=[,.]?\()/, '$1gis'],
+  ['ramum viréntis grátia', 'ramum viréntis grátiæ', /(vi\(i\)rén\(ji\)tis\(h\) grá\(ih\)ti\(gh\))a\./, '$1æ.'],
+  ['Glória, tibi Dómine,', 'Glória tibi, Dómine,', /a,\(eg\) ti\(g\)bi\(ed\) Dó/, 'a(eg) ti(g)bi,(ed) Dó'],
+  ['labe nostræ o ríginis', 'labe nostræ oríginis', /træ\(\) o\(hj\) rí/, 'træ() o(hj)rí'],
+  // Whole stanzas on one line, where the hymn's others and the Liturgia Horarum break them.
+  ['mores ínstrue, Et mente polum nos transférre sátage: Donec perféctum largiátur plénius, Evacuáto', 'mores ínstrue,\nEt mente polum nos transférre sátage:\nDonec perféctum largiátur plénius,\nEvacuáto'],
+  ['sempitérna glória, Honor, potéstas, atque iubilátio, In unitáte, cui manet impérium, Ex tunc, et modo, per ætérna sǽcula. Amen.', 'sempitérna glória,\nHonor, potéstas, atque iubilátio,\nIn unitáte, cui manet impérium,\nEx tunc, et modo, per ætérna sǽcula.\nAmen.'],
+  ['honor, decus, glória, qui nos prece Domínici ducat ad cæli gáudia. Amen.', 'honor, decus, glória,\nqui nos prece Domínici ducat ad cæli gáudia.\nAmen.'],
+  ['ad te, regína cǽlitum, confugiéntes', 'ad te, regína cǽlitum,\nconfugiéntes'],
+  ['aurem nobis accómmoda, per quam', 'aurem nobis accómmoda,\nper quam'],
+  ['vitam depósce fámulis, et pæniténdi', 'vitam depósce fámulis,\net pæniténdi'],
+  ['sanctórum orant ágmina; tuis', 'sanctórum orant ágmina;\ntuis'],
+  ['vota comple fidélium, ac vitam', 'vota comple fidélium,\nac vitam'],
+  ['et Spíritu Paráclito, qui te præ cunctis', 'et Spíritu Paráclito,\nqui te præ cunctis'],
+  ['sed et æmulátor, cáritas Christi, fac, ut usque nostrum pectus adúrat.', 'sed et æmulátor,\ncáritas Christi, fac, ut usque nostrum pectus adúrat.'],
+  // The last verse of a stanza without its stop.
+  ['nostrísque inténde précibus\n', 'nostrísque inténde précibus.\n', /(pré\(fe\)ci\(de\)bus)\(e\.\)/, '$1.(e.)'],
+  ['Amóris hymnum prómimus\n', 'Amóris hymnum prómimus.\n', /(pró\(g\)mi\(fe\)mus)\(e\.\)/, '$1.(e.)'],
+  ['Incorporátum gígnere\n', 'Incorporátum gígnere.\n', /(gí\(gfg\)gne\(fe\)re)\(e\.\)/, '$1.(e.)'],
+  ['tuórum, sancte Ioánnes\n', 'tuórum, sancte Ioánnes.\n', /(cte\(fe\) Io\(de\)án\(e\.\)nes)\(e\.\)/, '$1.(e.)'],
+  ['dux bone transfer\n', 'dux bone transfer.\n', /(bo\(fe\)ne\(de\) trans\(e\.\)fer)\(e\.\)/, '$1.(e.)'],
+  ['merémur daque medelam\n', 'merémur daque medélam.\n', /(me\(cd\)d[eé]\(d\.\)lam)\(d\.\)/, '$1.(d.)'],
+  ['almo Spíritu in sempitérna sǽcula\nAmen', 'almo Spíritu in sempitérna sǽcula.\nAmen'],
+  ['sequi vi-ta,', 'sequi vita,', /vi-\(i'_\)ta/, "vi(i'_)ta"],
+  ['ante térmi-num', 'ante términum'],
+  ['sancta meménto Ecclésiæ', 'sanctæ meménto Ecclésiæ'],
+  ['In veste " Princeps príncipum Regúmque Rex Altíssimus. "', 'In veste « Princeps príncipum Regúmque Rex Altíssimus ».', /"\s+(Prin\(g\)[\s\S]*?si\(cd\)mus)\. "\(d\.\)/, '« $1 ».(d.)'],
+  // A direction to the singers, not part of the hymn.
+  ['Sequens conclusio numquam mutátur. ', '', /Sequens conclusio numquam mutátur\. /, ''],
+  ['ante térmi-num', 'ante términum', /mi-\(e\)num/, 'mi(e)num'],
+  ['de fínibus ~;', 'de fínibus;', /bus\(d\.\) ~;\(;\)/, 'bus;(d.) (;)'],
+];
+
+/**
+ * Bars and Amens of the scores, mended before the English is set under them:
+ * - the Amen the Liturgia Horarum prints, left out of the score: sung as the same melody sings it in the
+ *   book's other hymns («Te, Catharína», «Quod chorus vatum»);
+ * - Saint Dominic's last stanzas, a syllable out with their notes («ad-iún-gens» sung as four, «De-o et» as two
+ *   of its own), run together, the number «5.» set as a sung word and the Amen without a bar: set as the first three;
+ * - Saints Michael, Gabriel and Raphael: a syllable («Fílio») with no notes, a stop after the Amen's.
+ */
+const BARS: [text: string, score: RegExp, right: string][] = [
+  ['natális est', /(sǽ\(hi\)cu\(hg\)la\.\(g\.\) \(::\))\s*$/, '$1 A(ghg)men.(fg..) (::)'],
+  ['morte imitémur', /(mi\(f\)té\(g\.\)mur\.\(g\.\) \(::\))\s*$/, '$1 A(ghg)men.(fg..) (::)'],
+  ['Sit trino Deo', /cre\(g\)bros\(i\) a\(j\)di\(k\)ún[^]*?\s*A\(ghg\)men/,
+    'cre(g)bros(i) ad(j)iún(k)gens(klk) sé(j)du(i)lis(hig.) (,)\nfle(g)tus(d) o(g)ra(g)ti(ghg)ó(ge)ni(fg)bus.(g.) (::)\n'
+    + '<c>5.</c> Sit(g) tri(d)no(g) De(g)<i>o</i> et(ghg) sím(ge)pli(fg)ci(g.) (,)\nlaus,(h!iwji) ho(h)nor,(g) de(h)cus,(gf) gló(e)ri(f)a,(g.) (;)\n'
+    + 'qui(g) nos(i) pre(j)ce(k) Do(klk)mí(j)ni(i)ci(hig.) (,)\ndu(g)cat(d) ad(g) cæ(g)li(ghg) gáu(ge)di(fg)a.(g.) (::)\nA(ghg)men'],
+  ['archángeli', /rén\(j\)ti\(ij\) et\(k\) Fí\(j\)lio \(,\)/, 'rén(j)t<i>i</i> et(ij) Fí(k)li(j)o(ih__) (,)'],
+  ['archángeli', /men\(de\.\.\)\.\(::\)/, 'men.(de..) (::)'],
+];
+
+export function fixHymnBars(gabc: string, textLa: string): string {
+  return BARS.reduce((g, [text, score, right]) => (textLa.includes(text) ? g.replace(score, right) : g), gabc);
+}
+
+export function fixHymnText(text: string): string {
+  return FIXES.reduce((t, [wrong, right]) => t.replace(wrong, right), text);
+}
+
+/** The same misprints in the score; a score is mended only where its text has the fault. */
+export function fixHymnScore(gabc: string, textLa: string): string {
+  const mended = FIXES.reduce((g, [wrong, , score, right]) => (score && textLa.includes(wrong) ? g.replace(score, right!) : g), fixHymnBars(gabc, textLa));
+  return italicElisions(mended.replace(/ ~;\(;\)/g, ' (;)'));
+}
+
+/**
+ * A vowel elided in singing has no notes of its own. Some scores set it in italics («Patr<i>e</i>() et»), most
+ * did not («Pa(i)tre() et(j)»), and a singer gave it a note: in italics in all, before a vowel or an h.
+ */
+export function italicElisions(gabc: string): string {
+  return gabc.replace(/(?<=\)\s*)(\p{L}*?)(ae|oe|[aeiouáéíóúæœ]m?)([,;:.]?)\(\)(?=\s*(?:<[^>]*>)?[aeiouáéíóúæœǽh])/giu, '$1<i>$2</i>$3()');
+}

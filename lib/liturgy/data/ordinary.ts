@@ -244,11 +244,11 @@ export const COMPLINE_WEEKDAY_SOLEMNITY_PRAYER: BilingualText = {
 
 export const COMPLINE_RESPONSORY = {
   ordinary: {
-    en: '℟. br. Into your hands, O Lord, * I commend my spirit. Into your hands.\n℣. You have redeemed us, O Lord, God of truth. * I commend my spirit. Glory to the Father. Into your hands.',
+    en: '℟. br. Into your hands, O Lord, * I commend my spirit. Into your hands.\n℣. You have redeemed us, O Lord, God of truth. * I commend my spirit. Glory be to the Father. Into your hands.',
     la: '℟. br. In manus tuas, Dómine, * Comméndo spíritum meum. In manus.\n℣. Redemísti nos, Dómine, Deus veritátis. * Comméndo spíritum meum. Glória Patri. In manus.',
   },
   easter: {
-    en: '℟. br. Into your hands, O Lord, I commend my spirit. * Alleluia, alleluia. Into your hands.\n℣. You have redeemed us, O Lord, God of truth. * Alleluia, alleluia. Glory to the Father. Into your hands.',
+    en: '℟. br. Into your hands, O Lord, I commend my spirit. * Alleluia, alleluia. Into your hands.\n℣. You have redeemed us, O Lord, God of truth. * Alleluia, alleluia. Glory be to the Father. Into your hands.',
     la: '℟. br. In manus tuas, Dómine, comméndo spíritum meum. * Allelúia, allelúia. In manus.\n℣. Redemísti nos, Dómine, Deus veritátis. * Allelúia, allelúia. Glória Patri. In manus.',
   },
 } as const;

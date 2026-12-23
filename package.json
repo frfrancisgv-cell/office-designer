@@ -16,6 +16,7 @@
     "lint": "eslint .",
     "clean": "next clean",
     "build:english-stress": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --import ./scripts/test-register.mjs scripts/build-english-stress.mjs",
+    "sync:psalter": "./scripts/sync-from-psalter.sh",
     "release": "./scripts/release.sh"
   },
   "dependencies": {

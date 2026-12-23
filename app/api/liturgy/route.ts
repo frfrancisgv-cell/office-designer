@@ -4,6 +4,7 @@ import { generateCanonicalOffice } from '@/lib/liturgy/office-engine';
 import { antiphonOccasionCodes, getCommonOccasionCode, getLiturgicalContext, hymnOccasionCodes, invitatoryOccasionCodes, responsoryOccasionCodes, sundayGospelAntiphonWeek } from '@/lib/liturgy/calendar-context';
 import type { OfficeHour } from '@/lib/liturgy/calendar-context';
 import { hasOcoProper } from '@/app/api/ibreviary/gabc-lookup';
+import { mendChant } from '@/lib/liturgy/mend-chant';
 import { propagateTones } from '@/lib/psalm-tones/propagate';
 import { textFromChant, chantTextCoverage } from '@/lib/liturgy/latin-propers';
 import type { Block } from '@/lib/types';
@@ -107,7 +108,7 @@ export async function GET(request: NextRequest) {
     // default tone wherever OCO records a mode the table can read. The
     // iBreviary route has done this since it was written; the offline one
     // never did, so every psalm of every day was tone 8.G.
-    const toned = propagateTones(scored);
+    const toned = propagateTones(mendChant(scored));
 
     // 4b. A Latin office has no proper book: `vendor/psautier` is English, so
     // `getOfflineProper` is guarded to `lang === 'en'` and the Latin antiphons

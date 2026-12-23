@@ -427,13 +427,17 @@ export function englishFromChant(blocks: Block[]): { blocks: Block[]; provisiona
   let provisional = false;
   const out = blocks.map(block => {
     const kind = block.type === 'antiphon' || block.type === 'invitatory-antiphon' ? 'antiphon' : block.type === 'hymn' ? 'hymn' : null;
-    if (!kind || !block.gabcScore || block.gabcCandidates?.length || !PLACEHOLDER[kind].test(block.content)) return block;
+    if (!kind || !block.gabcScore || block.gabcCandidates?.length) return block;
+    // A hymn's English is always the printed chant's: the office book's own for the hour may be of
+    // another hymn («Night's shadows…» stood under Magnis prophétæ vócibus).
+    if (kind === 'antiphon' && !PLACEHOLDER.antiphon.test(block.content)) return block;
     const sung = kind === 'hymn' ? block.fullHymnText || gabcText(block.gabcScore) : antiphonText(block.gabcScore);
     if (!sung) return block;
     if (kind === 'hymn') {
       const found = englishHymn(sung);
+      if (!found && !PLACEHOLDER.hymn.test(block.content) && !block.hymnEnglish) return block;
       provisional ||= Boolean(found?.provisional);
-      return { ...block, content: found?.text ?? block.fullHymnText ?? sung };
+      return { ...block, content: found?.text ?? block.hymnEnglish?.text ?? block.fullHymnText ?? sung };
     }
     const found = englishAntiphon(sung);
     provisional ||= Boolean(found?.provisional);

@@ -422,7 +422,7 @@ export async function generateCanonicalOffice(spec: OfficeSpec): Promise<Block[]
     const alleluia = calendar.season === 'lent' ? '' : lang === 'la' ? ' Allelúia.' : ' Alleluia.';
     const introText = (lang === 'la'
       ? 'V. Deus, in adiutórium meum inténde.\nR. Dómine, ad adiuvándum me festína.\nGlória Patri, et Fílio, et Spirítui Sancto: sicut erat in princípio, et nunc et semper, et in sǽcula sæculórum. Amen.'
-      : 'God, + come to my assistance. — Lord, make haste to help me. Glory to the Father, and to the Son, and to the Holy Spirit: as it was in the beginning, is now, and will be for ever. Amen.') + alleluia;
+      : 'God, + come to my assistance. — Lord, make haste to help me. Glory be to the Father, and to the Son, and to the Holy Spirit, as it was in the beginning, is now, and ever shall be, world without end. Amen.') + alleluia;
     blocks.push({ id: generateId(), type: 'text', content: introText });
     if (hour === 'compline') {
       blocks.push({ id: generateId(), type: 'heading', content: 'EXAMINATION OF CONSCIENCE' });

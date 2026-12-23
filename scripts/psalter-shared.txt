@@ -1,0 +1,22 @@
+# Files ~/office-designer takes from ~/englishPsalter as they are committed there,
+# beside those its own hook copies (its scripts/office-designer-shared.txt).
+# `npm run sync:psalter` copies both lists; see scripts/sync-from-psalter.sh.
+data/english-word-divisions.json
+data/hymn-completions.json
+data/hymns-metrical.en.json
+lib/liturgy/antiphon-fixes.ts
+lib/liturgy/antiphon-fixes.test.ts
+lib/liturgy/hymn-fixes.ts
+lib/liturgy/hymn-stanzas.test.ts
+lib/liturgy/hymn-text.ts
+lib/liturgy/hymn-underlay.ts
+lib/liturgy/hymn-underlay.test.ts
+lib/liturgy/hymn-verses.test.ts
+lib/liturgy/hymns-metrical.ts
+lib/psalm-tones/english-phonetic.ts
+lib/psalm-tones/english-stress.ts
+lib/psalm-tones/philip-thomas/engine.ts
+lib/psalm-tones/philip-thomas/engine.test.ts
+lib/psalm-tones/philip-thomas/tones.ts
+public/exsurge.js
+scripts/build-english-stress.mjs

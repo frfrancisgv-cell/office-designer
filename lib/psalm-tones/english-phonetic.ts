@@ -12,6 +12,9 @@ import {
 } from './english-stress';
 
 export const ENGLISH_PSALM_DICT: Record<string, string[]> = {
+  'glorious': ['glo', 'ri', 'ous'], 'sanctuary': ['sanc', 'tu', 'a', 'ry'],
+  'upholds': ['up', 'holds'], 'uphold': ['up', 'hold'],
+  'redemption': ['re', 'demp', 'tion'],
   'remembering': ['re', 'mem', 'bering'], 'remémbering': ['re', 'mém', 'bering'],
   'remember': ['re', 'mem', 'ber'], 'remémber': ['re', 'mém', 'ber'],
   'remembered': ['re', 'mem', 'bered'], 'remémbered': ['re', 'mém', 'bered'],
@@ -68,6 +71,38 @@ export const ENGLISH_PSALM_DICT: Record<string, string[]> = {
 };
 
 /**
+ * Words no rule below divides rightly: vowels in hiatus («cre-a-tion»), silent
+ * letters inside a word («bride-groom»). Checked against the CMU Pronouncing
+ * Dictionary over both psalters (21 December 2026).
+ */
+const ENGLISH_DIVISIONS: ReadonlyMap<string, string[]> = new Map((
+  'a-ve al-le-lu-ia al-le-lu-ias be-yond some-thing eve-ning eve-nings ev-ery-thing ev-ery-one ev-ery-where '
+  + 'awe-some bride-groom bride-grooms fore-bears waste-land live-stock fore-told fore-front life-blood else-where '
+  + 'there-fore there-by where-fore where-by whole-heart-ed-ly whole-heart-ed for-give-ness gate-ways like-wise '
+  + 'cre-ate cre-ates cre-a-ted cre-a-ting cre-a-tion cre-a-tion\'s cre-a-tor cre-a-tor\'s cre-a-tive un-cre-a-ted re-cre-a-ted re-cre-ate '
+  + 'i-sa-iah je-re-mi-ah mo-ab phil-is-ti-a phi-lis-ti-a as-syr-i-a e-thi-o-pi-a '
+  + 'ru-in ru-ins ru-ined li-on li-ons li-ar li-ars tri-umph tri-umphs tri-umphed tri-um-phant tri-um-phant-ly '
+  + 'vi-o-lence vi-o-lent vi-o-late vi-o-lat-ed char-i-ot char-i-ots cham-pi-on cham-pi-ons who-ev-er what-ev-er when-ev-er wher-ev-er '
+  + 'glo-ri-ous-ly qui-et qui-et-ly qui-ets res-cu-er pur-su-er pur-su-ers de-fi-ant de-fi-ance e-vil-do-er e-vil-do-ers '
+  + 'spir-i-tu-al o-be-di-ent o-be-di-ence dis-o-be-di-ence hat-red wretch-ed crook-ed na-ked sa-cred an-y-one a-ny-one '
+  + 'di-a-dem ra-di-ant ra-di-ance bril-liant jo-si-ah tri-une di-et sci-ence gi-ant gi-ants po-et po-em '
+  + 'flu-ent in-flu-ence me-di-a-tor pi-e-ty i-de-a o-a-sis no-el jo-el ga-bri-el cha-os '
+  + 'ag-nes ag-nes\'s mat-thi-as hap-pi-est ho-li-est might-i-est low-li-est a-ged a-cre a-cres re-in-force re-in-forced fi-ery '
+  + 'first-fruits cock-crow day-star day-star\'s hand-maid hand-maids crafts-man crafts-man\'s whirl-wind whirl-winds sanc-ti-fied sanc-ti-fy '
+  + 'un-ceas-ing un-ceas-ing-ly ship-wreck sheep-fold re-straint ev-er-last-ing ev-er-last-ing-ly law-giv-er '
+  + 'house-hold house-holds eye-sight love-li-ness kind-ness kind-ness-es lamp-stand lamp-stands temp-ter ex-ul-ta-tion be-stow-er '
+  + 'in-vi-o-late si-me-on si-me-on\'s mu-tu-al mu-tu-al-ly jo-a-chim sup-pli-ant sup-pli-ants chur-ch\'s '
+  + 'for-ev-er-more ev-er-more eye eyes eye-lid eye-lids false-hood blood-shed rug-ged'
+).split(' ').map((w) => [w.replace(/-/g, ''), w.split('-')]));
+
+/** A word that keeps its own silent «e» before one of these: «price-less», «com-plete-ly». */
+const SILENT_E_SUFFIX = /^(.*[aeiouy].*[bcdfghklmnprstuvwz]e)(less(?:ly|ness)?|ness|ly|ful(?:ly|ness)?|some|ment|ments)$/;
+
+const ENGLISH_SECONDARY_STRESS: ReadonlyMap<string, number> = new Map([
+  ['recapitulate', 4],
+]);
+
+/**
  * The form a word is looked up under in ENGLISH_STRESS and ENGLISH_UNSTRESSED.
  * scripts/build-english-stress.mjs keys the dictionary exactly this way; the
  * two must not drift apart.
@@ -113,6 +148,24 @@ export function englishPhoneticSyllabify(word: string): string[] {
     return res;
   }
 
+  // The curly apostrophe is a letter of the same length: one form for both.
+  const key = clean.replace(/\u2019/g, "'");
+  const cutAs = (parts: string[]): string[] => {
+    let at = 0;
+    return parts.map((part, i) => (i === parts.length - 1 ? word.slice(at) : word.slice(at, at += part.length)));
+  };
+  const division = ENGLISH_DIVISIONS.get(key);
+  if (division) return cutAs(division);
+  // «life's» is «life» and an s; only after a hissing sound is it a syllable.
+  if (/'s$/.test(key) && !/(?:[sxz]|ch|sh|[cgsz]e)'s$/.test(key)) {
+    const stem = englishPhoneticSyllabify(key.slice(0, -2));
+    return cutAs([...stem.slice(0, -1), `${stem.at(-1)}'s`]);
+  }
+  // «fore-tell», «fore-most»; not «forest» or «foreign».
+  if (/^fore(?=[bcdfghklmnpqrtw]|s[aeiou])/.test(key)) return cutAs(['fore', ...englishPhoneticSyllabify(key.slice(4))]);
+  const suffixed = key.match(SILENT_E_SUFFIX);
+  if (suffixed) return cutAs([...englishPhoneticSyllabify(suffixed[1]), ...englishPhoneticSyllabify(suffixed[2])]);
+
   // Silent 'ue' / 'ues' check: words like tongue, tongues, plague, plagues, rogue, vague, league
   if (/(?:ng|g|q)ues?$/i.test(clean)) {
     return [word];
@@ -129,13 +182,32 @@ export function englishPhoneticSyllabify(word: string): string[] {
   const vowelPattern = /[aeiouy]+(?:[aeiouy]+)?/gi;
   let tempWord = clean;
   if (/[b-df-hj-np-tv-z]e$/i.test(tempWord) && !/[aeiouy]{2}e$/i.test(tempWord)) tempWord = tempWord.slice(0, -1);
-  if (/[b-df-hj-np-tv-z]es$/i.test(tempWord) && !/(?:[cszx]|ch|sh)$/i.test(tempWord.slice(0, -2))) tempWord = tempWord.slice(0, -2);
+  if (/[b-df-hj-np-tv-z]es$/i.test(tempWord) && !/(?:[cgszx]|ch|sh)$/i.test(tempWord.slice(0, -2))) tempWord = tempWord.slice(0, -2);
   if (/[b-df-hj-np-tv-z]ed$/i.test(tempWord) && !/[td]$/i.test(tempWord.slice(0, -2))) tempWord = tempWord.slice(0, -2);
 
   const matches: Array<{ index: number; length: number }> = [];
   let m: RegExpExecArray | null;
   while ((m = vowelPattern.exec(tempWord)) !== null) {
     matches.push({ index: m.index, length: m[0].length });
+  }
+
+  // «pray-ing», «ly-ing», «go-ing», «roy-al»: a «y» or a vowel before «-ing»,
+  // and a «y» before another vowel, close their syllable. («prayed», «eyes»
+  // have lost their silent ending above.)
+  for (let i = 0; i < matches.length; i++) {
+    const { index, length } = matches[i];
+    const run = tempWord.slice(index, index + length);
+    const rest = tempWord.slice(index);
+    let at = -1;
+    if (length > 1 && /ings?$/.test(rest) && rest.length === length + (/s$/.test(rest) ? 3 : 2) && run.endsWith('i')) at = length - 1;
+    else if (index + run.indexOf('y') > 0 && /y[aeiou]/.test(run)) at = run.indexOf('y') + 1;
+    if (at > 0 && at < length) matches.splice(i, 1, { index, length: at }, { index: index + at, length: length - at }), i++;
+  }
+  // «peo-ple», «tem-ples», «hum-bled»: a consonant and «le» is a syllable.
+  const le = clean.match(/([bcdfgkptz])le[sd]?$/);
+  const leAt = le && matches.length && matches[0].index < le.index! ? le.index! : -1;
+  if (leAt > 0 && matches.at(-1)!.index < leAt) {
+    matches.push({ index: leAt + 2, length: 1 });
   }
 
   if (matches.length <= 1) return [word];
@@ -153,7 +225,17 @@ export function englishPhoneticSyllabify(word: string): string[] {
     // Digraph rule: keep 'th', 'sh', 'ch', 'ph', 'wh' together
     if (consBetween.length >= 2 && /^(th|sh|ch|ph|wh)/i.test(consBetween)) {
       splitOffset = 0; // Digraph stays together at onset of next syllable
+      // …but closes its own before another consonant: «faith-less», «flesh-ly», «noth-ing» aside.
+      if (/^(th|sh|ch|ph)[bcdfghjklmnpqstvwz]/i.test(consBetween)) splitOffset = 2;
     }
+    // «sight-less», «up-right-ness», «cock-crow», «quick-ly».
+    if (/^ght[a-z]/i.test(consBetween)) splitOffset = 3;
+    else if (/^ght$/i.test(consBetween)) splitOffset = 2; // «migh-ty», «daugh-ter»
+    else if (/^ck[a-z]/i.test(consBetween)) splitOffset = 2;
+
+    // «peo-ple», «hum-ble», «daz-zle», «trou-ble»; «ck» stays whole: «fick-le».
+    if (i === matches.length - 2 && nextV.index === leAt + 2 && leAt > 0) splitOffset = Math.max(0, consBetween.length - 2) + (/ckl$/.test(consBetween) ? 1 : 0);
+    if (/^stl$/.test(consBetween) && nextV.index === leAt + 2) splitOffset = 1;
 
     const cutPoint = currV.index + currV.length + splitOffset;
     sylls.push(word.slice(lastEnd, cutPoint));
@@ -216,6 +298,14 @@ export function inferEnglishWordStress(word: string, sylls: string[]): boolean[]
   }
 
   res[sylls.length - 2] = true;
+  return res;
+}
+
+/** Secondary lexical stresses which may carry an inner cadence accent. */
+export function inferEnglishSecondaryStress(word: string, sylls: string[]): boolean[] {
+  const res = new Array(sylls.length).fill(false);
+  const index = ENGLISH_SECONDARY_STRESS.get(stressKey(word));
+  if (index !== undefined && index < sylls.length) res[index] = true;
   return res;
 }
 

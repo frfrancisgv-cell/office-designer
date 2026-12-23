@@ -2178,7 +2178,11 @@ return /******/ (function(modules) { // webpackBootstrap
 	    var fragment = '<' + name + ' ';
 	
 	    for (var attr in attributes) {
-	      if (attributes.hasOwnProperty(attr)) fragment += attr + '="' + attributes[attr] + '" ';
+	      if (attributes.hasOwnProperty(attr)) {
+	        // Escape quoted CSS font names and other XML attribute content.
+	        var value = String(attributes[attr]).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+	        fragment += attr + '="' + value + '" ';
+	      }
 	    }
 	
 	    fragment += '>' + child + '</' + name + '>';
@@ -3317,8 +3321,11 @@ return /******/ (function(modules) { // webpackBootstrap
 	      // if the dropcap is a single character syllable (vowel) that is the
 	      // beginning of the word, then we use a hyphen in place of the lyric text
 	      // and treat it as a single syllable.
+	      // A word of one letter («O God») is whole in its drop cap and takes none
+	      // (englishPsalter, 21 December 2026).
 	      if (this.originalText.length === 1) {
-	        this.generateSpansFromText(ctxt, ctxt.syllableConnector);
+	        if (this.dropCapIsWord === undefined) this.dropCapIsWord = this.lyricType === LyricType.SingleSyllable;
+	        this.generateSpansFromText(ctxt, this.dropCapIsWord ? '\u00a0' : ctxt.syllableConnector);
 	        this.centerStartIndex = -1;
 	        this.lyricType = LyricType.SingleSyllable;
 	      } else {

@@ -335,7 +335,7 @@ test('Compline resolves its fixed reading, responsory, and collect by liturgical
       return blocks[index + 1].content;
     };
     assert.match(after('READING'), reading, iso);
-    assert.match(after('RESPONSORY'), /Glory to the Father/, iso);
+    assert.match(after('RESPONSORY'), /Glory be to the Father/, iso);
     assert.match(after('CONCLUDING PRAYER'), prayer, iso);
   }
 });

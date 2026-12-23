@@ -11,6 +11,9 @@ export type BlockType =
   | 'hymn'
   | 'page-break';
 
+/** A hymn's rhymed English, verse by verse, and its score with those words under the notes. */
+export interface HymnEnglish { text: string; score?: string }
+
 /** A single GABC candidate from OCO / gregobase for user selection */
 export interface GabcCandidate {
   incipit: string;
@@ -22,6 +25,7 @@ export interface GabcCandidate {
   source: 'OCO' | 'gregobase';
   gbId?: number;
   place?: string;
+  hymnEnglish?: HymnEnglish;
   /** The row's other copy of its score (the index's own or GregoBase's), where their words differ. */
   otherGabc?: string;
 }
@@ -29,6 +33,8 @@ export interface GabcCandidate {
 export interface Block {
   /** Complete Latin hymn, even when the score notates only its first stanza. */
   fullHymnText?: string;
+  /** The rhymed English of the hymn whose score this is. */
+  hymnEnglish?: HymnEnglish;
   id: string;
   type: BlockType;
   content: string;
