@@ -32,7 +32,6 @@ import {
   COMPLINE_GOSPEL_ANTIPHON,
   COMPLINE_ORDINARY,
   COMPLINE_RESPONSORY,
-  COMPLINE_TRANSLATION_NOTICE,
   COMPLINE_WEEKDAY_SOLEMNITY_PRAYER,
   TE_DEUM,
   complineMarianAntiphon,
@@ -41,7 +40,7 @@ import {
 import { getLatinOfficeReadings } from './latin-office-readings';
 import { getMachineEnglishOfficeReadings } from './machine-office-readings';
 import { getLatinDaytimeText } from './latin-daytime';
-import { getCorpusGospelCanticle, getCorpusHour, getCorpusLatinCanticle, PROVISIONAL_NOTICE, withLatinStrophes } from './horarum-corpus';
+import { getCorpusGospelCanticle, getCorpusHour, getCorpusLatinCanticle, withLatinStrophes } from './horarum-corpus';
 
 export interface OfficeSpec {
   date: Date;
@@ -275,11 +274,6 @@ export async function generateCanonicalOffice(spec: OfficeSpec): Promise<Block[]
       ? getLatinOfficeReadings(calendar)
       : getMachineEnglishOfficeReadings(calendar)
     : null;
-  const translationNotice = longReadings
-    && 'translationNotice' in longReadings
-    && typeof longReadings.translationNotice === 'string'
-    ? longReadings.translationNotice
-    : null;
   const rank = spec.rank || calendar.rank;
   // A Latin office names its day in Latin. An explicit spec.saintName still wins.
   const saintName = spec.saintName || (lang === 'la' ? calendar.latinName : calendar.name);
@@ -298,15 +292,9 @@ export async function generateCanonicalOffice(spec: OfficeSpec): Promise<Block[]
     : null;
 
   // The day's own texts as the Liturgia Horarum prints them (englishPsalter's
-  // reading of it). They fill what the sources above do not hold; a part taken
-  // in machine English is named as such once, after the concluding prayer.
+  // reading of it). They fill what the sources above do not hold.
   const corpus = getCorpusHour(calendar, hour, lang);
-  let provisionalEnglish = false;
-  const fromCorpus = (part: { text: string; provisional: boolean } | undefined): string | undefined => {
-    if (!part) return undefined;
-    provisionalEnglish ||= part.provisional;
-    return part.text;
-  };
+  const fromCorpus = (part: { text: string } | undefined): string | undefined => part?.text;
 
   // Lauds of solemnities and feasts uses Sunday Week I psalmody. Their Vespers
   // and Office of Readings resolve a proper/Common/seasonal corpus below; an
@@ -352,23 +340,11 @@ export async function generateCanonicalOffice(spec: OfficeSpec): Promise<Block[]
   };
   blocks.push({ id: generateId(), type: 'subheading', content: serviceNames[hour] || hour });
 
-  if (hour === 'compline' && lang === 'en') {
-    blocks.push({
-      id: generateId(), type: 'rubric', content: COMPLINE_TRANSLATION_NOTICE,
-    });
-  }
-
   // Easter Sunday does not use the ordinary hymn–psalmody–two-lesson shape.
   // The book says that this office begins immediately with four readings
   // from the Paschal Vigil, with their chants and prayers. Model that order
   // directly; an unavailable language gets visible gaps in the same shape.
   if (hour === 'readings' && calendar.key === 'easter_sunday') {
-    if (translationNotice) {
-      blocks.push({
-        id: generateId(), type: 'rubric',
-        content: translationNotice,
-      });
-    }
     blocks.push({
       id: generateId(), type: 'rubric',
       content: longReadings?.introductoryRubric
@@ -748,12 +724,6 @@ export async function generateCanonicalOffice(spec: OfficeSpec): Promise<Block[]
       }
     }
   } else {
-    if (translationNotice) {
-      blocks.push({
-        id: generateId(), type: 'rubric',
-        content: translationNotice,
-      });
-    }
     // The versicle turns the office from psalmody to attentive hearing of the
     // word (GILH 63). Its text varies with the day/season, but its position is
     // invariant and must not disappear merely because the local corpus lacks
@@ -930,9 +900,6 @@ export async function generateCanonicalOffice(spec: OfficeSpec): Promise<Block[]
       ? '[Oratio conclusiva huius diei in fontibus localibus nondum adest.]'
       : '[The concluding prayer for this day is not yet present in the offline corpus.]'),
   });
-  if (provisionalEnglish) {
-    blocks.push({ id: generateId(), type: 'rubric', content: PROVISIONAL_NOTICE });
-  }
 
   // ── 9. Dismissal ─────────────────────────────────────────────────────────
   if (hour === 'compline') {

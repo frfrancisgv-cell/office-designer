@@ -394,10 +394,9 @@ test('Easter Compline uses its seasonal response, antiphons, and Regina caeli', 
   assert.match(marian.content, /Regína cæli/);
 });
 
-test('English Compline identifies its unofficial translated fixed texts', async () => {
+test('English Compline prints no notice of who translated it', async () => {
   const blocks = await generateCanonicalOffice({ date: MONDAY, hour: 'compline', lang: 'en' });
-  assert.ok(blocks.some(block => block.type === 'rubric'
-    && /machine-produced English translation.*not an approved liturgical translation/i.test(block.content)));
+  assert.ok(!blocks.some(block => /machine-produced|not an approved/i.test(block.content)));
 });
 
 test('a missing collect remains an explicit corpus gap instead of borrowing the Lauds prayer', async () => {

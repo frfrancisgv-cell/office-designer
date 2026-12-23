@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { englishFromChant, PROVISIONAL_NOTICE } from '@/lib/liturgy/horarum-corpus';
+import { englishFromChant } from '@/lib/liturgy/horarum-corpus';
 import { generateCanonicalOffice } from '@/lib/liturgy/office-engine';
 import { antiphonOccasionCodes, getCommonOccasionCode, getLiturgicalContext, hymnOccasionCodes, invitatoryOccasionCodes, responsoryOccasionCodes, sundayGospelAntiphonWeek } from '@/lib/liturgy/calendar-context';
 import type { OfficeHour } from '@/lib/liturgy/calendar-context';
@@ -120,12 +120,6 @@ export async function GET(request: NextRequest) {
     // antiphons.
     const english = lang === 'la' ? null : englishFromChant(toned);
     const blocks = lang === 'la' ? textFromChant(toned) : english!.blocks;
-    if (english?.provisional && !blocks.some((b: Block) => b.content === PROVISIONAL_NOTICE)) {
-      const prayer = blocks.findIndex((b: Block) => b.type === 'heading' && b.content === 'CONCLUDING PRAYER');
-      const next = blocks.findIndex((b: Block, i: number) => i > prayer && b.type === 'heading');
-      blocks.splice(prayer === -1 || next === -1 ? blocks.length : next, 0,
-        { id: require('crypto').randomBytes(4).toString('hex'), type: 'rubric', content: PROVISIONAL_NOTICE });
-    }
     if (lang === 'la') {
       const coverage = chantTextCoverage(toned, blocks);
       for (const [kind, [taken, all]] of Object.entries(coverage)) {

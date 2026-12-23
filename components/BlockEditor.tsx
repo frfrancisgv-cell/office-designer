@@ -9,6 +9,9 @@ import { GabcRenderer, type BookScore } from './GabcRenderer';
 import { GabcSearchPanel } from './GabcSearchPanel';
 import { EditableText } from './EditableText';
 import { clickedPlace, placeCaret, type ClickedPlace } from '@/lib/caret';
+import { antiphonLabel, blockFrame, bookStyle, notesShare, translationPlace } from './BookView';
+import { ANTIPHON_LABEL } from '@/lib/office-to-book';
+import type { PsalterBlock, PsalterBookSettings } from '@/lib/psalter-book/types';
 import { InsertPageBreak } from './InsertPageBreak';
 import { useBlockPointing } from '@/hooks/useBlockPointing';
 import { blockLanguages, type BlockLanguages } from '@/lib/second-language';
@@ -29,8 +32,13 @@ interface BlockEditorProps {
   index: number;
   /** The block as the PDF prints it, shown until it is opened for editing; none for a page break. */
   view?: React.ReactNode;
-  /** What its text is set in while it is edited. */
-  textStyle?: React.CSSProperties;
+  /** What the page prints for it: what is edited looks the same. */
+  prints: PsalterBlock[];
+  page: PsalterBookSettings;
+  /** The verse with its notes before this psalm, whose words the page prints with the psalm's. */
+  firstVerse?: Block;
+  /** This is such a verse: its words are edited with the psalm. */
+  wordsInPsalm?: boolean;
   book: BookScore;
   updateBlock: (id: string, updates: Partial<Block>) => void;
   insertBlock?: (index: number, newBlockData: Omit<Block, 'id'>) => void;
@@ -55,7 +63,10 @@ export function BlockEditor({
   block,
   index,
   view,
-  textStyle,
+  prints,
+  page,
+  firstVerse,
+  wordsInPsalm,
   book,
   updateBlock,
   insertBlock,
@@ -72,6 +83,23 @@ export function BlockEditor({
   chooseLanguage,
   pointText,
 }: BlockEditorProps) {
+  const printed = prints[prints.length - 1];
+  const textStyle = printed && bookStyle(printed.type, page);
+  /** An antiphon after its psalm: the page has its words and not its notes. */
+  const wordsOnly = !!block.gabcScore && !!printed && !block.musicDataUri && !prints.some(print => print.gabcScore);
+  const label = printed && /antiphon$/.test(printed.type) ? antiphonLabel(printed) : '';
+  /** A text's box; an antiphon's label stands before it, as on the page, and is not part of what is typed. */
+  const editable = (value: string, onChange: (value: string) => void, placeholder: string, className = '') => {
+    const typed = label ? ANTIPHON_LABEL.exec(value)?.[0] ?? '' : '';
+    return <div style={textStyle}>
+      {label && <span className="book-label">{label}</span>}
+      <EditableText
+        value={value.slice(typed.length)} onChange={words => onChange(typed + words)} placeholder={placeholder}
+        className={`${label ? 'inline' : 'w-full'} bg-transparent focus:outline-none rounded ${className}`}
+        style={{ minHeight: value ? undefined : '1.25em' }}
+      />
+    </div>;
+  };
   const [isDragOver, setIsDragOver] = useState(false);
   const hasTranslation = !!(block.gabcScore || block.musicDataUri) && ['antiphon', 'invitatory-antiphon', 'hymn'].includes(block.type);
   /** Whether its Languages can be chosen: a chant with notes has its translation under it instead. */
@@ -446,38 +474,33 @@ export function BlockEditor({
           <span className="no-print text-[10px] text-[#999] uppercase tracking-widest bg-[#dcdcdc] px-2 absolute -top-2.5 left-1/2 -translate-x-1/2">Page Break</span>
         </div>
       ) : shown ? view : (
-        <>
+        <div {...(printed ? blockFrame(printed.type, page) : {})}>
           {/* Editable Content */}
           {!hasTranslation && !(block.type === 'psalm' && block.gabcScore) && (() => {
-            const own = <EditableText
-            value={block.content}
-            onChange={(val: string) => {
-              // originalContent is the clean baseline both pointing paths
-              // re-point from, so it may only track the text while the text
-              // is unpointed. Syncing it on every keystroke overwrote the
-              // baseline with pointed HTML, and each later re-point then
-              // compounded on marked-up text. (Stripping on every keystroke
-              // is not the alternative: <div> boundaries strip without a
-              // newline and would collapse the psalm's line structure.)
-              updateBlock(
-                block.id,
-                hasPointingMarkup(val)
-                  ? { content: val }
-                  : { content: val, originalContent: val }
-              );
-            }}
-            className={`w-full bg-transparent focus:outline-none focus:ring-1 focus:ring-[#e0e0e0] rounded ${block.type === 'psalm' && !block.second ? 'psalm-columns' : ''}`}
-            style={{ ...textStyle, minHeight: block.content ? undefined : '1.25em' }}
-            placeholder={`Enter ${block.type} text...`}
-          />;
+            // originalContent is the clean baseline both pointing paths
+            // re-point from, so it may only track the text while the text
+            // is unpointed. Syncing it on every keystroke overwrote the
+            // baseline with pointed HTML, and each later re-point then
+            // compounded on marked-up text. (Stripping on every keystroke
+            // is not the alternative: <div> boundaries strip without a
+            // newline and would collapse the psalm's line structure.)
+            const write = (id: string, val: string) => updateBlock(id, hasPointingMarkup(val) ? { content: val } : { content: val, originalContent: val });
             const { second } = block;
+            const own = editable(
+              firstVerse ? `${firstVerse.content}\n${block.content}` : block.content,
+              val => {
+                if (!firstVerse) return write(block.id, val);
+                const lines = val.split('\n');
+                const ofVerse = firstVerse.content.split('\n').length;
+                const [verse, rest] = [lines.slice(0, ofVerse).join('\n'), lines.slice(ofVerse).join('\n')];
+                if (verse !== firstVerse.content) write(firstVerse.id, verse);
+                if (rest !== block.content) write(block.id, rest);
+              },
+              `Enter ${block.type} text...`,
+              block.type === 'psalm' && !second ? 'psalm-columns' : '',
+            );
             if (!second) return own;
-            const facing = <EditableText
-              value={second.content}
-              onChange={content => updateBlock(block.id, { second: { ...second, content } })}
-              className="w-full bg-transparent focus:outline-none focus:ring-1 focus:ring-[#e0e0e0] rounded mb-1"
-              placeholder={`${second.lang === 'la' ? 'Latin' : 'English'} ${block.type} text...`}
-            />;
+            const facing = editable(second.content, content => updateBlock(block.id, { second: { ...second, content } }), `${second.lang === 'la' ? 'Latin' : 'English'} ${block.type} text...`);
             return <div className={second.layout === 'side-by-side' ? 'both-languages' : ''}>
               <div key={second.first ? 'second' : 'own'}>{second.first ? facing : own}</div>
               <div key={second.first ? 'own' : 'second'}>{second.first ? own : facing}</div>
@@ -717,11 +740,6 @@ export function BlockEditor({
           )}
           </div>, toolsTarget)}
 
-          {/* GABC SVG render */}
-          {(block.type === 'antiphon' || block.type === 'hymn' || block.type === 'invitatory-antiphon' || block.type === 'psalm' || block.type === 'psalm-prayer') &&
-            block.gabcScore && !block.musicDataUri && (
-              <GabcRenderer gabc={block.gabcScore} baseFontSize={baseFontSize} book={book} />
-            )}
 
           {/* Uploaded image score */}
           {(block.type === 'antiphon' || block.type === 'hymn' || block.type === 'invitatory-antiphon' || block.type === 'psalm' || block.type === 'psalm-prayer') &&
@@ -742,15 +760,19 @@ export function BlockEditor({
                 </button>
               </div>
             )}
-          {!block.musicDataUri && stanzasAfterScore(block) && <p className="whitespace-pre-wrap mt-1" style={textStyle}>{stanzasAfterScore(block)}</p>}
-          {hasTranslation && block.printTranslation !== false && <EditableText
-            value={block.content}
-            onChange={content => updateBlock(block.id, { content })}
-            className="w-full mt-0.5"
-            style={textStyle}
-            placeholder="Enter translation…"
-          />}
-        </>
+          {wordsOnly ? editable(printed.textLa || printed.textEn, repeatText => updateBlock(block.id, { repeatText }), 'Enter antiphon text...') : (() => {
+            const notes = <>
+              {block.gabcScore && !block.musicDataUri && ['antiphon', 'hymn', 'invitatory-antiphon', 'psalm', 'psalm-prayer'].includes(block.type)
+                && <GabcRenderer gabc={block.gabcScore} baseFontSize={baseFontSize} book={{ ...book, label: printed?.type === 'psalm-antiphon' && printed.antiphonNum ? `Ant. ${printed.antiphonNum}` : undefined }} />}
+              {!block.musicDataUri && stanzasAfterScore(block) && <p className="whitespace-pre-wrap" style={textStyle}>{stanzasAfterScore(block)}</p>}
+            </>;
+            if (!hasTranslation || block.printTranslation === false || wordsInPsalm) return notes;
+            const share = printed && block.gabcScore ? notesShare(printed, page) : undefined;
+            const translation = editable(block.content, content => updateBlock(block.id, { content }), 'Enter translation…');
+            return share ? <div {...translationPlace(block.gabcScore!, share)}><div>{notes}</div><div className="book-translation">{translation}</div></div>
+              : <>{notes}{translation}</>;
+          })()}
+        </div>
       )}
     </div>
   );

@@ -21,6 +21,18 @@ const SECTION = officeSection('');
 /** book-renderer's LONG_HYMN_SYLLABLES: a longer hymn has the whole width, its translation under it in two columns. */
 const LONG_HYMN_SYLLABLES = 140;
 
+/** Where a hymn's translation goes: beside its notes, given the share of the width they have, or under a long hymn. */
+export const translationPlace = (score: string, share: number): { className: string; style?: React.CSSProperties } =>
+  (score.match(/[^\s()]\(/g) ?? []).length > LONG_HYMN_SYLLABLES ? { className: 'book-under' }
+    : { className: 'book-beside', style: { gridTemplateColumns: `minmax(0, ${share}fr) minmax(0, ${(1 - share).toFixed(2)}fr)` } };
+
+/** The share of a block's width its notes have beside a translation; none where it has none beside it. */
+export const notesShare = (block: PsalterBlock, settings: PsalterBookSettings) =>
+  translationBeside(block, textDisplayLanguage(block, blockLanguageMode(block, SECTION, settings)), settings);
+
+/** The label an antiphon's words have: its number is over its notes, where it has them. */
+export const antiphonLabel = (block: PsalterBlock) => (block.antiphonNum && !block.gabcScore ? `Ant. ${block.antiphonNum}` : 'Ant.');
+
 /** Space over and under each kind, in em of the page's type. */
 const SPACE: Partial<Record<PsalterBlockType, string>> = {
   'day-heading': '0 0 0.1em', 'hour-heading': '0.1em 0 0', 'section-heading': '0.2em 0 0.1em',
@@ -40,6 +52,12 @@ export function bookStyle(type: PsalterBlockType, settings: PsalterBookSettings)
     textAlign: style.align === 'center' ? 'center' : style.align === 'justify' ? 'justify' : 'left',
   };
 }
+
+/** The box round a block, on the page and while it is edited. */
+export const blockFrame = (type: PsalterBlockType, settings: PsalterBookSettings) => ({
+  className: `book-block book-${type}`,
+  style: { margin: SPACE[type] ?? '0.2em 0', '--rubric-color': settings.rubricColorHex, '--verse-indent': `${settings.verseIndentEm}em` } as React.CSSProperties,
+});
 
 const parts = (text: string) => text.split(/\n\s*\n/).map(s => s.trim()).filter(Boolean);
 const Html = ({ html, className, lang }: { html: string; className?: string; lang?: string }) =>
@@ -74,8 +92,7 @@ export function BookView({ block, settings, baseFontSize, printBaseFontSize, fon
     let raw = textOf(lang);
     if (!raw.trim() || (gabcScore && textIsSung(raw, gabcScore))) return null;
     if (antiphon) {
-      const label = block.antiphonNum && !gabcScore ? `Ant. ${block.antiphonNum}` : 'Ant.';
-      return <p><span className="book-label">{label}</span><span dangerouslySetInnerHTML={{ __html: proseHtml(raw) }} /></p>;
+      return <p><span className="book-label">{antiphonLabel(block)}</span><span dangerouslySetInnerHTML={{ __html: proseHtml(raw) }} /></p>;
     }
     if (type === 'psalm') {
       return <div className={alone ? 'psalm-columns' : undefined}><Strophes text={isolateDoxology(raw).html} /></div>;
@@ -104,8 +121,7 @@ export function BookView({ block, settings, baseFontSize, printBaseFontSize, fon
     body = <div className="both-languages book-rows">{rows.flatMap((row, r) => languages.map(l => <div key={`${r}${l}`} lang={l}><Strophes text={row[l]} /></div>))}</div>;
   } else if (share) {
     // A hymn's translation in a narrow column beside its notes, or under a long one.
-    const long = (gabcScore!.match(/[^\s()]\(/g) ?? []).length > LONG_HYMN_SYLLABLES;
-    body = <div className={long ? 'book-under' : 'book-beside'} style={long ? undefined : { gridTemplateColumns: `minmax(0, ${share}fr) minmax(0, ${(1 - share).toFixed(2)}fr)` }}>
+    body = <div {...translationPlace(gabcScore!, share)}>
       <div lang="la">{score}{hymnTextAfterScore(block.textLa, gabcScore!) && <div className="book-stanzas">{parts(hymnTextAfterScore(block.textLa, gabcScore!)).map((s, i) => <Html key={i} html={proseHtml(s)} />)}</div>}</div>
       <div lang="en" className="book-stanzas book-translation">{parts(block.textEn).map((s, i) => <Html key={i} html={proseHtml(s)} />)}</div>
     </div>;
@@ -116,7 +132,7 @@ export function BookView({ block, settings, baseFontSize, printBaseFontSize, fon
     body = <>{score}{heading ? <p className="book-heading" dangerouslySetInnerHTML={{ __html: proseHtml(textOf('en')) }} />
       : mode === 'la' ? <div lang="la">{shown}</div> : shown}</>;
   }
-  return <div className={`book-block book-${type}`} style={{ margin: SPACE[type] ?? '0.2em 0', '--rubric-color': settings.rubricColorHex, '--verse-indent': `${settings.verseIndentEm}em` } as React.CSSProperties}>
+  return <div {...blockFrame(type, settings)}>
     <div style={bookStyle(type, settings)}>{body}</div>
   </div>;
 }

@@ -87,7 +87,7 @@ const words = (html: string) => html.replace(/<[^>]*>/g, '').replace(/&nbsp;/g, 
 /** The sign «+» in «Lord, + open my lips», and a versicle's «—», are left as typed; its Latin is known by its letters. */
 const looksLatin = (html: string) => /[æœǽáéíóúý]/i.test(words(html));
 
-const ANTIPHON_LABEL = /^\s*(?:<[^>]+>\s*)*Ant\.?\s*(\d+)?\.?(?:\s*<\/[^>]+>)*\s*/i;
+export const ANTIPHON_LABEL = /^\s*(?:<[^>]+>\s*)*Ant\.?\s*(\d+)?\.?(?:\s*<\/[^>]+>)*\s*/i;
 /** An antiphon's words on one line, without the star of its intonation. */
 const spokenAntiphon = (score: string) => antiphonText(score).replace(/\s*\*\s*/g, ' ').replace(/\s+/g, ' ');
 /** «Ier 30, 21a. 22» over a reading. */
@@ -247,7 +247,12 @@ export function toBookBlocks(blocks: Block[], settings: OfficeSettings, imageFil
         if (score) {
           const key = `${score}\n${number ?? ''}`;
           // After its psalm the book has the antiphon's words alone.
-          if (sung.has(key) && psalmSince && !settings.repeatWithNotes) { add(type, 'la', { la: spokenAntiphon(score) || own }); break; }
+          if (sung.has(key) && psalmSince && !settings.repeatWithNotes) {
+            const said = block.repeatText ?? (spokenAntiphon(score) || own);
+            const spoken = block.repeatText === undefined || looksLatin(said) ? 'la' : 'en';
+            add(type, spoken, { [spoken]: said });
+            break;
+          }
           sung.set(key, true);
           psalmSince = false;
           add(type, 'en', { en: translation && own }, { gabcScore: score, ...label });

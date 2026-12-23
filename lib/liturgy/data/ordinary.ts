@@ -117,12 +117,8 @@ export interface ComplineOrdinary {
  * civil-day labels.
  *
  * The English is a fresh, unofficial machine-produced translation of the
- * Latin typical edition.  The office engine displays the notice below when
- * these English texts are used.
+ * Latin typical edition. 
  */
-export const COMPLINE_TRANSLATION_NOTICE =
-  'Unofficial machine-produced English translation of the fixed Compline texts from the Latin typical edition; not an approved liturgical translation.';
-
 export const COMPLINE_ORDINARY: Record<ComplineDay, ComplineOrdinary> = {
   saturday: {
     psalmAntiphons: [

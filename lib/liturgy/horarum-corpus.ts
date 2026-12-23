@@ -77,9 +77,6 @@ export interface CorpusHour {
   sections: string[];
 }
 
-export const PROVISIONAL_NOTICE =
-  'Unofficial machine-produced English translation from the Latin typical edition; not an approved liturgical translation.';
-
 let indexCache: IndexEntry[] | null | undefined;
 let indexWritten = 0;
 const sectionCache = new Map<string, CorpusBlock[]>();

@@ -30,14 +30,14 @@ test('checked-in machine readings retain every ordinary long-reading component',
   assert.match(office?.responsoryTwo ?? '', /^℞\./);
 });
 
-test('the English office visibly labels machine text and replaces lesson gaps', async () => {
+test('the English office has its lessons, without a notice of who translated them', async () => {
   const content = (await generateCanonicalOffice({
     date: SAMPLE,
     hour: 'readings',
     lang: 'en',
   })).map(block => block.content).join('\n');
 
-  assert.match(content, /not an approved liturgical translation/i);
+  assert.doesNotMatch(content, /not an approved liturgical translation/i);
   assert.match(content, /second Letter to the Corinthians/i);
   assert.match(content, /Ignatius of Antioch/i);
   assert.doesNotMatch(content, /long reading is not yet present/i);

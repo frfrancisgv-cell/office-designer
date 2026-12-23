@@ -56,6 +56,8 @@ export interface Block {
   second?: SecondText;
   /** The same, not printed now: chosen again in the block's Languages. */
   setAside?: SecondText;
+  /** An antiphon after its psalm is printed as words alone: these, where they were changed by hand. */
+  repeatText?: string;
   id: string;
   type: BlockType;
   content: string;

@@ -872,3 +872,14 @@
 .both-languages.book-rows { row-gap: 0.65em; }
 .both-languages > * { min-width: 0; }
 @media screen and (max-width: 480px) { .both-languages, .book-beside { grid-template-columns: 1fr !important; } }
+
+/* The same while a block is edited (lib/edit-layout.ts). */
+.edit-sign { color: var(--rubric-color); }
+.edit-paragraph + .edit-paragraph { margin-top: 0.55em; }
+.book-psalm .edit-paragraph + .edit-paragraph { margin-top: 0; }
+.book-psalm .edit-paragraph:not(:last-child) { margin-bottom: 0.65em; }
+.book-psalm .edit-line { padding-inline-start: var(--verse-indent, 1.4em); text-indent: calc(-1 * var(--verse-indent, 1.4em)); }
+.psalm-columns .edit-paragraph { break-inside: avoid; }
+.book-under .book-translation:has([contenteditable]) { columns: auto; }
+.book-under .book-translation [contenteditable] { columns: 2; column-gap: 1em; }
+.book-under .book-translation .edit-paragraph { break-inside: avoid; }
