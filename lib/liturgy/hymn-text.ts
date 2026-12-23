@@ -226,7 +226,8 @@ export function partVerses(text: string): string {
   return lines.map((line) => {
     if (!near(verseSyllables(line.replace(/\s*Amen\.\s*$/, '')), whole)) return line;
     // A cæsura the count misses by one (a hiatus, a diaeresis: «Iesu, auctor») is still found, at a capital or a comma first.
-    const cuts = [...line.matchAll(/ /g)].map((m) => ({ at: m.index, off: Math.abs(verseSyllables(line.slice(0, m.index)) - short) + Math.abs(verseSyllables(rest(line.slice(m.index))) - (whole - short))
+    // (Never between a guillemet and its words: «Hosánna David fílio / » claris».)
+    const cuts = [...line.matchAll(/(?<!«) (?!»)/g)].map((m) => ({ at: m.index, off: Math.abs(verseSyllables(line.slice(0, m.index)) - short) + Math.abs(verseSyllables(rest(line.slice(m.index))) - (whole - short))
       + (/^ \p{Lu}/u.test(line.slice(m.index)) ? -0.5 : 0) + (/[,;:.!?]$/.test(line.slice(0, m.index)) ? -0.25 : 0) }))
       .filter((c) => c.off <= 4).sort((a, b) => a.off - b.off);
     return cuts.length ? `${line.slice(0, cuts[0].at)}\n${line.slice(cuts[0].at + 1)}` : line;
