@@ -270,6 +270,18 @@ test('an override sends one tone to the stress-aware engine and leaves the rest 
   } finally { stub.restore(); }
 });
 
+test('Latin is never given the marks of the English pointing', async () => {
+  const stub = stubPointing();
+  try {
+    const blocks = [gregorianPsalm({ id: 'la', lang: 'la', content: 'Dómine, scrutátus es * et cognovísti me.' })];
+    const preferences = { ...DEFAULT_USER_PREFERENCES, defaultLanguage: 'la' as const };
+    assert.equal(preferences.psalms.engine, 'lypsautierant');
+    await applyUserPreferences(blocks, preferences, 'generated', 'vespers', 'la');
+    const pointed = stub.calls.filter(call => call.action === 'point').map(call => call.url);
+    assert.deepEqual(pointed, ['/api/psalm-tone']);
+  } finally { stub.restore(); }
+});
+
 test('an override to a Gregorian tone bypasses the engine and the antiphon’s own tone', async () => {
   const stub = stubPointing();
   try {

@@ -11,16 +11,19 @@ import type { BookFont, OfficeMargins, OfficeSettings, PaperSize } from './types
 
 const MM = 25.4;
 
-/** Paper and the margins it is set with unless others are asked for, in inches. */
+/**
+ * The book's margins are the blank paper to the first thing printed, the running head included.
+ * Paper and the margins it is set with unless others are asked for, in inches.
+ */
 export const PAPERS: Record<Exclude<PaperSize, 'Custom'>, {
   label: string; widthIn: number; heightIn: number; widthCss: string; heightCss: string; printSize: string; margins: OfficeMargins;
 }> = {
-  Letter: { label: 'US Letter', widthIn: 8.5, heightIn: 11, widthCss: '8.5in', heightCss: '11in', printSize: '8.5in 11in', margins: { top: 1, bottom: 1, inner: 1, outer: 1 } },
-  HalfLetter: { label: 'Half Letter booklet', widthIn: 5.5, heightIn: 8.5, widthCss: '5.5in', heightCss: '8.5in', printSize: '5.5in 8.5in', margins: { top: 0.75, bottom: 0.75, inner: 0.75, outer: 0.6 } },
-  Trade6x9: { label: 'Trade book, 6 × 9 in', widthIn: 6, heightIn: 9, widthCss: '6in', heightCss: '9in', printSize: '6in 9in', margins: { top: 0.75, bottom: 0.75, inner: 0.75, outer: 0.6 } },
-  RoyalOctavo: { label: 'Royal Octavo, 6.14 × 9.21 in', widthIn: 6.14, heightIn: 9.21, widthCss: '6.14in', heightCss: '9.21in', printSize: '6.14in 9.21in', margins: { top: 0.75, bottom: 0.75, inner: 0.75, outer: 0.6 } },
-  A4: { label: 'A4', widthIn: 210 / MM, heightIn: 297 / MM, widthCss: '210mm', heightCss: '297mm', printSize: 'A4', margins: { top: 0.98, bottom: 0.98, inner: 0.98, outer: 0.98 } },
-  A5: { label: 'A5 booklet', widthIn: 148 / MM, heightIn: 210 / MM, widthCss: '148mm', heightCss: '210mm', printSize: 'A5', margins: { top: 0.71, bottom: 0.71, inner: 0.71, outer: 0.59 } },
+  Letter: { label: 'US Letter', widthIn: 8.5, heightIn: 11, widthCss: '8.5in', heightCss: '11in', printSize: '8.5in 11in', margins: { top: 0.7, bottom: 0.7, inner: 1, outer: 0.9 } },
+  HalfLetter: { label: 'Half Letter booklet', widthIn: 5.5, heightIn: 8.5, widthCss: '5.5in', heightCss: '8.5in', printSize: '5.5in 8.5in', margins: { top: 0.4, bottom: 0.4, inner: 0.75, outer: 0.55 } },
+  Trade6x9: { label: 'Trade book, 6 × 9 in', widthIn: 6, heightIn: 9, widthCss: '6in', heightCss: '9in', printSize: '6in 9in', margins: { top: 0.4, bottom: 0.4, inner: 0.75, outer: 0.55 } },
+  RoyalOctavo: { label: 'Royal Octavo, 6.14 × 9.21 in', widthIn: 6.14, heightIn: 9.21, widthCss: '6.14in', heightCss: '9.21in', printSize: '6.14in 9.21in', margins: { top: 0.4, bottom: 0.4, inner: 0.75, outer: 0.55 } },
+  A4: { label: 'A4', widthIn: 210 / MM, heightIn: 297 / MM, widthCss: '210mm', heightCss: '297mm', printSize: 'A4', margins: { top: 0.7, bottom: 0.7, inner: 1, outer: 0.9 } },
+  A5: { label: 'A5 booklet', widthIn: 148 / MM, heightIn: 210 / MM, widthCss: '148mm', heightCss: '210mm', printSize: 'A5', margins: { top: 0.4, bottom: 0.4, inner: 0.75, outer: 0.55 } },
 };
 
 export const DEFAULT_PAPER_SIZE: PaperSize = 'HalfLetter';
@@ -29,21 +32,23 @@ export const BOOK_FONTS: BookFont[] = [
   'EB Garamond', 'Adobe Caslon Pro', 'Adobe Jenson Pro', 'Charis SIL', 'Berenis ADF Pro', 'Latin Modern Roman', 'Inter',
 ];
 
+/** The psalter book's own (its DEFAULT_PSALTER_SETTINGS). */
 export const DEFAULT_OFFICE_SETTINGS: OfficeSettings = {
   paperSize: DEFAULT_PAPER_SIZE,
-  baseFontSize: 12,
+  baseFontSize: 10.5,
   fontFamily: 'EB Garamond',
-  rubricColor: '#C00000',
-  lineSpacing: 'tight',
-  twoSide: false,
-  staffSize: 17,
+  rubricColor: '#B91C1C',
+  lineSpacing: 'normal',
+  twoSide: true,
+  staffSize: 15,
   showModes: true,
   showPageNumbers: true,
-  runningHeader: false,
-  verseIndentEm: 1.2,
+  runningHeader: true,
+  repeatWithNotes: false,
+  verseIndentEm: 1.4,
 };
 
-export const OFFICE_SETTINGS_KEY = 'office-designer:page-settings:v1';
+export const OFFICE_SETTINGS_KEY = 'office-designer:page-settings:v2';
 
 const between = (value: unknown, low: number, high: number, fallback: number): number => {
   const n = typeof value === 'number' ? value : Number.NaN;
@@ -110,11 +115,12 @@ export function normalizeOfficeSettings(value: unknown): OfficeSettings {
     fontFamily: fontOf(raw),
     rubricColor: /^#[0-9a-f]{6}$/i.test(raw.rubricColor ?? '') ? raw.rubricColor! : base.rubricColor,
     lineSpacing: ['tight', 'normal', 'relaxed'].includes(raw.lineSpacing ?? '') ? raw.lineSpacing! : base.lineSpacing,
-    twoSide: flag(raw.twoSide, false),
-    staffSize: between(raw.staffSize, 10, 30, 17),
-    showModes: flag(raw.showModes, true),
-    showPageNumbers: flag(raw.showPageNumbers, true),
-    runningHeader: flag(raw.runningHeader, false),
-    verseIndentEm: between(raw.verseIndentEm, 0, 5, 1.2),
+    twoSide: flag(raw.twoSide, base.twoSide!),
+    staffSize: between(raw.staffSize, 10, 30, base.staffSize!),
+    showModes: flag(raw.showModes, base.showModes!),
+    showPageNumbers: flag(raw.showPageNumbers, base.showPageNumbers!),
+    runningHeader: flag(raw.runningHeader, base.runningHeader!),
+    repeatWithNotes: flag(raw.repeatWithNotes, false),
+    verseIndentEm: between(raw.verseIndentEm, 0, 5, base.verseIndentEm!),
   };
 }

@@ -1,0 +1,146 @@
+/**
+ * A pointed psalm's two translations side by side: how the PDF (book-renderer)
+ * and the web page (app/page.tsx) cut it into rows, shared so the two agree.
+ */
+
+export const DOXOLOGY_START = /^(?:\d+\s+)?(?:glory (?:be )?to the father|gloria patri)/i;
+
+export function plainPsalmLine(html: string): string {
+  return html
+    .replace(/<span class="lyps-mk"[^>]*>[^<]*<\/span>/g, '')
+    .replace(/<[^>]+>/g, '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .trim();
+}
+
+/**
+ * The English strophes divided as the Latin's, verse for verse: the translations
+ * divide some psalms differently (Ps 135: «Os habent…» and «Símiles illis erunt»
+ * in one Latin strophe, two English ones), and strophes side by side that hold
+ * different verses leave gaps under the shorter. Only where both have as many
+ * strophes and as many verses (one «*» each); otherwise the English stands as it is.
+ */
+export function strophesLikeLatin(en: string, la: string): string {
+  const plain = (l: string) => l.replace(/<[^>]*>/g, '').trim();
+  const strophes = (t: string) => t.trim().split(/\n\s*\n/).map((st) => st.split('\n'));
+  const verses = (st: string[]) => st.filter((l) => /\*$/.test(plain(l))).length;
+  const stEn = strophes(en);
+  const stLa = strophes(la);
+  const counts = stLa.map(verses);
+  const lines = stEn.flat();
+  const total = counts.reduce((a, b) => a + b, 0);
+  // Strophes are set side by side only where both have as many (renderParallelPsalm).
+  if (!total || stEn.length !== stLa.length || counts.some((c) => !c) || stEn.map(verses).join() === counts.join() ||
+    lines.filter((l) => /\*$/.test(plain(l))).length !== total) return en;
+  // A verse begins on its «*» line, or on the flex («†») line before it.
+  const starts = lines.flatMap((l, i) => (/\*$/.test(plain(l)) ? [i > 0 && /†$/.test(plain(lines[i - 1])) ? i - 1 : i] : []));
+  let first = 0;
+  return counts.map((c, k) => {
+    const at = k === counts.length - 1 ? lines.length : starts[first + c];
+    const part = lines.slice(k === 0 ? 0 : starts[first], at);
+    first += c;
+    return part.join('\n');
+  }).join('\n\n');
+}
+
+/**
+ * Whether the English strophes hold the Latin's verses, strophe for strophe:
+ * as many of them, each with as many «*» (a strophe with none, as the sung
+ * canticle's «Allelúia», is taken as matching). Psalm 21 set «Exaltáre, Dómine»
+ * beside «The kíng has pláced his trúst», and Daniel 3 drifted by two verses.
+ */
+export function strophesMatch(en: string, la: string): boolean {
+  const plain = (l: string) => l.replace(/<[^>]*>/g, '').trim();
+  const counts = (t: string) => t.trim().split(/\n\s*\n/).map((st) => st.split('\n').filter((l) => /\*$/.test(plain(l))).length);
+  const a = counts(en);
+  const b = counts(la);
+  return a.length === b.length && a.every((c, k) => !c || !b[k] || c === b[k]);
+}
+
+interface VerseLine { text: string; num: number | null; strophe: number }
+
+/** A pointed psalm's lines, each with the verse it begins and its strophe, and its Gloria Patri apart. */
+function linesWithVerses(content: string, nums: (number | null)[]): { lines: VerseLine[]; doxology?: string } | null {
+  const raw = content.replace(/<br\s*\/?>/gi, '\n').split('\n');
+  const lines: VerseLine[] = [];
+  let strophe = 0, k = 0, blank = false;
+  for (let i = 0; i < raw.length; i++) {
+    if (!raw[i].trim()) { blank = true; continue; }
+    if (lines.length && DOXOLOGY_START.test(plainPsalmLine(raw[i]))) {
+      return k + raw.slice(i).filter((l) => l.trim()).length === nums.length ? { lines, doxology: raw.slice(i).join('\n') } : null;
+    }
+    if (blank && lines.length) strophe += 1;
+    blank = false;
+    lines.push({ text: raw[i], num: nums[k++] ?? null, strophe });
+  }
+  return k === nums.length ? { lines } : null;
+}
+
+const strophesText = (lines: VerseLine[]) => lines
+  .map((l, i) => (i > 0 && l.strophe !== lines[i - 1].strophe ? `\n${l.text}` : l.text)).join('\n');
+
+/**
+ * The psalm cut into rows set side by side, verse for verse: each Latin strophe
+ * begins level with the English line that begins the same verse. The Revised
+ * Grail divides its strophes otherwise than the Nova Vulgata (Psalm 141: five
+ * English to three Latin), and the two columns run free within a row, so they
+ * drift by a strophe at most, never by a page (2026-12-09). Null when the verses
+ * cannot be matched.
+ */
+export function rowsByVerse(
+  en: string, la: string, enNums: (number | null)[], laNums: (number | null)[],
+): { rows: [string, string][]; doxologyEn?: string; doxologyLa?: string } | null {
+  const e = linesWithVerses(en, enNums);
+  const l = linesWithVerses(la, laNums);
+  if (!e || !l) return null;
+  // A row starts wherever either translation starts a strophe on a verse the
+  // other begins a line with (Ps 45: the Latin's long strophe of vv. 3-6 is
+  // cut where the English starts «Gird your sword» and «May your right hand»).
+  // A strophe that starts inside a verse is matched line for line within it
+  // (Ps 138, 2: the English starts one at «Í give thanks», the verse's second
+  // line, which the Latin's «et confitébor» answers, not «adorábo»).
+  const firstOfVerse = (side: typeof e, i: number) => {
+    let k = i;
+    for (let m = i - 1; m >= 0 && (side.lines[m].num === null || side.lines[m].num === side.lines[i].num); m--) {
+      if (side.lines[m].num === side.lines[i].num) k = m;
+    }
+    return k;
+  };
+  const starts = (side: typeof e, other: typeof e, swap: boolean) => side.lines.flatMap((line, i) => {
+    if (i === 0 || line.strophe === side.lines[i - 1].strophe || line.num === null) return [];
+    const j0 = other.lines.findIndex((x) => x.num === line.num);
+    if (j0 < 0) return [];
+    let end = j0 + 1;
+    while (end < other.lines.length && (other.lines[end].num === null || other.lines[end].num === line.num)) end += 1;
+    // A line past the other's verse (Ps 46's refrain, set inside v. 4 by the
+    // English) starts the row after that verse.
+    const j = Math.min(j0 + i - firstOfVerse(side, i), end);
+    return j > 0 && j < other.lines.length ? [(swap ? [j, i] : [i, j]) as [number, number]] : [];
+  });
+  const candidates = [...starts(l, e, true), ...starts(e, l, false)].sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  const cuts: [number, number][] = [[0, 0]];
+  for (const c of candidates) {
+    const last = cuts[cuts.length - 1];
+    if (c[0] > last[0] && c[1] > last[1]) cuts.push(c);
+  }
+  if (cuts.length < 2) return null;
+  cuts.push([e.lines.length, l.lines.length]);
+  const rows: [string, string][] = [];
+  for (let k = 0; k + 1 < cuts.length; k++) {
+    rows.push([strophesText(e.lines.slice(cuts[k][0], cuts[k + 1][0])), strophesText(l.lines.slice(cuts[k][1], cuts[k + 1][1]))]);
+  }
+  return { rows, doxologyEn: e.doxology, doxologyLa: l.doxology };
+}
+
+/**
+ * Sets the Gloria Patri apart as a strophe of its own: the sources run it on
+ * from the last verse in one language and not in the other.
+ */
+export function isolateDoxology(content: string): { html: string; hasDoxology: boolean } {
+  const lines = content.replace(/<br\s*\/?>/gi, '\n').split('\n');
+  const at = lines.findIndex((line, i) => i > 0 && DOXOLOGY_START.test(plainPsalmLine(line)));
+  if (at < 0) return { html: lines.join('\n'), hasDoxology: false };
+  if (lines[at - 1].trim()) lines.splice(at, 0, '');
+  return { html: lines.join('\n'), hasDoxology: true };
+}

@@ -146,8 +146,10 @@ export interface OfficeSettings {
   /** The mode over a score's initial. */
   showModes?: boolean;
   showPageNumbers?: boolean;
-  /** The office's name at the head of each page after the first. */
+  /** The day and the Hour at the head of each page, as in the psalter book. */
   runningHeader?: boolean;
+  /** The antiphon after its psalm with its notes again, and not its words alone. */
+  repeatWithNotes?: boolean;
   /** How far psalms and unscored hymns stand in from the margin. */
   verseIndentEm?: number;
 }

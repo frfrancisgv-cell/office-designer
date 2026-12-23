@@ -16,13 +16,13 @@ set -uo pipefail
 od="$(cd "$(dirname "$0")/.." && pwd)"
 psalter="${ENGLISH_PSALTER_DIR:-$HOME/englishPsalter}"
 cache="$od/build-cache"; work="$cache/psalter-build-worktree"; at="$cache/psalter-at"
-todo="$cache/psalter-to-build.txt"; tried="$cache/psalter-build.tried"; ready=refs/psalter-build/ready
+waiting="$cache/psalter-to-build.txt"; todo="$cache/psalter-build.list"; tried="$cache/psalter-build.tried"; ready=refs/psalter-build/ready
 known='is offered its common'
 say() { echo "$(date '+%F %T') $*"; }
-[ -s "$todo" ] || exit 0
+[ -s "$waiting" ] || exit 0
 exec 7>"$cache/psalter-build.lock"; flock -n 7 || exit 0
 [ "${1:-}" = "--check" ] || exec >>"$cache/psalter-build.log" 2>&1
-list="$(sha256sum < "$todo" | cut -c1-16)"
+list="$(sha256sum < "$waiting" | cut -c1-16)"
 
 changed() { git -C "$work" add -A -- . ':!node_modules' ':!liturgia-horarum' 2>/dev/null; git -C "$work" diff --cached --name-status --no-renames; }
 check() { # prints what is wrong
@@ -86,7 +86,9 @@ prepare() {
   git -C "$od" worktree add -q --detach "$work" main || return 1
   ln -s "$od/node_modules" "$work/node_modules"; [ ! -e "$od/liturgia-horarum" ] || ln -s "$od/liturgia-horarum" "$work/liturgia-horarum"
   git clone -q --shared --no-checkout "$psalter" "$at" && git -C "$at" config core.hooksPath /dev/null || return 1
-  git -C "$at" checkout -q HEAD -- app components lib scripts README.md CLAUDE.md 2>/dev/null || git -C "$at" checkout -q HEAD -- app components lib scripts || return 1
+  git -C "$at" checkout -q HEAD -- app components lib scripts || return 1
+  # What is on the list at the commit just copied, not at the one the hook saw.
+  { ENGLISH_PSALTER_DIR="$at" "$work/scripts/sync-from-psalter.sh" --check | grep -E '^(changed there|gone)'; (cd "$work" && ENGLISH_PSALTER_DIR="$at" node scripts/psalter-settings.mjs) | grep -v '^every setting'; } > "$todo" || true
   (cd "$work" && npm run -s test:unit 2>&1 | grep -oE '^# pass [0-9]+' | grep -oE '[0-9]+') > "$cache/psalter-build.passing"
   [ -s "$cache/psalter-build.passing" ] # the test known to fail makes the line above fail too
 }
@@ -94,6 +96,7 @@ prepare() {
 build() {
   local n wrong='' prompt code
   prepare || { give_up "the worktree could not be made"; return 1; }
+  [ -s "$todo" ] || { say "nothing is left to build"; : > "$waiting"; return 1; }
   for n in 1 2; do
     prompt="$(sed "s#psalter-at#$at#g; s#\./$at#$at#g" "$od/scripts/psalter-build.md"; printf '\nThe list:\n%s\n' "$(cat "$todo")"; [ -z "$wrong" ] || printf '\nAn earlier try is already in this folder. Its check found this, to be put right:\n%s\n' "$wrong")"
     session "$prompt"; code=$?
@@ -127,7 +130,7 @@ publish() { # under the hook's locks, so that nothing else moves main or release
   fi
   git update-ref -d "$ready"
   if ./scripts/release.sh | tail -1; [ "${PIPESTATUS[0]}" = 0 ] && for _ in 1 2 3 4 5 6 7 8 9 10; do sleep 2; curl -sf -m 5 -o /dev/null http://127.0.0.1:4001/ && break; done && curl -sf -m 10 -o /dev/null http://127.0.0.1:4001/; then
-    : > "$todo"; rm -f "$tried"; say "ok, released"; return 0
+    : > "$waiting"; rm -f "$tried"; say "ok, released"; return 0
   fi
   git reset -q --keep "$before"
   if [ "$(readlink .next-releases/live)" != "$live" ]; then ln -sfn "$live" .next-releases/live; pm2 restart office-designer >/dev/null; fi
@@ -136,6 +139,7 @@ publish() { # under the hook's locks, so that nothing else moves main or release
 
 if ! git -C "$od" rev-parse -q --verify "$ready" >/dev/null; then
   [ "$(cat "$tried" 2>/dev/null)" != "$list" ] || exit 0
+  cp "$waiting" "$todo" # the hook writes the list anew at each commit there
   say "to be built: $(cat "$todo")"
   build || { clean_up; exit 1; }
 fi

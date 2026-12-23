@@ -15,7 +15,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 
-import { buildLatexDocument, escLtx } from './renderer';
+import { buildLatexDocument } from './renderer';
+import { escLtx } from './book-renderer';
 import type { Block, OfficeSettings } from '@/lib/types';
 
 test('chant translations follow the score and can be omitted without removing the score', () => {
@@ -23,7 +24,7 @@ test('chant translations follow the score and can be omitted without removing th
   for (const type of ['antiphon', 'invitatory-antiphon', 'hymn'] as const) {
     const block: Block = { id: type, type, content: 'Translation example', gabcScore: '(c4) Test(g) (::)' };
     const included = buildLatexDocument([block], settings);
-    assert.ok(included.texContent.indexOf('Translation example') > included.texContent.indexOf('\\gregorioscore{'));
+    assert.ok(included.texContent.indexOf('Translation example') > included.texContent.lastIndexOf('\\officescore{'));
     const omitted = buildLatexDocument([{ ...block, printTranslation: false }], settings);
     assert.ok(!omitted.texContent.includes('Translation example'));
     assert.equal(Object.keys(omitted.gabcFiles).length, 1);
@@ -108,7 +109,7 @@ test('the \\x00 sentinel names contain no escapable character', () => {
   //
   // Read out of the source rather than duplicated here, so renaming a
   // sentinel cannot quietly escape this check.
-  const source = fs.readFileSync(path.join(import.meta.dirname, 'renderer.ts'), 'utf8')
+  const source = fs.readFileSync(path.join(import.meta.dirname, 'book-renderer.ts'), 'utf8')
     // Comments out first: the note above the escape table quotes the old
     // "\x00BOLD_OPEN\x00" by name to explain what went wrong, and that is
     // prose, not a sentinel in use.
@@ -124,4 +125,49 @@ test('the \\x00 sentinel names contain no escapable character', () => {
   for (const name of new Set(names)) {
     assert.equal(escLtx(name), name, `sentinel "${name}" is altered by escLtx`);
   }
+});
+
+const office: Block[] = [
+  { id: 'a', type: 'heading', content: 'LAUDS — Morning Prayer' },
+  { id: 'b', type: 'subheading', content: 'Wednesday, December 23, 2026' },
+  { id: 'c', type: 'subheading', content: 'December 23' },
+  { id: 'd', type: 'heading', content: 'PSALMODY' },
+  { id: 'e', type: 'antiphon', content: 'Ant. 1. Peace be within you.', gabcScore: 'annotation: 1g;\n%%\n(c4) Fi(f)at(g) \\greheightstar() pax.(h) (::) E(h) u(h) o(g) u(f) a(g) e.(f) (::)' },
+  { id: 'f', type: 'rubric', content: 'Psalm 122' },
+  { id: 'g', type: 'psalm', lang: 'en', content: 'I rejoiced *\nwhen they said.' },
+  { id: 'h', type: 'antiphon', content: 'Ant. 1. Peace be within you.', gabcScore: 'annotation: 1g;\n%%\n(c4) Fi(f)at(g) \\greheightstar() pax.(h) (::) E(h) u(h) o(g) u(f) a(g) e.(f) (::)' },
+  { id: 'i', type: 'page-break', content: '' },
+  { id: 'j', type: 'heading', content: 'READING' },
+  { id: 'k', type: 'text', content: 'Ier 30, 21a. 22\nThus says the Lord.' },
+  { id: 'l', type: 'heading', content: 'DISMISSAL' },
+  { id: 'm', type: 'antiphon', content: 'V. Let us bless the Lord.', gabcScore: '(c4) Be(h)ne(h)di(h)cá(h)mus.(h) (::)' },
+];
+
+test('an office is set as the psalter book sets it', () => {
+  const { texContent: tex, gabcFiles } = buildLatexDocument(office, {} as OfficeSettings);
+  // The day in red over the Hour, and once.
+  assert.ok(tex.indexOf('Wednesday, December~23, 2026') < tex.lastIndexOf('Lauds — Morning'));
+  assert.doesNotMatch(tex, /\noindent [^\n]*\bDecember~?23\\par/);
+  assert.match(Object.values(gabcFiles)[0], /annotation: Ant\. 1;\nannotation: 1g;/);
+  assert.match(tex, /\\begin\{psalmcolumns\}/);
+  assert.match(tex, /\\MakeUppercase\{READING\} \(Ier\s30, 21a\. 22\)/);
+  assert.match(tex, /\n\\newpage\n/);
+  assert.doesNotMatch(tex, /OFFICERAW/);
+  // After its psalm the antiphon is its words; what is no antiphon is not called one.
+  assert.match(tex, /Ant\.\}\}\\enspace Fiat pax\./);
+  assert.equal(Object.keys(gabcFiles).length, 2);
+  assert.doesNotMatch(tex, /enspace [^\n]*Let us bless/);
+  assert.equal(Object.keys(buildLatexDocument(office, { repeatWithNotes: true } as OfficeSettings).gabcFiles).length, 3);
+});
+
+test('an uploaded score and a page break stand where they were put', () => {
+  const { texContent, imageFiles } = buildLatexDocument([
+    { id: 'a', type: 'text', content: 'Before' },
+    { id: 'b', type: 'hymn', content: 'Words of it', musicDataUri: 'data:image/png;base64,AAAA' },
+    { id: 'c', type: 'text', content: 'After' },
+  ], {} as OfficeSettings);
+  assert.deepEqual(Object.keys(imageFiles), ['score-0.png']);
+  const at = ['Before', '\\includegraphics[width=\\linewidth]{score-0.png}', 'Words of~it', 'After'].map(s => texContent.lastIndexOf(s));
+  assert.deepEqual(at, [...at].sort((a, b) => a - b));
+  assert.ok(at.every(n => n > 0));
 });

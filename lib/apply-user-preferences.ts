@@ -446,8 +446,11 @@ export async function applyUserPreferences(
     const localized = await loadPreferredText(block, profile, language);
     if (engine === 'none') return [localized];
     if (engine === 'philip-thomas' && localized.lang !== 'la') return [await pointPhilipThomasTone(localized)];
-    if (engine === 'gregorian' || engine === 'philip-thomas') {
-      return await pointGregorian(localized, profile, override, chant.scores === 'all' && !block.second && engine === 'gregorian');
+    // The marks under the syllables are an English pointing. Latin is sung to the tone's own cadences,
+    // the accent bold and the syllables before it italic, as the psalter book has it.
+    const latin = localized.lang === 'la' && engine === 'lypsautierant';
+    if (latin || engine === 'gregorian' || engine === 'philip-thomas') {
+      return await pointGregorian(localized, profile, latin ? undefined : override, chant.scores === 'all' && !block.second && engine === 'gregorian');
     }
     if (engine === 'lypsautierant') return [await pointLypsautierant(localized, profile, corrections, override)];
     if (engine === 'created') {

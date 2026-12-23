@@ -188,6 +188,9 @@ The data on disk:
 
 ### The three pointing engines
 
+The stress-aware marks are for English. A Latin psalm is always given the cadences of its tone
+(accent bold, the syllables before it italic), alone or beside the English, as in the psalter book.
+
 They coexist deliberately, and are chosen per block in the UI:
 
 - **`psalm-tone-engine.ts`** — GABC-driven. Counts accents and preparatory
@@ -230,7 +233,7 @@ They coexist deliberately, and are chosen per block in the UI:
 | `app/` | Next.js app router; the editor page and every API route |
 | `components/` | the editor UI — `office-editor.tsx` is the root, `BlockEditor.tsx` one block |
 | `hooks/` | document state (`useOfficeBlocks`), pointing (`useBlockPointing`), saved accents (`useAccentCorrections`) |
-| `lib/latex/` | `renderer.ts` builds the .tex; `process.ts` runs gregorio and lualatex |
+| `lib/latex/` | `renderer.ts` turns an office into the psalter book's blocks; `book-renderer.ts`, copied from englishPsalter, sets them as the book is set; `process.ts` runs gregorio and lualatex |
 | `lib/psalm-tones/` | the three pointing engines and the tone catalogue |
 | `lib/liturgy/` | offline office construction, for `/api/liturgy` |
 | `app/api/ibreviary/` | the scraper, and the OCO → GregoBase chant lookup |
@@ -322,9 +325,8 @@ what is publishable, not by what is coded.
   hook compares its `PsalterBookSettings` with
   [lib/psalter-settings-map.json](lib/psalter-settings-map.json), which says
   where each setting is found here or why it has no place in a booklet, and
-  lists what is new, or changed in a function kept by hand (`lib/latex/gabc-file.ts`,
-  `lib/psalm-tones/philip-thomas/point-text.ts`). `npm run psalter:todo` prints the
-  list. [scripts/psalter-build.sh](scripts/psalter-build.sh) then has a Claude session
+  lists what is new, or changed in a function kept by hand
+  (`lib/psalm-tones/philip-thomas/point-text.ts`). `npm run psalter:todo` prints the list. [scripts/psalter-build.sh](scripts/psalter-build.sh) then has a Claude session
   build it in a worktree ([its instructions](scripts/psalter-build.md)), checks the
   result (allowed files only, types, lint, every test, a build of the site) and
   releases it. After two tries that do not pass, the list waits for a person; the log is

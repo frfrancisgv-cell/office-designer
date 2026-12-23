@@ -21,15 +21,15 @@
   },
   "showRunningHeaders": {
     "type": "boolean",
-    "here": "Page menu: Name of the office at the head of each page"
+    "here": "Page menu: The day and the Hour at the head of each page"
   },
   "runningHeaderRule": {
     "type": "boolean",
-    "here": "Not here: the running head has no rule under it."
+    "here": "In the PDF, with the running head (Page menu)."
   },
   "runningHeaderColor": {
     "type": "'black' | 'rubric'",
-    "here": "Not here: the running head is in the color of the rubrics."
+    "here": "Not here: the running head is in the color of the rubrics, as the book has it."
   },
   "showPageNumbers": {
     "type": "boolean",
@@ -85,7 +85,7 @@
   },
   "elementStyles": {
     "type": "Record<'dayHeading' | 'hourHeading' | 'sectionHeading' | 'rubric' | 'psalmHeading' | 'psalmSubtitle' | 'psalmQuote' | 'antiphon' | 'psalmBody' | 'readingBody' | 'responsory' | 'preces' | 'collect', { fontSizeScale: number; shape: 'upright' | 'italic' | 'scshape' | 'uppercase'; weight: 'regular' | 'bold'; color: 'black' | 'rubric'; align: 'left' | 'center' | 'justify' }>",
-    "here": "Not here: each block can be made bold, italic or underlined by hand; there is no style for a whole kind of block."
+    "here": "The PDF has the book's own styles; they cannot be changed for one kind of text here."
   },
   "renderChantScores": {
     "type": "'all' | 'antiphons-only' | 'text-only'",
@@ -165,7 +165,7 @@
   },
   "repeatAntiphonAfterPsalm": {
     "type": "boolean",
-    "here": "Settings, Structure: Repeated antiphons"
+    "here": "Settings, Structure: Repeated antiphons; Page menu: Notes again for the antiphon after a psalm"
   },
   "inlineOrdinaryTexts": {
     "type": "boolean",

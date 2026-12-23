@@ -41,7 +41,7 @@ import {
 import { getLatinOfficeReadings } from './latin-office-readings';
 import { getMachineEnglishOfficeReadings } from './machine-office-readings';
 import { getLatinDaytimeText } from './latin-daytime';
-import { getCorpusHour, getCorpusLatinCanticle, PROVISIONAL_NOTICE } from './horarum-corpus';
+import { getCorpusHour, getCorpusLatinCanticle, PROVISIONAL_NOTICE, withLatinStrophes } from './horarum-corpus';
 
 export interface OfficeSpec {
   date: Date;
@@ -217,6 +217,11 @@ function getAdvent1(year: number): Date {
   const daysBack = dow === 0 ? 22 : dow + 21;
   return new Date(Date.UTC(year, 11, 25 - daysBack));
 }
+
+const latinPsalm = (id: number | string, verses?: string): string | null => {
+  const text = getLatinPsalmText(id, verses);
+  return text && withLatinStrophes(text, id);
+};
 
 // ── Gospel Canticle Loader ────────────────────────────────────────────────────
 
@@ -465,7 +470,7 @@ export async function generateCanonicalOffice(spec: OfficeSpec): Promise<Block[]
       blocks.push({ id: generateId(), type: 'antiphon', content: antText, place: String(antNum) });
 
       const textContent = lang === 'la'
-        ? (getLatinPsalmText(unit.id, unit.verses) || `[Psalmus ${unit.id}]`)
+        ? (latinPsalm(unit.id, unit.verses) || `[Psalmus ${unit.id}]`)
         : (getPsalmText(unit.id, collection, unit.verses)?.rawText || `[Psalm ${unit.id}]`);
 
       blocks.push({
@@ -562,7 +567,7 @@ export async function generateCanonicalOffice(spec: OfficeSpec): Promise<Block[]
         // `unit.verses` matters here as much as it does in English: Psalm 27
         // is prayed as 1-6 and 7-14 on the same day, and without the range
         // both slots printed the whole psalm.
-        textContent = getLatinPsalmText(unit.id, unit.verses) || `[Psalmus ${unit.id}]`;
+        textContent = latinPsalm(unit.id, unit.verses) || `[Psalmus ${unit.id}]`;
       } else {
         const p = getPsalmText(unit.id, collection, unit.verses);
         textContent = p?.rawText || `[Psalm ${unit.id}]`;
@@ -618,7 +623,7 @@ export async function generateCanonicalOffice(spec: OfficeSpec): Promise<Block[]
       });
 
       const textContent = lang === 'la'
-        ? (getLatinPsalmText(unit.id, unit.verses) || `[Psalmus ${unit.id}]`)
+        ? (latinPsalm(unit.id, unit.verses) || `[Psalmus ${unit.id}]`)
         : (getPsalmText(unit.id, collection, unit.verses)?.rawText || `[Psalm ${unit.id} — ${unit.title}]`);
 
       blocks.push({
@@ -668,7 +673,7 @@ export async function generateCanonicalOffice(spec: OfficeSpec): Promise<Block[]
       });
 
       const textContent = lang === 'la'
-        ? (getLatinPsalmText(unit.id, unit.verses) || `[Psalmus ${unit.id}]`)
+        ? (latinPsalm(unit.id, unit.verses) || `[Psalmus ${unit.id}]`)
         : (getPsalmText(unit.id, collection, unit.verses)?.rawText || `[Psalm ${unit.id}]`);
 
       blocks.push({

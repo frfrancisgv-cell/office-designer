@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getEntryByKey, getPsalmText, getCanticleText, listAllKeys, PsalmCollection } from '@/lib/psalm-tones/psalm-index';
 import { hebrewToVulgate } from '@/lib/liturgy/psalm-numbering';
+import { withLatinStrophes } from '@/lib/liturgy/horarum-corpus';
 import { getLatinPsalmText, getLatinCanticleText, getLatinGospelCanticleText } from '@/lib/liturgy/latin-texts';
 import { getEnglishGospelCanticleText } from '@/lib/liturgy/english-canticles';
 import type { GospelCanticle } from '@/lib/liturgy/english-canticles';
@@ -27,7 +28,8 @@ function cleanEntry(entry: any) {
 
 
 function getLocalLatinPsalm(hebrewNumStr: string) {
-  const rawText = getLatinPsalmText(hebrewNumStr);
+  const found = getLatinPsalmText(hebrewNumStr);
+  const rawText = found && withLatinStrophes(found, hebrewNumStr);
   if (!rawText) return null;
   return {
     key: `jgabc-psalm-${hebrewNumStr}`,

@@ -88,7 +88,7 @@ test('an office shared before the newer page settings still prints', () => {
   const old = { paperSize: 'HalfLetter', baseFontSize: 11, fontFamily: 'sans', rubricColor: '#C00000', lineSpacing: 'tight' } as OfficeSettings;
   const { texContent } = buildLatexDocument([{ id: 't', type: 'text', content: 'Words' }], old);
   assert.match(texContent, /\\setmainfont\{Inter\}/);
-  assert.match(texContent, /paperwidth=5\.5in, paperheight=8\.5in, top=0\.75in, bottom=0\.75in, left=0\.75in, right=0\.6in/);
+  assert.match(texContent, /paperwidth=5\.5in, paperheight=8\.5in, top=0\.4in, bottom=0\.4in, inner=0\.75in, outer=0\.55in/);
 });
 
 test('settings that cannot be are put right', () => {
@@ -96,7 +96,7 @@ test('settings that cannot be are put right', () => {
   assert.equal(s.paperSize, 'HalfLetter');
   assert.equal(s.staffSize, 30);
   assert.ok(s.marginsIn!.top < paperOf(s).heightIn / 2);
-  assert.equal(s.rubricColor, '#C00000');
+  assert.equal(s.rubricColor, '#B91C1C');
   assert.equal(normalizeUserPreferences({ chant: { scores: 'x', fixedTone: 'nope' } }).chant.scores, 'all');
 });
 

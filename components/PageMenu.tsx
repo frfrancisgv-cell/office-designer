@@ -67,18 +67,19 @@ export function PageMenu({ settings, setSettings }: { settings: OfficeSettings; 
     </label>
     {!['EB Garamond', 'Inter'].includes(fontOf(settings)) && <p className="text-[11px] leading-relaxed text-slate-500">The typeset PDF is in {fontOf(settings)}. The page on the screen shows EB Garamond where this device does not have it.</p>}
     <div className="grid grid-cols-2 gap-3">
-      <label className={label}>Text size<select className={field} value={settings.baseFontSize} onChange={e => set({ baseFontSize: Number(e.target.value) })}>{[8, 9, 10, 11, 12, 14, 17, 20].map(n => <option key={n} value={n}>{n} pt</option>)}</select></label>
+      <label className={label}>Text size<select className={field} value={settings.baseFontSize} onChange={e => set({ baseFontSize: Number(e.target.value) })}>{[8, 9, 10, 10.5, 11, 12, 14, 17, 20].map(n => <option key={n} value={n}>{n} pt</option>)}</select></label>
       <label className={label}>Line spacing<select className={field} value={settings.lineSpacing} onChange={e => set({ lineSpacing: e.target.value as OfficeSettings['lineSpacing'] })}><option value="tight">Tight</option><option value="normal">Normal</option><option value="relaxed">Relaxed</option></select></label>
-      <label className={label}>Chant size in the PDF<Inches value={settings.staffSize ?? 17} min={10} max={30} step={1} onChange={staffSize => set({ staffSize })} /></label>
-      <label className={label}>Verse indent, em<Inches value={settings.verseIndentEm ?? 1.2} min={0} max={5} step={0.1} onChange={verseIndentEm => set({ verseIndentEm })} /></label>
+      <label className={label}>Chant size in the PDF<Inches value={settings.staffSize ?? 15} min={10} max={30} step={1} onChange={staffSize => set({ staffSize })} /></label>
+      <label className={label}>Verse indent, em<Inches value={settings.verseIndentEm ?? 1.4} min={0} max={5} step={0.1} onChange={verseIndentEm => set({ verseIndentEm })} /></label>
       <label className={label}>Color of rubrics<input type="color" className={`${field} h-8 p-1`} value={settings.rubricColor} onChange={e => set({ rubricColor: e.target.value })} /></label>
     </div>
     <fieldset className="space-y-2">
       <legend className={`${label} mb-1`}>In the typeset PDF</legend>
       <label className={check}><input type="checkbox" checked={settings.showPageNumbers !== false} onChange={e => set({ showPageNumbers: e.target.checked })} />Page numbers</label>
-      <label className={check}><input type="checkbox" checked={settings.runningHeader === true} onChange={e => set({ runningHeader: e.target.checked })} />Name of the office at the head of each page</label>
+      <label className={check}><input type="checkbox" checked={settings.runningHeader !== false} onChange={e => set({ runningHeader: e.target.checked })} />The day and the Hour at the head of each page</label>
       <label className={check}><input type="checkbox" checked={settings.showModes !== false} onChange={e => set({ showModes: e.target.checked })} />Mode over each chant&rsquo;s initial</label>
-      <label className={check}><input type="checkbox" checked={settings.twoSide === true} onChange={e => set({ twoSide: e.target.checked })} />Two-sided: mirror inner and outer margins</label>
+      <label className={check}><input type="checkbox" checked={settings.twoSide !== false} onChange={e => set({ twoSide: e.target.checked })} />Two-sided: mirror inner and outer margins</label>
+      <label className={check}><input type="checkbox" checked={settings.repeatWithNotes === true} onChange={e => set({ repeatWithNotes: e.target.checked })} />Notes again for the antiphon after a psalm</label>
     </fieldset>
     <button type="button" className="text-[11px] text-slate-500 hover:text-slate-800" onClick={() => setSettings(DEFAULT_OFFICE_SETTINGS)}>Reset the page</button>
   </div>;

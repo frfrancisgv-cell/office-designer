@@ -1,0 +1,90 @@
+import { resolveCanticleKey } from '../liturgy/canticle-refs';
+import type { AreaLanguageMode, BookSection, EnglishSourceTag, PsalterBlock, PsalterBookSettings } from './types';
+
+function comparable(text: string): string {
+  return text.replace(/<[^>]*>/g, '').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&')
+    .normalize('NFD').replace(/\p{M}/gu, '').replace(/æ/gi, 'ae').replace(/œ/gi, 'oe')
+    .replace(/\s+/g, ' ').trim().toLowerCase();
+}
+
+/** One policy for every preview/PDF block, including pointed psalms. */
+export function textDisplayLanguage(
+  text: { textLa: string; textEn: string; enSource?: EnglishSourceTag },
+  requested: AreaLanguageMode,
+): AreaLanguageMode {
+  if (requested === 'la') return 'la';
+  if (!text.textLa.trim()) return 'en';
+  // A reading's source («(Ps 60, 2-3: CCL 39, 766)») is the same in both languages
+  // and stands under the title in each column, not once across the page.
+  if (/^\([^()]*\d[^()]*\)$/.test(comparable(text.textLa)) && comparable(text.textEn) === comparable(text.textLa)) return requested;
+  if (!text.textEn.trim() || text.enSource === 'latin-fallback'
+    || comparable(text.textEn) === comparable(text.textLa)) return 'la';
+  return requested;
+}
+
+/** The saints' solemnities of the General Calendar: their sections are titled by feast and Hour, without the rank. */
+const SAINTS_SOLEMNITIES = /^(?:Saint Joseph, Spouse of the Blessed Virgin Mary|The Annunciation of the Lord|The Nativity of Saint John the Baptist|Saints Peter and Paul, Apostles|The Assumption of the Blessed Virgin Mary|All Saints) — /;
+
+export function isSolemnity(section: Pick<BookSection, 'titleLa' | 'titleEn'>): boolean {
+  return /(?:^|\b)Sollemnitas\b/i.test(section.titleLa) || /(?:^|\b)Solemnity\b/i.test(section.titleEn) || SAINTS_SOLEMNITIES.test(section.titleEn);
+}
+
+function isSunday(section: BookSection): boolean {
+  return section.dayOfWeek === 0 || /\bDominica\b|\bSunday\b/i.test(section.titleLa + ' ' + section.titleEn);
+}
+
+/** Why a whole office is in both languages, where the selective settings make it so. */
+export function wholeOfficeInBoth(section: BookSection, settings: PsalterBookSettings): 'sundays' | 'solemnities' | null {
+  const places = settings.selectiveBilingual;
+  if (!places?.enabled) return null;
+  if (places.sundays && isSunday(section)) return 'sundays';
+  return places.solemnities && isSolemnity(section) ? 'solemnities' : null;
+}
+
+function isSeasonalProper(section: BookSection): boolean {
+  return section.partId === 'proprium-de-tempore'
+    && /^tempore-(adventus|nativitatis|quadragesimae|paschali)$/.test(section.chapterId);
+}
+
+/** The effective language policy for a block, including selectively bilingual editions. */
+export function blockLanguageMode(
+  block: Pick<PsalterBlock, 'area' | 'type' | 'hourKey' | 'canticleRef'>,
+  section: BookSection,
+  settings: PsalterBookSettings,
+): AreaLanguageMode {
+  const base = settings.areaLanguages[block.area] || 'en';
+  const selective = settings.selectiveBilingual;
+  if (!selective?.enabled) return base;
+  if (!selective.headingsAndRubrics && (block.area === 'headings' || block.area === 'psalm-headings' || block.area === 'rubrics')) return base;
+  if (!selective.intercessions && block.area === 'preces') return base;
+  if (block.area === 'front-matter') return selective.frontMatter ? selective.mode : base;
+  const wholeOffice = wholeOfficeInBoth(section, settings);
+  const antiphon = selective.antiphons && block.type.endsWith('antiphon');
+  // Psalm 95 is the Ordinary's too, though its area is the invitatory's: it stood in one language
+  // with its Gloria Patri in both (the owner, 21 December 2026). Not in the Appendix, which sings it once in each tone.
+  const ordinary = selective.ordinary && (block.area === 'ordinarium' || (block.area === 'invitatory' && block.type === 'psalm' && section.partId !== 'appendix-tonorum'));
+  const gospel = selective.ordinary && block.area === 'gospel-canticles';
+  const compline = selective.compline && block.hourKey === 'compline';
+  const ntVespers = selective.ntCanticlesAtVespers && block.type === 'canticle'
+    && (resolveCanticleKey(block.canticleRef || '') || '').startsWith('NT ')
+    && /^vespers/.test(block.hourKey);
+  const hymn = block.type === 'hymn' && (selective.hymns === 'all'
+    || (selective.hymns === 'sundays-and-seasons' && (isSunday(section) || isSeasonalProper(section))));
+  if (wholeOffice || compline || ordinary || antiphon || gospel || ntVespers || hymn) return selective.mode;
+  return base;
+}
+
+/**
+ * Whether a score has its translation in a narrow column beside it, not beneath: a hymn in both
+ * languages side by side, and the invitatory psalm, whose notes are the Latin's, wherever its
+ * English is printed (the owner, 21 December 2026). The share of the width the score takes, or 0.
+ */
+export function translationBeside(
+  block: Pick<PsalterBlock, 'type' | 'textLa' | 'textEn' | 'gabcScore'>,
+  mode: AreaLanguageMode,
+  settings: Pick<PsalterBookSettings, 'reprintSungText'>,
+): number {
+  if (!block.gabcScore || settings.reprintSungText || !block.textEn || block.textEn === block.textLa) return 0;
+  if (block.type === 'hymn') return mode === 'bilingual-side-by-side' ? 0.7 : 0;
+  return block.type === 'psalm' && (mode === 'bilingual-side-by-side' || mode === 'en') ? 0.66 : 0;
+}

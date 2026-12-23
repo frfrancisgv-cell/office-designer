@@ -26,7 +26,6 @@ by_hand() { # function, their file, ours
     stale=1; echo "changed there, to carry over by hand: $1 ($2 -> $3)"
   fi
 }
-by_hand buildGabcFile lib/latex/book-renderer.ts lib/latex/gabc-file.ts
 by_hand philipThomasLineHtml lib/psalter-book/enrich.ts lib/psalm-tones/philip-thomas/point-text.ts
 by_hand philipThomasToneFromMode lib/psalter-book/enrich.ts lib/psalm-tones/philip-thomas/point-text.ts
 by_hand pointEnglishPhilipThomas lib/psalter-book/enrich.ts lib/psalm-tones/philip-thomas/point-text.ts
