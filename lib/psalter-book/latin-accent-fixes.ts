@@ -205,6 +205,7 @@ const MISREAD_WORDS: Record<string, string> = {
   'prœbens': 'præbens', 'fíliœ': 'fíliæ', 'pæna': 'pœna', 'pœniténtiam': 'pæniténtiam', 'cœlis': 'cælis', notte: 'nocte', fatti: 'facti',
 };
 const MISREAD_PHRASES: [RegExp, string][] = [
+  [/(ad gentem, quæ non invocábat nomen meum)$/, '$1.'], // Is 65, 1 at None: the stop lost
   // A stop read inside a sentence, or none where one ends (every text searched, 22 December 2026).
   [/Omnípotens ætérnæ Deus/g, 'Omnípotens ætérne Deus'],
   [/inscrutabília; investigabília;/g, 'inscrutabília, investigabília;'],
