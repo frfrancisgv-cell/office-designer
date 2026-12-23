@@ -8,14 +8,40 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 
-interface MetricalHymns { hymns: string[][][]; scores: Record<string, number> }
+/** `words`: the same hymns by the letters and notes of their scores; `texts`: rhymed stanzas printed without a melody, by their Latin. */
+interface MetricalHymns { hymns: string[][][]; scores: Record<string, number>; words: Record<string, number>; texts: Record<string, string> }
 let table: MetricalHymns | undefined;
+let texts: Map<string, string> | undefined;
+
+const letters = (text: string) => text.normalize('NFD').toLowerCase().replace(/æ/g, 'ae').replace(/œ/g, 'oe').replace(/j/g, 'i').replace(/[^a-z]/g, '');
+const digest = (text: string) => crypto.createHash('sha1').update(text).digest('hex').slice(0, 10);
 
 export function hymnScoreKey(gabc: string): string {
-  return crypto.createHash('sha1').update(gabc).digest('hex').slice(0, 10);
+  return digest(gabc);
+}
+
+/**
+ * A score's key by its letters and notes only: an accent, a bar or a stop mended in a score had changed
+ * `hymnScoreKey`, and seven hymns lost their English («O memoriále», Saint Stephen's).
+ */
+export function hymnWordsKey(gabc: string): string {
+  const body = gabc.slice(gabc.indexOf('%%') + 2).replace(/<[^>]*>/g, '');
+  const notes = [...body.matchAll(/\(([^()]*)\)/g)].map((m) => m[1].toLowerCase().replace(/[^a-m]/g, '')).join('');
+  return digest(`${letters(body.replace(/\([^()]*\)/g, ''))}|${notes}`);
+}
+
+function hymns(): MetricalHymns {
+  table ??= JSON.parse(fs.readFileSync(path.join(process.cwd(), 'data/hymns-metrical.en.json'), 'utf8')) as MetricalHymns;
+  return table;
 }
 
 export function metricalHymn(gabc: string): string[][] | undefined {
-  table ??= JSON.parse(fs.readFileSync(path.join(process.cwd(), 'data/hymns-metrical.en.json'), 'utf8')) as MetricalHymns;
-  return table.hymns[table.scores[hymnScoreKey(gabc)]];
+  const { hymns: all, scores, words } = hymns();
+  return all[scores[hymnScoreKey(gabc)] ?? words[hymnWordsKey(gabc)]];
+}
+
+/** The rhymed English of a stanza or hymn printed without a melody («Pro uno defuncto»: the last stanza by itself). */
+export function rhymedText(la: string): string | undefined {
+  texts ??= new Map(Object.entries(hymns().texts).map(([k, v]) => [letters(k), v]));
+  return texts.get(letters(la));
 }
