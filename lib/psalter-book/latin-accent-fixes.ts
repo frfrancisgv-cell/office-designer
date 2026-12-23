@@ -23,6 +23,8 @@ export const LATIN_ACCENT_FIXES: Record<string, string> = {
   spíritáli: 'spiritáli', súbdítus: 'súbditus', superábíles: 'superábiles', superædíficáti: 'superædificáti',
   suscítávit: 'suscitávit', sústentábat: 'sustentábat', Sustínúi: 'Sustínui', tortórís: 'tortóris',
   venántíum: 'venántium', veritátém: 'veritátem', virgínitátis: 'virginitátis', voluntátís: 'voluntátis',
+  // A word of one syllable bears none (Vespers of 22 December; Weeks XX and XXII).
+  ín: 'in', Quís: 'Quis', Sí: 'Si',
   // The chant (GregoBase, the OCO indexes)
   adæquávít: 'adæquávit', adórémus: 'adorémus', Allélúia: 'Allelúia', annúntiáte: 'annuntiáte',
   audiérítis: 'audiéritis', candídióres: 'candidióres', celebratíónem: 'celebratiónem', cǽléstis: 'cæléstis',
