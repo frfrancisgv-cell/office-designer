@@ -1703,12 +1703,19 @@ function renderSingleBlockLatex(
       const repEn = `{\\color{rubricred}\\textit{Ant.}}\\enspace ${htmlToLatex(
         block.repeatAntiphonTextEn || block.repeatAntiphonTextLa || ''
       )}`;
+      const repMode = textDisplayLanguage({ textLa: block.repeatAntiphonTextLa || '', textEn: block.repeatAntiphonTextEn || '' }, blockLanguageMode({ ...block, area: 'antiphons' }, section, settings));
+      // In two columns it goes over the page whole: the English of one began at a page's foot, and ended
+      // overleaf beside all of its Latin (Christ the King, Second Vespers).
+      if (repMode === 'bilingual-side-by-side') {
+        const set = (tex: string) => formatWithElementStyle(tex, { ...settings.elementStyles.antiphon, align: 'left' }, settings.baseFontSizePt);
+        out.push(`\\officerowroom{${set(repEn)}}{${set(repLa)}}`);
+      }
       out.push('\\officevsm');
       out.push(
         renderBilingualText(
           repLa,
           repEn,
-          textDisplayLanguage({ textLa: block.repeatAntiphonTextLa || '', textEn: block.repeatAntiphonTextEn || '' }, blockLanguageMode({ ...block, area: 'antiphons' }, section, settings)),
+          repMode,
           settings.elementStyles.antiphon,
           settings.baseFontSizePt,
           settings.bilingualColumnOrder
