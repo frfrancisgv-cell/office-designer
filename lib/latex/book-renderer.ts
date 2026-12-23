@@ -899,6 +899,9 @@ ${
   \\officevsm
 }
 
+% Set last in a strophe, keeps what follows it (the antiphon's repeating) in its column.
+\\makeatletter\\newcommand{\\psalmversekept}{\\@endparpenalty=10000 \\def\\officevsm{\\par\\nobreak\\vspace{3pt}}}\\makeatother
+
 % A psalm in one language, in two columns read down the left and then the right (the owner, 22 December
 % 2026): a strophe is never parted, nor does a column run over the folio. Set ragged, each verse line is a
 % paragraph of its own, hung as beside a translation: the ban on parting stands in the line's end.
@@ -984,6 +987,22 @@ function renderVerseRows(rows: (readonly [string[], string[]])[], leftDoxology?:
   const dox = leftDoxology || rightDoxology ? doxology.join('\n\\switchcolumn\n') : undefined;
   return `\\begingroup\\setlength{\\columnsep}{10pt}${paracolWithDoxology(body, dox, doxologyRoom(doxology))}\\endgroup\\par\\penalty0`;
 }
+
+/**
+ * A psalm said with its antiphon after every strophe (Psalm 95 at the Invitatory) is a block to each strophe:
+ * each had two columns to itself, filled the left alone, and the last ran over the folio. The strophes and the
+ * directions between them share one pair of columns.
+ */
+export function joinPsalmColumns(tex: string): string {
+  return tex.replace(/\\end\{psalmverse\}\s*\\end\{psalmcolumns\}((?:(?!\\(?:begin|end)\{psalmcolumns\})[^]){0,900}?)\\begin\{psalmcolumns\}/g, (all, between: string) => {
+    if (!/The antiphon is repeated|Repetitur antiphona/.test(between) || /\\begin\{(?:paracol|multicols)\}|\\officescore/.test(between)) return all;
+    // A direction stays under the strophe it follows.
+    return `\\psalmversekept\\end{psalmverse}\n\\nopagebreak${between.replace(/\\needspace\{[^}]*\}|\\nopagebreak(?:\[\d\])?|\\par\\penalty0/g, '')}`;
+  });
+}
+
+/** A psalm or canticle, the Gospel canticles too: verses in strophes. */
+const isSungVerse = (b: PsalterBlock) => b.type === 'psalm' || b.type === 'canticle' || b.type === 'gospel-canticle';
 
 /** Latin, divided at the line's end by the Latin patterns. */
 const inLatin = (tex: string) => `{\\pslatin ${tex}}`;
@@ -2234,6 +2253,8 @@ export function buildPsalterBookLatex(
         (next?.type === 'rubric' && next.textLa.length <= 200 && lookaheadPool[idx + 2]?.type === 'psalm-heading'))) return true;
       // A Passion's or Gospel's own titles in the vigils («Ave, Rex Iudæorum!») stood at the foot of the page before their text.
       if (b.type === 'rubric' && next?.type === 'prose' && b.textLa.length <= 80 && b.hourKey === 'general' && b.sectionId.startsWith('appendix-vigiliae')) return true;
+      // A canticle's title in red under the Ordinary's directions («Lætitia animæ in Domino» over the Magnificat).
+      if (b.type === 'rubric' && b.textLa.length <= 80 && !/[.:)]\s*$/.test(b.textLa) && next && isSungVerse(next)) return true;
       if (b.type === 'rubric' && b.textLa.length <= 200) {
         if (precededByHeader || engravesNext(next)) return true;
         // A rubric that names what follows («Vel:», «Pro presbytero:», «The
@@ -2356,14 +2377,14 @@ export function buildPsalterBookLatex(
         // lone line). Kept to three under «PSALMODY», its antiphon's score and the
         // psalm's titles, the chain asked about 205 pt and left ten pages of the
         // main volume a quarter to a third empty (p. 979, page review round 20).
-        const psalm = afterChain?.type === 'psalm' || afterChain?.type === 'canticle';
+        const psalm = afterChain && isSungVerse(afterChain);
         // In two columns of its own, its first strophe whole.
         room.bl += (psalm ? (strophesAlone(afterChain!) || 2.5) : Math.max(4.0, (afterChain && shortColumnLines(afterChain)) || 0)) + (afterChain?.partLabel ? 4.5 : 0);
         // The verse that opens an Hour, in two columns, with its tone's line under it: after columns the page
         // cannot break, so they went overleaf together and «Daytime Prayer» stood alone at a page's foot.
         if (afterChain?.type === 'versicle' && renderToneRefLatex(afterChain, section, settings, options?.tonePages)) room.bl += 2;
       }
-      const most = afterChain && /^(?:psalm|canticle)$/.test(afterChain.type) && strophesAlone(afterChain) ? 32 : cursor - startIdx > 6 ? 30 : 22;
+      const most = afterChain && isSungVerse(afterChain) && strophesAlone(afterChain) ? 32 : cursor - startIdx > 6 ? 30 : 22;
       if (approx(room) > most) room.bl = Math.max(0, most - 3.2 * room.st);
       if (approx(room) < 6) room.bl += 6 - approx(room);
       return room;
@@ -2453,6 +2474,11 @@ export function buildPsalterBookLatex(
         const lines = shortColumnLines(block);
         if (lines) latex = `\\needspace{${lines + 0.5}\\baselineskip}\n${latex}`;
       }
+      // A psalm in columns of its own, under no heading that kept its room: its first strophe is not parted, and
+      // ran off the foot of the page (the Magnificat in the Ordinary, 23 December 2026).
+      if ((i === 0 || chainMember !== i - 1) && isSungVerse(block) && latex.includes('\\begin{psalmcolumns}')) {
+        latex = `\\needspace{${Number((strophesAlone(block) + 0.5).toFixed(1))}\\baselineskip}\n${latex}`;
+      }
       // Where a page of the Liturgia Horarum begins, for the rubrics that cite it.
       const source = block.sourceTome && block.sourcePrintedPage ? `lh:${block.sourceTome}:${block.sourcePrintedPage}` : '';
       if (source && source !== lastSource && latex.trim()) {
@@ -2522,7 +2548,7 @@ export function buildPsalterBookLatex(
   });
 
   const preamble = buildBookPreamble(settings, Object.keys(gabcFiles).length > 0);
-  const body = resolveSourcePages(bodyParts.join('\n\n'), options?.sourcePages);
+  const body = resolveSourcePages(joinPsalmColumns(bodyParts.join('\n\n')), options?.sourcePages);
   const texContent = `${preamble}\n${body}\n\\end{document}\n`;
   return { texContent, gabcFiles };
 }
