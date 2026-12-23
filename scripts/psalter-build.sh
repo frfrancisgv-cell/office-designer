@@ -86,6 +86,7 @@ prepare() {
   git clone -q --shared --no-checkout "$psalter" "$at" && git -C "$at" config core.hooksPath /dev/null || return 1
   git -C "$at" checkout -q HEAD -- app components lib scripts README.md CLAUDE.md 2>/dev/null || git -C "$at" checkout -q HEAD -- app components lib scripts || return 1
   (cd "$work" && npm run -s test:unit 2>&1 | grep -oE '^# pass [0-9]+' | grep -oE '[0-9]+') > "$cache/psalter-build.passing"
+  [ -s "$cache/psalter-build.passing" ] # the test known to fail makes the line above fail too
 }
 
 build() {
