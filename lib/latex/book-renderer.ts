@@ -953,20 +953,24 @@ function renderParallelPsalm(
     ? left.strophes.map((st, k) => [verse(st), verse(right.strophes[k])])
     : [[left.strophes.map(verse).join('\n'), right.strophes.map(verse).join('\n')]];
   const body = psalmRows(rows.map(([l, r]) => [column([l]), column([r])]));
-  const dox = left.doxology || right.doxology ? `${column([verse(left.doxology)])}\n\\switchcolumn\n${column([verse(right.doxology)])}` : undefined;
+  const doxology = [column([verse(left.doxology)]), column([verse(right.doxology)])];
+  const dox = left.doxology || right.doxology ? doxology.join('\n\\switchcolumn\n') : undefined;
   // A place to break after the columns: without it, the line that follows a
   // psalm ending at the foot of a page is set over the folio.
-  return `\\begingroup\\setlength{\\columnsep}{10pt}${paracolWithDoxology(body, dox)}\\endgroup\\par\\penalty0`;
+  return `\\begingroup\\setlength{\\columnsep}{10pt}${paracolWithDoxology(body, dox, doxologyRoom(doxology))}\\endgroup\\par\\penalty0`;
 }
+
+/** Measured: its pointing opens the lines, and six plain ones left «world without end. Amen.» overleaf, alone. */
+const doxologyRoom = ([l, r]: string[]) => `\\officerowroom[13]{${l}}{${r}}`;
 
 /**
  * The psalm's rows in two columns, and its Gloria Patri in columns of its own
  * after a check for room: inside one paracol the page broke within it («and to
  * the Holy Spirit:» / «as it was in the beginning»), 13 times in the main volume.
  */
-function paracolWithDoxology(body: string, dox?: string): string {
+function paracolWithDoxology(body: string, dox?: string, room = '\\needspace{6\\baselineskip}'): string {
   const rows = `\\begin{paracol}{2}\n${body}\n\\end{paracol}`;
-  return dox ? `${rows}\n\\needspace{6\\baselineskip}\n\\begin{paracol}{2}\n${dox}\n\\end{paracol}` : rows;
+  return dox ? `${rows}\n${room}\n\\begin{paracol}{2}\n${dox}\n\\end{paracol}` : rows;
 }
 
 /** A psalm in rows of strophes side by side (rowsByVerse), and its Gloria Patri. */
@@ -975,9 +979,9 @@ function renderVerseRows(rows: (readonly [string[], string[]])[], leftDoxology?:
   const column = (parts: string[]) => `\\raggedright\n${parts.map(verse).join('\n')}`;
   const all: [string, string][] = rows.map(([l, r]) => [column(l), column(r)]);
   const body = psalmRows(all);
-  const dox = leftDoxology || rightDoxology
-    ? `${column(leftDoxology ? [leftDoxology] : [])}\n\\switchcolumn\n${column(rightDoxology ? [rightDoxology] : [])}` : undefined;
-  return `\\begingroup\\setlength{\\columnsep}{10pt}${paracolWithDoxology(body, dox)}\\endgroup\\par\\penalty0`;
+  const doxology = [leftDoxology, rightDoxology].map((d) => column(d ? [d] : []));
+  const dox = leftDoxology || rightDoxology ? doxology.join('\n\\switchcolumn\n') : undefined;
+  return `\\begingroup\\setlength{\\columnsep}{10pt}${paracolWithDoxology(body, dox, doxologyRoom(doxology))}\\endgroup\\par\\penalty0`;
 }
 
 /** Latin, divided at the line's end by the Latin patterns. */
@@ -2313,6 +2317,8 @@ export function buildPsalterBookLatex(
         .reduce((n, l) => n + Math.ceil(l.trim().length / 37), 0);
       return 0.8 + Math.max(...text.trim().split(/\n\s*\n/).slice(0, 2).map(height));
     };
+    // A psalm's first strophe beside its translation asks for two lines only and may part: asked for whole, it cost
+    // sixteen pages and twelve feet a third empty to save four lone lines (23 December 2026).
     const computeChainNeed = (startIdx: number, precededByHeader: boolean): Room => {
       const cursor = chainEnd(startIdx, precededByHeader);
       const room: Room = { bl: 0, st: 0 };
