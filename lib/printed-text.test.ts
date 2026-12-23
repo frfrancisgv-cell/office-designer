@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { proseHtml, safeHtml, verseHtml } from './printed-text';
+import { precesText, proseHtml, safeHtml, verseHtml } from './printed-text';
 
 test('only the tags of print come through', () => {
   assert.equal(safeHtml('<b onclick="x()">a</b><script>1</script><img src=x onerror=y> 1 < 2'), '<b>a</b>1 1 &lt; 2');
@@ -10,6 +10,14 @@ test('only the tags of print come through', () => {
 
 test('quotation marks and red signs as the PDF has them', () => {
   assert.equal(proseHtml('V. He said, "Come," *'), '<span class="red-sign">℣.</span> He said, “Come,” <span class="red-sign">*</span>');
+});
+
+test('the people’s response in the intercessions is in italics, and «Vel:» in red', () => {
+  assert.equal(proseHtml(precesText('Let us pray: Come and save us.\n\nLord Jesus,\n— come quickly. Come and save us.')),
+    'Let us pray: <i>Come and save us.</i>\n\nLord Jesus,\n— come quickly. <i>Come and save us.</i>');
+  assert.equal(proseHtml(precesText('Petámus: Exáudi nos. Vel: Kýrie, eléison.')),
+    'Petámus: <i>Exáudi nos.</i> <i class="red-sign">Vel:</i> <i>Kýrie, eléison.</i>');
+  assert.equal(precesText('No response here.'), 'No response here.');
 });
 
 test('a pointed word is not broken at its marks, nor the star from its word', () => {

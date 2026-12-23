@@ -4,7 +4,7 @@
  * One of the book's blocks on the screen, as the PDF prints it: englishPsalter's
  * own web page (LiturgicalBlockView in its app/page.tsx), without its editing.
  * scripts/sync-from-psalter.sh says when that has changed since this was taken:
- * carried from englishPsalter: LiturgicalBlockView 94086428e6
+ * carried from englishPsalter: LiturgicalBlockView 45b7d017e0
  */
 import React from 'react';
 import type { AreaLanguageMode, PsalterBlock, PsalterBlockType, PsalterBookSettings } from '@/lib/psalter-book/types';
@@ -14,7 +14,7 @@ import { isolateDoxology, strophesLikeLatin, strophesMatch } from '@/lib/psalter
 import { textIsSung } from '@/lib/psalter-book/sung-text';
 import { hymnTextAfterScore } from '@/lib/liturgy/hymn-text';
 import { officeSection } from '@/lib/office-to-book';
-import { proseHtml, verseHtml } from '@/lib/printed-text';
+import { precesText, proseHtml, verseHtml } from '@/lib/printed-text';
 import { GabcRenderer } from './GabcRenderer';
 
 const SECTION = officeSection('');
@@ -101,7 +101,7 @@ export function BookView({ block, settings, baseFontSize, printBaseFontSize, fon
       if (gabcScore) raw = hymnTextAfterScore(raw, gabcScore);
       return <div className="book-stanzas">{parts(raw).map((stanza, s) => <Html key={s} html={proseHtml(stanza)} />)}</div>;
     }
-    return <div className="book-prose">{parts(raw).map((p, i) => <Html key={i} html={proseHtml(p)} />)}</div>;
+    return <div className="book-prose">{parts(type === 'preces' ? precesText(raw) : raw).map((p, i) => <Html key={i} html={proseHtml(p)} />)}</div>;
   };
 
   // A psalm's strophes side by side where the translations divide alike, the Gloria Patri level.

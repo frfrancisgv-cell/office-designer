@@ -2,7 +2,9 @@
  * A block's text as the PDF prints it, for the page on the screen: only the tags
  * that mean something in print, TeX's quotation marks, and the red signs.
  */
-const KEPT = /^(?:b|strong|i|em|u|sup|sub|span)$/i;
+import { precesRuns } from '@/lib/psalter-book/intercessions';
+
+const KEPT =/^(?:b|strong|i|em|u|sup|sub|span)$/i;
 
 /** The tags of pointing and emphasis, bare but for a class; whatever else is written there is dropped. */
 export function safeHtml(html: string): string {
@@ -36,6 +38,11 @@ export function proseHtml(text: string): string {
       .replace(/[℣℟]\.?|[*†]/g, '<span class="red-sign">$&</span>');
   }).join('');
 }
+
+/** Intercessions, the people's response in italics and «Vel:» in red, marked as lib/latex/book-renderer.ts marks them; `proseHtml` then sets them. */
+export const precesText = (text: string): string => precesRuns(text)
+  .map(run => (run.response ? `<i>${run.text}</i>` : run.text)).join('')
+  .replace(/(?<![\p{L}(\[>])(?:Vel|Or):/gu, '<i class="red-sign">$&</i>');
 
 /**
  * A pointed line with each word held together: a mark is a box of its own, and
