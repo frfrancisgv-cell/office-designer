@@ -297,7 +297,12 @@ export function buildBookEditionPresets(catalog: BookPart[]): BookEditionPreset[
       : [];
 
   const communiaPart = catalog.find((p) => p.id === 'communia-et-appendix');
-  const allCommuniaIds = communiaPart ? getCanonicalPartSectionIds(communiaPart) : [];
+  // Each volume ends with the vigils of its own seasons and saints; a book of the whole year has the
+  // third volume's, and from the others only what is their own (the Commons and formulas are the same in all four).
+  const communiaIds = communiaPart ? getCanonicalPartSectionIds(communiaPart) : [];
+  const allCommuniaIds = communiaIds.filter((id) => !/^appendix-vigiliae-\d$/.test(id));
+  const communiaIdsOfTome = (tome: 1 | 2 | 3 | 4) =>
+    communiaIds.filter((id) => !id.startsWith('appendix-vigiliae') || id === (tome === 3 ? 'appendix-vigiliae' : `appendix-vigiliae-${tome}`));
   const allTemporeIds = temporePart ? getCanonicalPartSectionIds(temporePart) : [];
   // The Liturgia Horarum's four volumes repeat each other's saints where their
   // seasons meet: a book takes each office once, and the seasonal forms too.
@@ -469,6 +474,8 @@ export function buildBookEditionPresets(catalog: BookPart[]): BookEditionPreset[
       // psalter; the book is ours, like the other English editions.
       settings: {
         englishPointingStyle: 'philip-thomas',
+        // Its hymns are sung in English, rhymed, under their notes, as in Fr. John-James's edition.
+        englishHymns: 'sung',
         areaLanguages: Object.fromEntries(Object.keys(BOOK_AREA_LANGUAGES).map((key) => [key, 'en'])) as typeof BOOK_AREA_LANGUAGES,
       },
     },
@@ -489,7 +496,7 @@ export function buildBookEditionPresets(catalog: BookPart[]): BookEditionPreset[
         'complementaris-all',
         ...getSeasonChapterIds(['tempore-adventus', 'tempore-nativitatis']),
         ...getSanctisTomeIds(1),
-        ...allCommuniaIds,
+        ...communiaIdsOfTome(1),
         'appendix-tonorum-all',
       ],
       enabledHours: { ...ALL_HOURS_ENABLED },
@@ -511,7 +518,7 @@ export function buildBookEditionPresets(catalog: BookPart[]): BookEditionPreset[
         'complementaris-all',
         ...getSeasonChapterIds(['tempore-quadragesimae', 'tempore-paschali']),
         ...getSanctisTomeIds(2),
-        ...allCommuniaIds,
+        ...communiaIdsOfTome(2),
         'appendix-tonorum-all',
       ],
       enabledHours: { ...ALL_HOURS_ENABLED },
@@ -533,7 +540,7 @@ export function buildBookEditionPresets(catalog: BookPart[]): BookEditionPreset[
         'complementaris-all',
         ...getSeasonChapterIds(['tempore-per-annum-1']),
         ...getSanctisTomeIds(3),
-        ...allCommuniaIds,
+        ...communiaIdsOfTome(3),
         'appendix-tonorum-all',
       ],
       enabledHours: { ...ALL_HOURS_ENABLED },
@@ -555,7 +562,7 @@ export function buildBookEditionPresets(catalog: BookPart[]): BookEditionPreset[
         'complementaris-all',
         ...getSeasonChapterIds(['tempore-per-annum-2']),
         ...getSanctisTomeIds(4),
-        ...allCommuniaIds,
+        ...communiaIdsOfTome(4),
         'appendix-tonorum-all',
       ],
       enabledHours: { ...ALL_HOURS_ENABLED },

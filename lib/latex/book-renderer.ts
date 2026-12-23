@@ -2232,6 +2232,8 @@ export function buildPsalterBookLatex(
       if (b.type === 'psalm-antiphon' && (next?.type === 'psalm-heading' || next?.type === 'psalm-subtitle' ||
         next?.type === 'psalm-quote' || (next?.type === 'psalm' && Boolean(next.partLabel)) ||
         (next?.type === 'rubric' && next.textLa.length <= 200 && lookaheadPool[idx + 2]?.type === 'psalm-heading'))) return true;
+      // A Passion's or Gospel's own titles in the vigils («Ave, Rex Iudæorum!») stood at the foot of the page before their text.
+      if (b.type === 'rubric' && next?.type === 'prose' && b.textLa.length <= 80 && b.hourKey === 'general' && b.sectionId.startsWith('appendix-vigiliae')) return true;
       if (b.type === 'rubric' && b.textLa.length <= 200) {
         if (precededByHeader || engravesNext(next)) return true;
         // A rubric that names what follows («Vel:», «Pro presbytero:», «The

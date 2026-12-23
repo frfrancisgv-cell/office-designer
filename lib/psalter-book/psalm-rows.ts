@@ -115,7 +115,9 @@ export function rowsByVerse(
     while (end < other.lines.length && (other.lines[end].num === null || other.lines[end].num === line.num)) end += 1;
     // A line past the other's verse (Ps 46's refrain, set inside v. 4 by the
     // English) starts the row after that verse.
-    const j = Math.min(j0 + i - firstOfVerse(side, i), end);
+    let j = Math.min(j0 + i - firstOfVerse(side, i), end);
+    // Ps 22, 30c: the English says «Ánima autem mea illi vivet» in the line it numbers 31.
+    if (j > 0 && /^anima autem mea illi vivet/i.test(plainPsalmLine(other.lines[j - 1].text))) j -= 1;
     return j > 0 && j < other.lines.length ? [(swap ? [j, i] : [i, j]) as [number, number]] : [];
   });
   const candidates = [...starts(l, e, true), ...starts(e, l, false)].sort((a, b) => a[0] - b[0] || a[1] - b[1]);
