@@ -278,6 +278,9 @@ const TEXT_MISPRINTS: [RegExp, string][] = [
   [/\ball yon chósen\b/g, 'all you chósen'], // Tb 13, 8
   [/\bthe ríghteous\.one\./g, 'the ríghteous one.'], // Is 26, 7
   [/ •$/gm, ''], // Tb 13, 5
+  [/\bsin you mércy\b/g, 'show you mércy'], // Tb 13, 6
+  [/\bwill be páved \.$/gm, 'will be páved'], // Tb 13, 17
+  [/(\bhis náme is exálted\.) 5$/gm, '$1'], // Is 12, 4
   // Is 61, 8: the scan lost the word after its first, stressed syllable. «Récompense» has its stress there
   // («rewárd» has not), and is the word of the NRSV and the New American Bible.
   [/\bgíve them their ré "A,/g, 'gíve them their récompense,'],
