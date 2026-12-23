@@ -5,8 +5,8 @@
 #
 # The session works in a worktree of its own, on a copy of englishPsalter at one
 # commit; it can neither commit nor release. This script checks what it leaves:
-# only allowed files changed, the list empty, types, lint, every test, a build of
-# the site. A list is given two tries, then left for a person (`npm run psalter:todo`)
+# only allowed files changed, the list empty, types, lint, every test, a sample
+# PDF, a build of the site. A list is given two tries, then left for a person (`npm run psalter:todo`)
 # until it changes; the failure is also written where infinity's sweep reads it.
 #
 # His main Claude account first; the backup only when that one is spent.
@@ -41,10 +41,12 @@ check() { # prints what is wrong
   (cut -f1,2 <<<"$files" | grep -v '^D' | cut -f2 | grep -E '\.tsx?$' | xargs -r npx eslint --quiet >"$t/lint" 2>&1 || echo x >"$t/bad.lint") &
   (npm run -s test:unit >"$t/tests" 2>&1
    n="$(grep -oE '^# pass [0-9]+' "$t/tests" | grep -oE '[0-9]+')"; [ "${n:-0}" -ge "$(cat "$cache/psalter-build.passing" 2>/dev/null || echo 1)" ] && ! grep -E '^[[:space:]]*not ok' "$t/tests" | grep -qvF "$known" || echo x >"$t/bad.tests") &
+  (npm run -s pdf:sample >"$t/pdf" 2>&1 && npm run -s pdf:sample -- '{"paperSize":"A5","runningHeader":true,"twoSide":true}' >"$t/pdf" 2>&1 || echo x >"$t/bad.pdf") &
   wait
   if ls "$t"/bad.* >/dev/null 2>&1; then
     [ ! -e "$t/bad.types" ] || { echo "types:"; head -20 "$t/types"; }
     [ ! -e "$t/bad.lint" ] || { echo "lint:"; head -20 "$t/lint"; }
+    [ ! -e "$t/bad.pdf" ] || { echo "the PDF (npm run -s pdf:sample):"; tail -20 "$t/pdf"; }
     [ ! -e "$t/bad.tests" ] || { echo "tests:"; grep -E '^[[:space:]]*not ok|^# (pass|fail)' "$t/tests" | grep -vF "$known" | head -20; }
     rm -rf "$t"; return 1
   fi
@@ -60,7 +62,7 @@ session() { # prompt; the answer goes to psalter-build.answer.json
     (cd "$work" && env -i HOME="$HOME" USER="${USER:-}" LANG="${LANG:-C.UTF-8}" PATH="$HOME/.local/bin:/usr/local/bin:/usr/bin:/bin" TERM=dumb \
       CLAUDE_CONFIG_DIR="$account" ENGLISH_PSALTER_DIR="$at" timeout 45m claude -p --model opus --output-format json --no-session-persistence \
       --setting-sources project --strict-mcp-config --permission-mode acceptEdits --add-dir "$at" \
-      --allowedTools 'Bash(npm run -s test:unit*)' 'Bash(npm run -s psalter:settings*)' 'Bash(npx tsc --noEmit*)' 'Bash(npx eslint *)' \
+      --allowedTools 'Bash(npm run -s test:unit*)' 'Bash(npm run -s psalter:settings*)' 'Bash(npm run -s pdf:sample*)' 'Bash(npx tsc --noEmit*)' 'Bash(npx eslint *)' \
         'Bash(git diff*)' 'Bash(git status*)' 'Bash(git log*)' 'Bash(git show*)' "Bash(git -C $at log*)" "Bash(git -C $at show*)" "Bash(git -C $at diff*)" \
         'Bash(grep *)' 'Bash(ls *)' \
       --disallowedTools 'Read(**/.env*)' 'Read(~/.claude*/**)' 'Read(~/.ssh/**)' 'Read(~/.cloudflared/**)' WebFetch WebSearch \

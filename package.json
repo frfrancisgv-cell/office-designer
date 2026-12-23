@@ -19,6 +19,7 @@
     "sync:psalter": "./scripts/sync-from-psalter.sh",
     "psalter:settings": "node scripts/psalter-settings.mjs",
     "psalter:todo": "cat build-cache/psalter-to-build.txt",
+    "pdf:sample": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --import ./scripts/test-register.mjs scripts/pdf-sample.mjs",
     "release": "./scripts/release.sh"
   },
   "dependencies": {

@@ -13,7 +13,9 @@ Rules:
 - Never edit files that are copied from englishPsalter (named in `psalter-at/scripts/office-designer-shared.txt` and `scripts/psalter-shared.txt`), nor `scripts/`, except that one list.
 - Labels are plain words a priest would understand, in the manner of those beside them.
 - Add tests beside those in `lib/office-options.test.ts` for what you build. Never weaken or remove a test.
+- Typeset what you built and look at it: `npm run -s pdf:sample -- '{"yourSetting":"value"}'` writes `build-cache/sample-1.png` and on, which you can read.
+- You may run only the commands named here, `git log/show/diff/status`, `grep`, `ls` and `npx eslint`, one at a time (no `cd`, pipes or scripts); read and change files with your file tools.
 - Finish with `npm run -s test:unit` and `npx tsc --noEmit` clean. One test fails already and is not yours: «a day with no Gospel antiphon of its own is offered its common's».
 - Do not commit, push or release: what you leave in the folder is checked and released by a script.
 
-End with two or three plain sentences saying what was added and where to find it.
+End with two or three plain sentences, no headings or lists, saying what was added, where to find it, and anything a person should know.
