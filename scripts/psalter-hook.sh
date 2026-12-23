@@ -9,7 +9,8 @@
 # itself; what still fails is tried again at the next commit.
 #
 # What cannot be copied, a new setting or a function kept by hand here, is listed
-# in build-cache/psalter-to-build.txt until it is built (`npm run psalter:todo`).
+# in build-cache/psalter-to-build.txt (`npm run psalter:todo`) and built by a Claude
+# session: scripts/psalter-build.sh.
 #
 # By hand: scripts/psalter-hook.sh. Log: build-cache/psalter-hook.log.
 set -uo pipefail
@@ -45,7 +46,7 @@ in_step() {
   for link in node_modules liturgia-horarum .env.local; do [ ! -e "$od/$link" ] || ln -sfn "$od/$link" "$link"; done
   ./scripts/sync-from-psalter.sh | grep -vE '^(copied|compared|in step)' || true
   { ./scripts/sync-from-psalter.sh --check | grep -E '^(changed there|gone)'; node scripts/psalter-settings.mjs | grep -v '^every setting'; } > "$od/build-cache/psalter-to-build.txt" || true
-  [ ! -s "$od/build-cache/psalter-to-build.txt" ] || { say "$head: to be built here by hand:"; cat "$od/build-cache/psalter-to-build.txt"; }
+  [ ! -s "$od/build-cache/psalter-to-build.txt" ] || { say "$head: to be built here:"; cat "$od/build-cache/psalter-to-build.txt"; }
   copied="$( { git diff --name-only; git ls-files --others --exclude-standard; } | grep -vE '^(node_modules|liturgia-horarum|\.env\.local)$' || true)"
   if [ -z "$copied" ]; then say "$head: nothing to bring over"; return 0; fi
   git add -- $copied
@@ -74,3 +75,4 @@ for _ in 1 2 3 4 5; do
   in_step || say "FAILED at $(git -C "$psalter" rev-parse --short HEAD)"
   [ "$(git -C "$psalter" rev-parse HEAD)" != "$seen" ] || break
 done
+[ ! -s "$od/build-cache/psalter-to-build.txt" ] || [ -n "${PSALTER_HOOK_NO_BUILD:-}" ] || systemctl --user start --no-block office-designer-psalter-build.service

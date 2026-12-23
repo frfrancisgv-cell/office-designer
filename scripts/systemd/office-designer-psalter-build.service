@@ -1,0 +1,10 @@
+[Unit]
+Description=office-designer: build what is new in englishPsalter and cannot be copied
+
+[Service]
+Type=oneshot
+WorkingDirectory=%h/office-designer
+Environment=PATH=%h/.local/bin:/usr/local/bin:/usr/bin:/bin
+ExecStart=%h/office-designer/scripts/psalter-build.sh
+TimeoutStartSec=3h
+Nice=10

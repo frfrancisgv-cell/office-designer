@@ -39,7 +39,7 @@
     ".next-releases/hymns-20261104-1/types/**/*.ts"
   ],
   "exclude": [
-    "node_modules",
+    "build-cache", "node_modules",
     "vendor",
     "lypsautierant",
     "divinum-officium"

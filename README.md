@@ -324,7 +324,12 @@ what is publishable, not by what is coded.
   where each setting is found here or why it has no place in a booklet, and
   lists what is new, or changed in a function kept by hand (`lib/latex/gabc-file.ts`,
   `lib/psalm-tones/philip-thomas/point-text.ts`). `npm run psalter:todo` prints the
-  list. When one is built, run `npm run psalter:settings -- --accept` and fill in its `here`.
+  list. [scripts/psalter-build.sh](scripts/psalter-build.sh) then has a Claude session
+  build it in a worktree ([its instructions](scripts/psalter-build.md)), checks the
+  result (allowed files only, types, lint, every test, a build of the site) and
+  releases it. After two tries that do not pass, the list waits for a person; the log is
+  `build-cache/psalter-build.log`. By hand: build it, run
+  `npm run psalter:settings -- --accept` and fill in its `here`.
 - **Releases** — `npm run release` builds into `.next-releases/<time>`, points
   `.next-releases/live` at it and restarts; the server runs `live` (pm2 sets
   `OFFICE_NEXT_DIST_DIR`). A plain `next build` changes nothing that is served.
