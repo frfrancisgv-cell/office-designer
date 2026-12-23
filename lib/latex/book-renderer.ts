@@ -5,6 +5,7 @@ import path from 'path';
 import { textIsSung } from '@/lib/psalter-book/sung-text';
 import { blockStyleKey } from '@/lib/psalter-book/block-style';
 import { toneRefText } from '@/lib/psalter-book/appendix-tones';
+import { precesRuns } from '@/lib/psalter-book/intercessions';
 import { hymnCue, hymnIncipit, hymnTextAfterScore } from '@/lib/liturgy/hymn-text';
 import { blockLanguageMode, textDisplayLanguage, translationBeside } from '@/lib/psalter-book/language-display';
 import { buildContentsTree, flattenContents, type ContentsNode } from '@/lib/psalter-book/contents';
@@ -1735,7 +1736,9 @@ function renderSingleBlockLatex(
   out.push(block.type === 'section-heading' || block.type === 'psalm-heading' ? '\\officeheadingspace\\officevsm' : '\\officevsm');
   // «Vel:» between two responses is a direction and not prayed.
   if (block.type === 'preces') {
-    const alternative = (text: string) => text?.replace(/(?<![\p{L}(\[>])(?:Vel|Or):/gu, '<i class="rubric">$&</i>');
+    // The people's response is in italics.
+    const response = (text: string) => text && precesRuns(text).map((r) => (r.response ? `<i>${r.text}</i>` : r.text)).join('');
+    const alternative = (text: string) => response(text)?.replace(/(?<![\p{L}(\[>])(?:Vel|Or):/gu, '<i class="rubric">$&</i>');
     block = { ...block, textLa: alternative(block.textLa), textEn: alternative(block.textEn) };
   }
   // Intercessions side by side, each level with its translation: in two free
