@@ -2,7 +2,7 @@ import { useState, useMemo, useEffect } from 'react';
 import { Block } from '@/lib/types';
 import { getToneNames, getVariants, getPresetGabc, hasSolemnForm, SOLEMN_BY_DEFAULT } from '@/lib/psalm-tones/tone-data';
 import { stripPointing } from '@/lib/psalm-tones/strip';
-import { sungVerseRange } from '@/lib/psalm-tones/first-verse';
+import { latinVerses, sungVerseInBase, sungVerseRange } from '@/lib/psalm-tones/first-verse';
 import type { AppliedPreferences } from '@/lib/apply-user-preferences';
 import { autoPointPsalm } from '@/components/psalm-utils';
 
@@ -144,6 +144,7 @@ export function useBlockPointing(
           customTermination: (isCustomMode || customTermination) ? customTermination : undefined,
           lang: block.lang || 'en',
           solemn,
+          ...latinVerses(block),
         }),
       });
       if (!res.ok) {
@@ -169,7 +170,7 @@ export function useBlockPointing(
             
             // Base text split (original raw text)
             const baseLines = baseText.split('\n');
-            const baseVerse = sungVerseRange(baseText, data.gabcScore);
+            const baseVerse = sungVerseInBase(baseText, data.result, data.gabcScore);
             const baseFirstVerse = baseVerse ? baseLines.slice(baseVerse.start, baseVerse.end).join('\n') : baseText;
             let baseRemaining = baseText;
             if (baseVerse) {
@@ -178,9 +179,9 @@ export function useBlockPointing(
                baseRemaining = newBaseLines.join('\n');
             }
             
-            // 1. Turn CURRENT block into an antiphon
+            // 1. Turn CURRENT block into the sung verse
             updateBlock(block.id, {
-              type: 'antiphon',
+              type: 'first-verse',
               content: firstVerseHtml,
               originalContent: baseFirstVerse,
               gabcScore: data.gabcScore,

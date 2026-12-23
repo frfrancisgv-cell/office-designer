@@ -862,6 +862,9 @@
 /* A psalm in one language: two columns, down the left and then the right, a strophe never parted. */
 .psalm-columns { columns: 2 12.5em; column-gap: 1.2em; }
 .psalm-columns .psalm-strophe { break-inside: avoid; }
+/* As in the PDF, one longer than ten lines may part, or the columns could not be level. */
+.psalm-columns .psalm-strophe:has(> .psalm-line:nth-child(11)) { break-inside: auto; orphans: 4; }
+.psalm-columns .psalm-line { break-inside: avoid; }
 .psalm-line { padding-inline-start: var(--verse-indent, 1.4em); text-indent: calc(-1 * var(--verse-indent, 1.4em)); }
 .book-block .lyps-star, .book-block .lyps-flex { color: var(--rubric-color); }
 .book-block .lyps-flex { font-size: 0.85em; vertical-align: baseline; top: 0; }

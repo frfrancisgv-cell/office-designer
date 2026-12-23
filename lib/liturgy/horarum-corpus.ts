@@ -357,7 +357,7 @@ export function getCorpusLatinCanticle(key: string): string | null {
         const abbey = resolveCanticleKey(block.canticleRef);
         if (abbey && !canticleCache.has(abbey)) {
           const text = latin.replace(/^[ \t]*\d+[a-z]?[ \t]+/gm, '').trim();
-          canticleCache.set(abbey, block.omitGloriaPatri ? text : `${text}\n\n${LATIN_DOXOLOGY}`);
+          canticleCache.set(abbey, block.omitGloriaPatri || /Glória Patri/.test(text) ? text : `${text}\n\n${LATIN_DOXOLOGY}`);
         }
       }
     }

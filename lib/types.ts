@@ -2,9 +2,17 @@ import type { CreatedTone } from './psalm-tones/creator';
 export type BlockType = 
   | 'heading' 
   | 'subheading'
+  | 'psalm-title'
   | 'rubric' 
   | 'text' 
+  | 'versicle'
+  | 'reading'
+  | 'responsory'
+  | 'intercessions'
+  | 'prayer'
   | 'psalm'
+  /** A psalm's first verse, or in Latin its first two, with the notes. */
+  | 'first-verse'
   | 'psalm-prayer' 
   | 'antiphon' 
   | 'invitatory-antiphon'
@@ -58,6 +66,8 @@ export interface Block {
   setAside?: SecondText;
   /** An antiphon after its psalm is printed as words alone: these, where they were changed by hand. */
   repeatText?: string;
+  /** Whether an antiphon after its psalm has its notes again, where not as the Page menu says. */
+  repeatNotes?: boolean;
   id: string;
   type: BlockType;
   content: string;
@@ -142,6 +152,8 @@ export interface OfficeSettings {
   marginsIn?: OfficeMargins;
   /** Inner and outer margins change sides from page to page, as in a bound book. */
   twoSide?: boolean;
+  /** Two-sided: the side page 1 is on. */
+  firstPage?: 'left' | 'right';
   baseFontSize: number;
   /** `serif` and `sans` are how offices shared before 2027 name EB Garamond and Inter. */
   fontFamily: BookFont | 'serif' | 'sans';
@@ -234,6 +246,8 @@ export type IbreviarySection =
   | 'concluding-prayer' | 'dismissal';
 
 export interface OfficeBlockVisibility {
+  /** «Psalm 139», a canticle's name and place. */
+  psalmTitles: boolean;
   metadata: boolean;
   rubrics: boolean;
   psalmPrayers: boolean;

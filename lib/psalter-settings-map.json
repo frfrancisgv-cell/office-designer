@@ -141,7 +141,7 @@
   },
   "useUnverifiedEnglishFallback": {
     "type": "boolean",
-    "here": "Always so here, with the notice that the English is unofficial."
+    "here": "Always so here, without a notice."
   },
   "showProvenanceBadgesInPreview": {
     "type": "boolean",

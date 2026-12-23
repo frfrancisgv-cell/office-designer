@@ -47,18 +47,48 @@ function fontSetup(settings: OfficeSettings): string {
 }`;
 }
 
+/** A strophe of ten lines or fewer is never parted; a longer one may part between two verses, four lines from its ends. */
+const LONG_STROPHE = 10;
+const VERSE_BREAK = '\\par\\penalty200{}';
+const partLongStrophes = (tex: string) => tex.replace(/\\begin\{psalmcolumns\}[\s\S]*?\\end\{psalmcolumns\}/g, columns =>
+  columns.replace(/(\\begin\{psalmverse\}\n)([\s\S]*?)(\n\\end\{psalmverse\})/g, (whole, begin, strophe: string, end) => {
+    const lines = strophe.split('\n');
+    if (lines.length <= LONG_STROPHE) return whole;
+    return begin + lines.map((line, k) => (k >= 3 && k < lines.length - 4 && !/\\psalm(?:star|flex)\}?\\\\$/.test(line)
+      ? line.replace(/\\\\$/, () => VERSE_BREAK) : line)).join('\n') + end;
+  }));
+
 /**
  * A psalm in two columns, from its heading to the end of its first strophe. A
  * strophe is never parted, so where the first did not fit, the columns had
  * begun and ran over the folio: the page is ended before the heading instead.
  */
 const FIRST_STROPHE = /((?:\\officeheadingspace(?:(?!\\officeheadingspace|\\gregorioscore|\\begin\{psalm)[\s\S])*)?)(\\begin\{psalmcolumns\}\n)(\\begin\{psalmverse\}[\s\S]*?\\end\{psalmverse\})/g;
+const firstPart = (strophe: string) => (strophe.includes(VERSE_BREAK) ? `${strophe.slice(0, strophe.indexOf(VERSE_BREAK))}\n\\end{psalmverse}` : strophe);
 const roomForStrophe = (_: string, heading: string, columns: string, strophe: string) =>
-  `\\officerowroom[45]{${heading ? '\\strut\\par\\strut\\par\\strut\\par' : ''}${strophe}}{}${heading}${columns}${strophe}`;
+  `\\officerowroom[45]{${heading ? '\\strut\\par\\strut\\par\\strut\\par' : ''}${firstPart(strophe)}}{}${heading}${columns}${strophe}`;
+
+/**
+ * The book keeps a heading with the whole antiphon under it, the psalm's title
+ * and the start of the psalm. One office alone need not leave a third of a page
+ * empty for that (the owner, 23 December 2026): a heading keeps two staves.
+ */
+const LONG_ROOM = /\\(needspace|Needspace)\{\\dimexpr([\d.]+)\\baselineskip\+([\d.]+)\\officechantstaff\\relax\}/g;
+const lessRoom = (tex: string) => tex.replace(LONG_ROOM, (whole, command, lines, staves) =>
+  (Number(staves) > 2 || Number(lines) > 3.5 ? `\\${command}{\\dimexpr${Math.min(3.5, Number(lines))}\\baselineskip+${Math.min(2, Number(staves))}\\officechantstaff\\relax}` : whole));
 
 const RAW_PARAGRAPH = new RegExp(`\\\\officevsm\\n[^\\n]*${RAW}(\\d+)X[^\\n]*`, 'g');
 
 const FONT = /\\IfFontExistsTF\{[^}]*\}\{%\n[^\n]*\n\}\{%\n[^\n]*\n\}/;
+
+/** The book's page 1 is on the right, as a book's is; here odd pages are turned to the left, margins, heads and folios. */
+function oddPagesLeft(tex: string): string {
+  const turned = tex.replace(/inner=([\d.]+in), outer=([\d.]+in)/, 'inner=$2, outer=$1')
+    .replace(/\\fancy(head|foot)\[((?:[LCR][EO],?)+)\]/g, (_, part, places: string) =>
+      `\\fancy${part}[${places.replace(/[EO]/g, side => (side === 'E' ? 'O' : 'E'))}]`);
+  if (!/inner=[\d.]+in, outer=[\d.]+in/.test(tex)) throw new Error('The book\'s preamble sets its margins in another way: see oddPagesLeft in lib/latex/renderer.ts');
+  return turned;
+}
 
 export function buildLatexDocument(blocks: Block[], given: OfficeSettings): RenderedDocument {
   const settings = normalizeOfficeSettings(given);
@@ -67,8 +97,9 @@ export function buildLatexDocument(blocks: Block[], given: OfficeSettings): Rend
   const { texContent, gabcFiles } = buildPsalterBookLatex(
     [{ section: officeSection(title), blocks: bookBlocks }], bookSettings(settings, blocks));
   if (!FONT.test(texContent)) throw new Error('The book\'s preamble names its font in another way: see FONT in lib/latex/renderer.ts');
+  const sided = settings.twoSide && settings.firstPage === 'left' ? oddPagesLeft(texContent) : texContent;
   return {
-    texContent: texContent.replace(FONT, () => fontSetup(settings)).replace(RAW_PARAGRAPH, (_, n) => raws[Number(n)]).replace(FIRST_STROPHE, roomForStrophe),
+    texContent: partLongStrophes(sided).replace(FONT, () => fontSetup(settings)).replace(RAW_PARAGRAPH, (_, n) => raws[Number(n)]).replace(FIRST_STROPHE, roomForStrophe).replace(/(\\begin\{document\})([\s\S]*)/, (_, begin, body) => begin + lessRoom(body)),
     gabcFiles, imageFiles,
   };
 }

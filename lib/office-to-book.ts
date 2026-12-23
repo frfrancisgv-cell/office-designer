@@ -9,7 +9,7 @@ import type { AreaLanguageMode, BookSection, PsalterBlock, PsalterBlockType, Psa
 import { DEFAULT_PSALTER_SETTINGS } from '@/lib/psalter-book/types';
 import { marginsOf, paperOf } from '@/lib/office-settings';
 import { antiphonText } from '@/lib/liturgy/gabc-text';
-import { isPsalmRubric, isSuppressedAttribution } from '@/lib/blocks';
+import { TRANSLATED_TYPES, isSuppressedAttribution, nameElements } from '@/lib/blocks';
 
 // ---------------------------------------------------------------------------
 // Uploaded score images
@@ -67,14 +67,10 @@ export const RAW = 'OFFICERAW';
 
 const HOUR = /^(?:lauds|vespers|(?:first|second|i|ii) vespers|compline|matins|office of readings|terce|sext|none|daytime prayer|midmorning prayer|midday prayer|midafternoon prayer|(?:morning|evening|night) prayer|ad (?:laudes|(?:i |ii )?vesperas|completorium|tertiam|sextam|nonam|officium lectionis))\b/i;
 
-/** What the plain text under a heading is. */
-function kindUnder(heading: string): PsalterBlockType {
-  if (/responsor/i.test(heading)) return 'responsory';
-  if (/intercession|preces/i.test(heading)) return 'preces';
-  if (/reading|lecti/i.test(heading)) return 'reading';
-  if (/our father|pater|prayer|collect|orati/i.test(heading)) return 'collect';
-  return 'versicle';
-}
+/** The book's name for each kind of text. */
+const BOOK_KIND = {
+  versicle: 'versicle', reading: 'reading', responsory: 'responsory', intercessions: 'preces', prayer: 'collect', text: 'versicle',
+} as const satisfies Partial<Record<Block['type'], PsalterBlockType>>;
 
 /** Styles pasted or set by the editor as spans, in the tags the book's renderer reads. */
 const plainTags = (html: string): string => html
@@ -98,12 +94,17 @@ export interface Converted {
   blocks: PsalterBlock[]; title: string; raws: string[];
   /** For each of `blocks`, the block of the editor it comes from. */
   sources: string[];
+  /** The antiphons said again after their psalm, with their notes or without. */
+  repeats: string[];
 }
 
-export function toBookBlocks(blocks: Block[], settings: OfficeSettings, imageFiles: Record<string, string>): Converted {
+export function toBookBlocks(office: Block[], settings: OfficeSettings, imageFiles: Record<string, string>): Converted {
+  // An office shared before its elements were named is named here.
+  let blocks = nameElements(office);
   const out: PsalterBlock[] = [];
   const raws: string[] = [];
   const sources: string[] = [];
+  const repeats: string[] = [];
   let source = '';
   const add = (type: PsalterBlockType, language: Language, text: { en?: string; la?: string }, more: Partial<PsalterBlock> = {}) => {
     sources.push(source);
@@ -137,7 +138,6 @@ export function toBookBlocks(blocks: Block[], settings: OfficeSettings, imageFil
     add(day ? 'hour-heading' : 'day-heading', 'en', { en: headCase(hour) });
   }
 
-  let heading = '';
   let imageCount = 0;
   const sung = new Map<string, true>();
   let psalmSince = false;
@@ -163,7 +163,7 @@ export function toBookBlocks(blocks: Block[], settings: OfficeSettings, imageFil
       raw(filename
         ? `\\officevmd\n\\noindent\\includegraphics[width=\\linewidth]{${filename}}\\par`
         : '\\officevmd\n{\\color{rubricred}\\itshape\\noindent [uploaded score image omitted: only PNG, JPEG and PDF can be typeset]}\\par');
-      if (['antiphon', 'invitatory-antiphon', 'hymn'].includes(block.type) && block.printTranslation === false) continue;
+      if (TRANSLATED_TYPES.includes(block.type) && block.printTranslation === false) continue;
     }
     const score = block.musicDataUri ? undefined : block.gabcScore;
     // Under or beside its score, an English text is the Latin's translation.
@@ -174,12 +174,15 @@ export function toBookBlocks(blocks: Block[], settings: OfficeSettings, imageFil
 
     switch (block.type) {
       case 'heading': {
-        heading = words(content);
+        let heading = words(content);
+        // An antiphon is said again within its own part of the office.
+        sung.clear();
+        psalmSince = false;
         if (HOUR.test(heading) && !/^\w+ prayer$/i.test(heading)) { add('hour-heading', 'en', { en: headCase(heading) }); break; }
         // A reading's place goes with its heading, in parentheses.
         const next = blocks[i + 1];
-        const [first, ...rest] = next?.type === 'text' ? next.content.split('\n') : [''];
-        if (kindUnder(heading) === 'reading' && rest.length && REFERENCE.test(words(first))) {
+        const [first, ...rest] = next?.type === 'reading' ? next.content.split('\n') : [''];
+        if (rest.length && REFERENCE.test(words(first))) {
           heading += ` (${words(first)})`;
           const facing = next.second && { ...next.second, content: next.second.content.replace(/^([^\n]*)\n/, (line, ref) => (REFERENCE.test(words(ref)) ? '' : line)) };
           blocks = [...blocks.slice(0, i + 1), { ...next, content: rest.join('\n'), second: facing }, ...blocks.slice(i + 2)];
@@ -190,16 +193,29 @@ export function toBookBlocks(blocks: Block[], settings: OfficeSettings, imageFil
       case 'subheading':
         add('psalm-subtitle', 'en', { en: content });
         break;
-      case 'rubric': {
-        if (!isPsalmRubric(blocks, i)) { add('rubric', 'en', { en: content }); break; }
-        const first = blocks[i - 1]?.type !== 'rubric';
+      case 'rubric':
+        add('rubric', 'en', { en: content });
+        break;
+      case 'psalm-title': {
+        const first = blocks[i - 1]?.type !== 'psalm-title';
         const text = words(content);
         const type = first && text.length < 60 ? 'psalm-heading' : /\([^)]*\d[^)]*\)\.?$/.test(text) || text.length > 60 ? 'psalm-quote' : 'psalm-subtitle';
         add(type, 'en', { en: content });
         break;
       }
       case 'text':
-        add(kindUnder(heading), pair.language, pair.text);
+      case 'versicle':
+      case 'reading':
+      case 'responsory':
+      case 'intercessions':
+      case 'prayer':
+        add(BOOK_KIND[block.type], score ? 'en' : pair.language, score ? { en: translation } : pair.text, { gabcScore: score });
+        break;
+      case 'first-verse':
+        // Its notes carry its words, which are not printed again (the owner, 23 December 2026).
+        // Words the notes do not have go under them.
+        if (score) add('versicle', 'en', translation && !textIsSung(translation, score) ? { en: translation } : {}, { gabcScore: score });
+        else add('psalm', pair.language, pair.text, { pointedTextEn: pair.text.en, pointedTextLa: pair.text.la });
         break;
       case 'psalm-prayer':
         add('prose', pair.language, { ...(pair.text.en ? { en: `<i>${pair.text.en}</i>` } : {}), ...(pair.text.la ? { la: `<i>${pair.text.la}</i>` } : {}) });
@@ -224,22 +240,6 @@ export function toBookBlocks(blocks: Block[], settings: OfficeSettings, imageFil
         break;
       case 'invitatory-antiphon':
       case 'antiphon': {
-        // Responsories and the chants of the Ordinary are engraved as antiphons are, and are none.
-        if (/responsor/i.test(heading) || /^\s*(?:<[^>]+>\s*)*[℟℣]/.test(content)) {
-          add('responsory', score ? 'en' : pair.language, score ? { en: translation } : pair.text, { gabcScore: score });
-          break;
-        }
-        const labelled = ANTIPHON_LABEL.test(content);
-        if (!labelled && score && block.type === 'antiphon' && blocks[i + 1]?.type === 'psalm' && (block.psalmNumber || /canticle/i.test(heading))) {
-          // A psalm's first verse with its notes: they carry its words, which are not printed again
-          // (the owner, 23 December 2026). Words the notes do not have go under them.
-          add('versicle', 'en', translation && !textIsSung(translation, score) ? { en: translation } : {}, { gabcScore: score });
-          break;
-        }
-        if (!labelled && block.type === 'antiphon' && heading && !/psalmod|canticle|invitator|canticum/i.test(heading)) {
-          add(kindUnder(heading), score ? 'en' : pair.language, score ? { en: translation } : pair.text, { gabcScore: score });
-          break;
-        }
         const number = ANTIPHON_LABEL.exec(content)?.[1];
         const own = content.replace(ANTIPHON_LABEL, '');
         const label: Partial<PsalterBlock> = number ? { antiphonNum: number } : {};
@@ -247,7 +247,9 @@ export function toBookBlocks(blocks: Block[], settings: OfficeSettings, imageFil
         if (score) {
           const key = `${score}\n${number ?? ''}`;
           // After its psalm the book has the antiphon's words alone.
-          if (sung.has(key) && psalmSince && !settings.repeatWithNotes) {
+          const again = sung.has(key) && psalmSince;
+          if (again) repeats.push(source);
+          if (again && !(block.repeatNotes ?? settings.repeatWithNotes)) {
             const said = block.repeatText ?? (spokenAntiphon(score) || own);
             const spoken = block.repeatText === undefined || looksLatin(said) ? 'la' : 'en';
             add(type, spoken, { [spoken]: said });
@@ -270,7 +272,7 @@ export function toBookBlocks(blocks: Block[], settings: OfficeSettings, imageFil
         add('prose', pair.language, pair.text);
     }
   }
-  return { blocks: out, title, raws, sources };
+  return { blocks: out, title, raws, sources, repeats };
 }
 
 // ---------------------------------------------------------------------------

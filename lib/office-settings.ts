@@ -40,6 +40,7 @@ export const DEFAULT_OFFICE_SETTINGS: OfficeSettings = {
   rubricColor: '#B91C1C',
   lineSpacing: 'normal',
   twoSide: true,
+  firstPage: 'left',
   staffSize: 15,
   showModes: true,
   showPageNumbers: true,
@@ -84,6 +85,15 @@ export function marginsOf(settings: Partial<OfficeSettings> | undefined): Office
   };
 }
 
+/** The page for printing from the browser, whose first page is a right-hand one: see `firstPage`. */
+export function printPageRule(settings: OfficeSettings, size: string): string {
+  const { top, bottom, inner, outer } = marginsOf(settings);
+  const page = (at: string, left: number, right: number) => `@page${at} { size: ${size}; margin: ${top}in ${right}in ${bottom}in ${left}in; }`;
+  if (settings.twoSide === false) return page('', inner, outer);
+  const [odd, even] = settings.firstPage === 'right' ? [inner, outer] : [outer, inner];
+  return `${page(' :right', odd, even)} ${page(' :left', even, odd)}`;
+}
+
 /** The face asked for; «serif» and «sans» are what offices shared before this said. */
 export function fontOf(settings: Partial<OfficeSettings> | undefined): BookFont {
   const font = settings?.fontFamily;
@@ -116,6 +126,7 @@ export function normalizeOfficeSettings(value: unknown): OfficeSettings {
     rubricColor: /^#[0-9a-f]{6}$/i.test(raw.rubricColor ?? '') ? raw.rubricColor! : base.rubricColor,
     lineSpacing: ['tight', 'normal', 'relaxed'].includes(raw.lineSpacing ?? '') ? raw.lineSpacing! : base.lineSpacing,
     twoSide: flag(raw.twoSide, base.twoSide!),
+    firstPage: raw.firstPage === 'right' ? 'right' : 'left',
     staffSize: between(raw.staffSize, 10, 30, base.staffSize!),
     showModes: flag(raw.showModes, base.showModes!),
     showPageNumbers: flag(raw.showPageNumbers, base.showPageNumbers!),

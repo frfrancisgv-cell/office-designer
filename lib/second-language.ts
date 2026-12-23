@@ -6,7 +6,7 @@ import type { Block, IbreviarySection, SecondLanguagePreference, SecondText } fr
 import { stripPointing } from './psalm-tones/strip';
 import { sectionForHeading } from './user-preferences';
 
-const TEXTS = ['text', 'psalm', 'psalm-prayer', 'antiphon', 'invitatory-antiphon', 'hymn'];
+const TEXTS = ['text', 'versicle', 'reading', 'responsory', 'intercessions', 'prayer', 'psalm', 'psalm-prayer', 'antiphon', 'invitatory-antiphon', 'hymn'];
 
 interface Part { section: IbreviarySection | null; texts: Map<string, Block[]> }
 
@@ -77,7 +77,7 @@ export function secondUnderChant(blocks: Block[], lang: string): Block[] {
 export function wholePsalm(blocks: Block[], index: number): { from: number; whole: Block } {
   const block = blocks[index];
   const verse = blocks[index - 1];
-  if (block.type !== 'psalm' || block.gabcScore || !block.psalmNumber || verse?.type !== 'antiphon' || !verse.gabcScore
+  if (block.type !== 'psalm' || block.gabcScore || !block.psalmNumber || verse?.type !== 'first-verse' || !verse.gabcScore
     || verse.psalmNumber !== block.psalmNumber) return { from: index, whole: block };
   const plain = (b: Block) => b.originalContent ?? stripPointing(b.content);
   return { from: index - 1, whole: { ...block, content: `${verse.content}\n${block.content}`, originalContent: `${plain(verse)}\n${plain(block)}` } };

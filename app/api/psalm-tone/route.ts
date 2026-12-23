@@ -1,9 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { PSALM_TONES } from '@/lib/psalm-tones/tone-data';
 import { pointPsalm, NO_FORMULA_PREFIX } from '@/lib/psalm-tones/psalm-tone-engine';
-import { applyPsalmTone } from '@/lib/psalm-tones/psalmtone-wrapper';
+import { applyPsalmTone, gabcWithoutIntonation } from '@/lib/psalm-tones/psalmtone-wrapper';
 import { philipThomasToneFromMode, pointEnglishPhilipThomas } from '@/lib/psalm-tones/philip-thomas/point-text';
-import { firstVerseText } from '@/lib/psalm-tones/first-verse';
+import { firstVerseTexts } from '@/lib/psalm-tones/first-verse';
+import { stripPointing } from '@/lib/psalm-tones/strip';
 
 /**
  * POST /api/psalm-tone
@@ -12,7 +13,7 @@ import { firstVerseText } from '@/lib/psalm-tones/first-verse';
  * getToneNames/getVariants/getPresetGabc straight from lib/psalm-tones/tone-data.
  *
  * Body (JSON):
- *   { action: 'point', text: string, tone: string, variant: string, lang?: 'en'|'la', solemn?: boolean }
+ *   { action: 'point', text: string, tone: string, variant: string, lang?: 'en'|'la', solemn?: boolean, verses?: 2, intoneEach?: boolean }
  *     → point psalm text using the tone engine; returns { result: string } (HTML)
  *   { action: 'philip-thomas', text: string, tone: string }
  *     → an English psalm in Br. Philip-Thomas's tone for that mode; { result: string } (HTML)
@@ -49,12 +50,13 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
         solemn: Boolean(solemn),
       });
 
-      // Generate GABC for the first verse, which may be printed over more
-      // than one line: iBreviary breaks every verse after its `*`.
+      // Generate GABC for the first verse, or first two, each perhaps printed over
+      // more than one line: iBreviary breaks every verse after its `*`.
       let gabcScore = '';
-      const firstVerseLine = firstVerseText(String(text));
-      
-      if (firstVerseLine) {
+      // English comes without marks: where its halves divide is what was pointed.
+      const verses = firstVerseTexts(/[*†]/.test(String(text)) ? String(text) : stripPointing(pointed), Number(body.verses) === 2 ? 2 : 1);
+
+      if (verses.length) {
         try {
           const spec = tone ? PSALM_TONES[String(tone)] : undefined;
           let med = customMediant ? String(customMediant) : '';
@@ -68,35 +70,25 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
           const clef = spec?.clef || 'c4';
           const textLanguage = lang === 'la' ? 'la' : 'en';
 
-          // Only the first verse is engraved, and the first verse always
-          // carries the intonation. When the first half is too short to hold
+          // The first verse always carries the intonation. When the first half is too short to hold
           // the whole formula, psalmtone.js drops the intonation unless it is
           // told to keep it (`favor.intonation`, psalmtone.js:1006) — so
           // "Magníficat", four syllables, came out as Ma(h)gní(g)fi(h)cat(h.)
           // starting flat on the tenor instead of Ma(f)gní(gh)fi(h)cat(h.).
           const favor = 'intonation';
 
-          // Split the text into mediant and termination halves based on `*`
-          const parts = firstVerseLine.split('*');
-          
-          if (parts.length > 1) {
-            // It has an asterisk
-            const p1 = parts[0].trim();
-            const p2 = parts[1].trim();
-            
-            const gabc1 = applyPsalmTone({ text: p1, gabc: med, clef, useBoldItalic: false, lang: textLanguage, favor });
-            const gabc2 = applyPsalmTone({ text: p2, gabc: term, clef, useBoldItalic: false, lang: textLanguage });
-            
-            if (gabc1 && gabc2) {
-              gabcScore = `(${clef}) ${gabc1} *(:) ${gabc2}`;
-            }
-          } else {
-            // No asterisk, just apply mediant
-            const gabc1 = applyPsalmTone({ text: firstVerseLine.trim(), gabc: med, clef, useBoldItalic: false, lang: textLanguage, favor });
-            if (gabc1) {
-              gabcScore = `(${clef}) ${gabc1}`;
-            }
-          }
+          const engraved = verses.map((verse, index) => {
+            // After the first verse a psalm begins on the tenor; a Gospel canticle has its intonation at every verse.
+            const intoned = index === 0 || body.intoneEach === true;
+            const opening = intoned ? med : gabcWithoutIntonation(med, clef);
+            // Split the text into mediant and termination halves based on `*`
+            const [half, ending] = verse.split('*').map(part => part.trim());
+            const gabc1 = applyPsalmTone({ text: half, gabc: opening, clef, useBoldItalic: false, lang: textLanguage, ...(intoned ? { favor } : {}) });
+            if (!ending) return gabc1 || '';
+            const gabc2 = applyPsalmTone({ text: ending, gabc: term, clef, useBoldItalic: false, lang: textLanguage });
+            return gabc1 && gabc2 ? `${gabc1} *(:) ${gabc2}` : '';
+          });
+          if (engraved.every(Boolean)) gabcScore = `(${clef}) ${engraved.join(' (::) ')}`;
         } catch (err) {
           console.warn('[psalm-tone] Failed to generate first verse GABC:', err);
         }

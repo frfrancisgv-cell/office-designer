@@ -161,10 +161,10 @@ test('a Gregorian default engraves the first verse instead of only pointing it',
   try {
     const result = await applyUserPreferences([gregorianPsalm()], gregorianDefaults, 'generated', 'vespers', 'en');
     assert.equal(result.errors.length, 0);
-    // The first verse becomes a chant block carrying the score, exactly as
+    // The first verse becomes a block of its own carrying the score, exactly as
     // applying the tone in the editor does, and the rest of the psalm follows.
     assert.equal(result.blocks.length, 2);
-    assert.equal(result.blocks[0].type, 'antiphon');
+    assert.equal(result.blocks[0].type, 'first-verse');
     assert.equal(result.blocks[0].gabcScore, '(c4) Verse(f) one(g)');
     assert.equal(result.blocks[0].content, 'Verse óne * pointed.');
     assert.equal(result.blocks[1].type, 'psalm');
@@ -395,7 +395,7 @@ test('the sung ordinary reaches the office, and its failure is reported not swal
   ];
   try {
     const result = await applyUserPreferences(blocks, DEFAULT_USER_PREFERENCES, 'generated', 'vespers', 'en', '2026-01-21');
-    assert.equal(result.blocks[1].type, 'antiphon');
+    assert.equal(result.blocks[1].type, 'versicle');
     assert.equal(result.blocks[1].gabcScore, score);
     assert.equal(result.errors.length, 0);
   } finally { ok.restore(); }
@@ -407,7 +407,8 @@ test('the sung ordinary reaches the office, and its failure is reported not swal
   });
   try {
     const result = await applyUserPreferences(blocks, DEFAULT_USER_PREFERENCES, 'generated', 'vespers', 'en', '2026-01-21');
-    assert.equal(result.blocks[1].type, 'text');
+    assert.equal(result.blocks[1].type, 'versicle');
+    assert.equal(result.blocks[1].gabcScore, undefined);
     assert.match(result.errors[0], /sung ordinary/);
   } finally { broken.restore(); }
 });

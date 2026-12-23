@@ -27,7 +27,7 @@ export function GabcSearchPanel({
 }) {
   const [query, setQuery] = useState('');
   const [searchType, setSearchType] = useState(
-    block.type === 'hymn' ? 'hymn' : block.type === 'invitatory-antiphon' ? 'invitatory' : 'antiphon'
+    block.type === 'hymn' ? 'hymn' : block.type === 'invitatory-antiphon' ? 'invitatory' : block.type === 'antiphon' ? 'antiphon' : 'all'
   );
   const [results, setResults] = useState<any[]>([]);
   const [day, setDay] = useState<DayAnswer | null>(null);

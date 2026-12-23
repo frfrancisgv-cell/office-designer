@@ -1,5 +1,6 @@
 import { useState, useCallback } from 'react';
 import { Block, BlockType } from '@/lib/types';
+import { withRepeat } from '@/lib/repeated-antiphon';
 
 const generateId = () => Math.random().toString(36).substr(2, 9);
 
@@ -10,7 +11,7 @@ export function useOfficeBlocks(initialBlocks: Block[] = []) {
   const addBlock = useCallback((type: BlockType, index?: number) => {
     setBlocks(current => {
       const insertAt = index !== undefined ? index : (insertAfterIdx !== null ? insertAfterIdx + 1 : current.length);
-      const newBlock: Block = { id: generateId(), type, content: '' };
+      const newBlock: Block = { id: generateId(), type, content: type === 'antiphon' ? 'Ant. ' : '' };
       const newBlocks = [...current];
       newBlocks.splice(insertAt, 0, newBlock);
       // setInsertAfterIdx needs to be called by the component, or we return the new insert index
@@ -28,7 +29,7 @@ export function useOfficeBlocks(initialBlocks: Block[] = []) {
   }, []);
 
   const updateBlock = useCallback((id: string, updates: Partial<Block>) => {
-    setBlocks(current => current.map(b => b.id === id ? { ...b, ...updates } : b));
+    setBlocks(current => withRepeat(current, id, updates));
   }, []);
 
   const removeBlock = useCallback((id: string) => {

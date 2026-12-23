@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
+import { SUNG_TYPES, TRANSLATED_TYPES } from '@/lib/blocks';
 import { Block, GabcCandidate, HymnEnglishMode } from '@/lib/types';
 import { setHymnEnglish, stanzasAfterScore } from '@/lib/hymn-options';
 import { PsalmSyllableEditor } from './PsalmSyllableEditor';
@@ -34,6 +35,8 @@ interface BlockEditorProps {
   view?: React.ReactNode;
   /** What the page prints for it: what is edited looks the same. */
   prints: PsalterBlock[];
+  /** For an antiphon said again after its psalm: whether its notes are printed again. */
+  repeatNotes?: boolean;
   page: PsalterBookSettings;
   book: BookScore;
   updateBlock: (id: string, updates: Partial<Block>) => void;
@@ -60,6 +63,7 @@ export function BlockEditor({
   index,
   view,
   prints,
+  repeatNotes,
   page,
   book,
   updateBlock,
@@ -95,10 +99,10 @@ export function BlockEditor({
     </div>;
   };
   const [isDragOver, setIsDragOver] = useState(false);
-  const hasTranslation = !!(block.gabcScore || block.musicDataUri) && ['antiphon', 'invitatory-antiphon', 'hymn'].includes(block.type);
+  const hasTranslation = !!(block.gabcScore || block.musicDataUri) && TRANSLATED_TYPES.includes(block.type);
   /** Whether its Languages can be chosen: a chant with notes has its translation under it instead. */
   const hasLanguages = !block.gabcScore && !block.musicDataUri && (!!(block.second || block.setAside)
-    || (!!officeLang && ['text', 'psalm', 'psalm-prayer', 'antiphon', 'invitatory-antiphon', 'hymn'].includes(block.type)));
+    || (!!officeLang && (block.type === 'text' || SUNG_TYPES.includes(block.type))));
   /** Which of the day's candidates the score in the editor is, if it is one. */
   const chosenCandidate = block.gabcCandidates?.findIndex(c => c.gabc === block.gabcScore) ?? -1;
 
@@ -442,14 +446,14 @@ export function BlockEditor({
           ? 'border-indigo-400 bg-indigo-50/30'
           : 'border-transparent hover:bg-gray-50'
       } ${
-        block.type === 'heading' || block.type === 'subheading' || block.type === 'rubric' ||
+        block.type === 'heading' || block.type === 'subheading' || block.type === 'rubric' || block.type === 'psalm-title' ||
         block.type === 'antiphon' || block.type === 'page-break'
           ? 'break-inside-avoid'
           : ''
       } ${
         block.type === 'heading' ? 'break-after-avoid' :
         block.type === 'subheading' ? 'break-after-avoid' :
-        block.type === 'rubric' ? 'break-after-avoid' : ''
+        block.type === 'rubric' || block.type === 'psalm-title' ? 'break-after-avoid' : ''
       } ${isDragOver ? 'border-t-blue-500 border-t-4' : ''}`}
       onDragOver={e => { e.preventDefault(); setIsDragOver(true); }}
       onDragLeave={() => setIsDragOver(false)}
@@ -497,6 +501,10 @@ export function BlockEditor({
           {hasTranslation && block.content && <label className="flex items-center gap-2 text-sm text-slate-700">
             <input type="checkbox" checked={block.printTranslation !== false} onChange={e => updateBlock(block.id, { printTranslation: e.target.checked })} />
             Print translation with the chant
+          </label>}
+          {repeatNotes !== undefined && <label className="flex items-center gap-2 text-sm text-slate-700">
+            <input type="checkbox" checked={repeatNotes} onChange={e => updateBlock(block.id, { repeatNotes: e.target.checked })} />
+            Print its notes again here, after the psalm
           </label>}
           {block.hymnEnglish && <label className="pointing-row">English:
             <select value={block.hymnEnglishMode ?? 'read'} onChange={e => updateBlock(block.id, setHymnEnglish(block, e.target.value as HymnEnglishMode))}>
@@ -645,8 +653,8 @@ export function BlockEditor({
           </div>}
 
           {/* GABC Text Editor */}
-          {(block.type === 'antiphon' || block.type === 'hymn' || block.type === 'invitatory-antiphon' || block.type === 'psalm' || block.type === 'psalm-prayer') && (
-            <details className="no-print rounded border border-slate-200 p-3" open={block.type !== 'psalm' ? true : undefined}>
+          {SUNG_TYPES.includes(block.type) && (
+            <details className="no-print rounded border border-slate-200 p-3" open={block.gabcScore || ['antiphon', 'invitatory-antiphon', 'hymn'].includes(block.type) ? true : undefined}>
               <summary className="cursor-pointer text-xs font-medium text-slate-700">Chant source and image</summary>
 
               {/* OCO candidate picker.
@@ -728,7 +736,7 @@ export function BlockEditor({
 
 
           {/* Uploaded image score */}
-          {(block.type === 'antiphon' || block.type === 'hymn' || block.type === 'invitatory-antiphon' || block.type === 'psalm' || block.type === 'psalm-prayer') &&
+          {SUNG_TYPES.includes(block.type) &&
             block.musicDataUri && (
               <div className="relative group/img text-center">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -748,7 +756,7 @@ export function BlockEditor({
             )}
           {wordsOnly ? editable(printed.textLa || printed.textEn, repeatText => updateBlock(block.id, { repeatText }), 'Enter antiphon text...') : (() => {
             const notes = <>
-              {block.gabcScore && !block.musicDataUri && ['antiphon', 'hymn', 'invitatory-antiphon', 'psalm', 'psalm-prayer'].includes(block.type)
+              {block.gabcScore && !block.musicDataUri && SUNG_TYPES.includes(block.type)
                 && <GabcRenderer gabc={block.gabcScore} baseFontSize={baseFontSize} book={{ ...book, label: printed?.type === 'psalm-antiphon' && printed.antiphonNum ? `Ant. ${printed.antiphonNum}` : undefined }} />}
               {!block.musicDataUri && stanzasAfterScore(block) && <p className="whitespace-pre-wrap" style={textStyle}>{stanzasAfterScore(block)}</p>}
             </>;

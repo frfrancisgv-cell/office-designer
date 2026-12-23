@@ -1,7 +1,7 @@
 'use client';
 import React, { useMemo, useState, useEffect, useRef } from 'react';
 
-import { fontCss, marginsOf, paperOf } from '@/lib/office-settings';
+import { fontCss, marginsOf, printPageRule, paperOf } from '@/lib/office-settings';
 import { Check, ChevronDown, ChevronUp, Copy, ExternalLink, FileText, Share2, Trash2, X } from 'lucide-react';
 
 import { BlockEditor, InsertPageBreak } from './BlockEditor';
@@ -11,7 +11,6 @@ import { officePage } from '@/lib/office-page';
 import { LeftSidebar } from './LeftSidebar';
 import { RightSidebar } from './RightSidebar';
 import { useOfficeBlocks } from '@/hooks/useOfficeBlocks';
-import { isPsalmRubric, isSuppressedAttribution } from '@/lib/blocks';
 import { useOfficeSettings } from '@/hooks/useOfficeSettings';
 import { useUserPreferences } from '@/hooks/useUserPreferences';
 import { applyUserPreferences, pointByPreferences, withLanguages } from '@/lib/apply-user-preferences';
@@ -326,7 +325,7 @@ export default function OfficeEditor() {
             )}
           </div>
         )}
-        <style dangerouslySetInnerHTML={{ __html: `@media print { @page { size: ${paper.printSize}; margin: ${margins.top}in ${margins.outer}in ${margins.bottom}in ${margins.inner}in; } .page-sheet { width:100%!important;min-height:0!important;padding:0!important;margin:0!important;box-shadow:none!important;border:none!important; } }` }} />
+        <style dangerouslySetInnerHTML={{ __html: `@media print { ${printPageRule(settings, paper.printSize)} .page-sheet { width:100%!important;min-height:0!important;padding:0!important;margin:0!important;box-shadow:none!important;border:none!important; } }` }} />
         <div className="print:block flex flex-col items-stretch sm:items-center w-full pb-20 sm:pb-32">
           <div
             className="page-sheet bg-white shadow-2xl relative print:w-auto print:min-h-0 print:border-none print:shadow-none print:p-0 print:m-0 transition-all duration-300"
@@ -356,7 +355,7 @@ export default function OfficeEditor() {
                   <p className="text-[10px] mt-2 text-[#999]">Click &quot;Grab texts from iBreviary&quot; or add blocks manually.</p>
                 </div>
               )}
-              {page.groups.map(({ index: idx, prints }) => {
+              {page.groups.map(({ index: idx, prints, repeat }) => {
                 const block = blocks[idx];
                 const isActive = activeBlockId === block.id;
                 // What the PDF leaves out has no place on the page, but opens from the structure like the rest.
@@ -372,6 +371,7 @@ export default function OfficeEditor() {
                         {prints.map(print => <BookView key={print.id} block={print} settings={page.book} baseFontSize={settings.baseFontSize} fontFamily={settings.fontFamily} />)}
                       </>}
                       prints={prints} page={page.book}
+                      repeatNotes={repeat ? block.repeatNotes ?? settings.repeatWithNotes === true : undefined}
                       book={{ rubricColor: settings.rubricColor, fontFamily: settings.fontFamily, staffSize: page.book.gabcStaffSize, showMode: page.book.gabcAnnotateMode }}
                       updateBlock={updateBlock} insertBlock={insertBlock}
                       reorderBlock={reorderBlock}

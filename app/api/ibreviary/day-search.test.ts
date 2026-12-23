@@ -43,9 +43,9 @@ test('Lauds is answered with the Benedictus antiphon, not Vespers’', async () 
 });
 
 test('a day with no Gospel antiphon of its own is offered its common’s', async () => {
-  // Saint Peter Claver is a memorial with no proper antiphons in the index; the
+  // Saint Sylvester I has no proper antiphons in the index; the
   // book sings the Common of Pastors.
-  const { groups } = await searchByDay('peter claver', 'vespers');
+  const { groups } = await searchByDay('31/12', 'vespers');
   const common = groups.find(group => group.code === 'Past');
   assert.ok(common, 'the common of Pastors was not offered');
   assert.match(String(common.note), /common/i);

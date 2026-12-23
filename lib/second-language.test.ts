@@ -29,7 +29,7 @@ test('either language of a block can be printed alone, and both again', () => {
 });
 
 test('a psalm and its first verse with notes are one psalm when its language changes', () => {
-  const verse: Block = { id: 'v', type: 'antiphon', content: 'Ma<b>gní</b>ficat', gabcScore: '(c4)', psalmNumber: 'Magnificat' };
+  const verse: Block = { id: 'v', type: 'first-verse', content: 'Ma<b>gní</b>ficat', gabcScore: '(c4)', psalmNumber: 'Magnificat' };
   const rest: Block = { id: 'r', type: 'psalm', content: 'et exsultávit', psalmNumber: 'Magnificat' };
   const { from, whole } = wholePsalm([verse, rest], 1);
   assert.deepEqual([from, whole.id, whole.originalContent], [0, 'r', 'Magníficat\net exsultávit']);

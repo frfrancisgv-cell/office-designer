@@ -2,6 +2,7 @@ import type {
   Block, ChantPreference, ChantedOrdinaryPreference, IbreviarySection, OfficeBlockVisibility, OfficeStructureTemplate,
   OverrideEngine, PointingFamily, PsalmToneOverride, SecondLanguagePreference, UserPreferences,
 } from './types';
+import { titlesPsalm } from './blocks';
 import { PSALM_TONES, getVariants } from './psalm-tones/tone-data';
 
 export const USER_PREFERENCES_KEY = 'office-designer:user-preferences:v1';
@@ -23,6 +24,7 @@ export const IBREVIARY_SECTION_LABELS: Record<IbreviarySection, string> = {
 export const BLOCK_VISIBILITY_LABELS: Record<keyof OfficeBlockVisibility, string> = {
   metadata: 'Date and office labels',
   rubrics: 'Rubrics',
+  psalmTitles: 'Psalm titles',
   psalmPrayers: 'Psalm prayers',
   repeatedAntiphons: 'Repeated antiphons',
 };
@@ -51,7 +53,7 @@ export const DEFAULT_USER_PREFERENCES: UserPreferences = {
   },
   secondLanguage: { layout: 'none', order: 'en-la', sections: everySection() },
   ibreviarySections: everySection(),
-  blockVisibility: { metadata: true, rubrics: true, psalmPrayers: true, repeatedAntiphons: true },
+  blockVisibility: { metadata: true, rubrics: true, psalmTitles: true, psalmPrayers: true, repeatedAntiphons: true },
   psalmToneOverrides: {},
   structureTemplates: {},
 };
@@ -67,13 +69,19 @@ export function normalizeUserPreferences(value: unknown): UserPreferences {
     psalms: { ...DEFAULT_USER_PREFERENCES.psalms, ...(raw.psalms || {}) },
     gospelCanticles: { ...DEFAULT_USER_PREFERENCES.gospelCanticles, ...(raw.gospelCanticles || {}) },
     ibreviarySections: { ...DEFAULT_USER_PREFERENCES.ibreviarySections, ...(raw.ibreviarySections || {}) },
-    blockVisibility: { ...DEFAULT_USER_PREFERENCES.blockVisibility, ...(raw.blockVisibility || {}) },
+    blockVisibility: normalizeVisibility(raw.blockVisibility),
     psalmToneOverrides: normalizePsalmToneOverrides(raw.psalmToneOverrides),
     chantedOrdinary: normalizeChantedOrdinary(raw.chantedOrdinary),
     chant: normalizeChant(raw.chant),
     secondLanguage: normalizeSecondLanguage(raw.secondLanguage),
     structureTemplates: normalizeStructureTemplates(raw.structureTemplates),
   };
+}
+
+/** Psalm titles were rubrics until they were named: whoever hid the rubrics had them hidden. */
+function normalizeVisibility(stored: Partial<OfficeBlockVisibility> | undefined): OfficeBlockVisibility {
+  const base = DEFAULT_USER_PREFERENCES.blockVisibility;
+  return { ...base, psalmTitles: stored?.rubrics ?? base.psalmTitles, ...stored };
 }
 
 function oneOf<T extends string>(value: unknown, known: readonly T[], fallback: T): T {
@@ -131,7 +139,7 @@ function normalizeStructureTemplates(raw: unknown): Record<string, OfficeStructu
         (section): section is IbreviarySection => section in IBREVIARY_SECTION_LABELS,
       ),
       ...(template.blockVisibility && typeof template.blockVisibility === 'object'
-        ? { blockVisibility: { ...DEFAULT_USER_PREFERENCES.blockVisibility, ...template.blockVisibility } }
+        ? { blockVisibility: normalizeVisibility(template.blockVisibility) }
         : {}),
     };
   }
@@ -324,6 +332,7 @@ export function visibilityFromBlocks(blocks: Block[]): OfficeBlockVisibility {
   return {
     metadata: blocks.some(block => block.type === 'subheading'),
     rubrics: blocks.some(block => block.type === 'rubric'),
+    psalmTitles: blocks.some((block, k) => titlesPsalm(blocks, k)),
     psalmPrayers: blocks.some(block => block.type === 'psalm-prayer'),
     repeatedAntiphons: antiphonRepeats,
   };
@@ -372,8 +381,9 @@ export function filterOfficeBlocks(
 ): Block[] {
   const visibility = effectiveBlockVisibility(preferences, template);
   const seenAntiphons = new Set<string>();
-  return blocks.filter(block => {
+  return blocks.filter((block, k) => {
     if (!visibility.metadata && block.type === 'subheading') return false;
+    if (titlesPsalm(blocks, k) && !isPsalmPrayerLabel(block.content)) return visibility.psalmTitles;
     if (!visibility.rubrics && block.type === 'rubric') return false;
     if (!visibility.psalmPrayers
         && (block.type === 'psalm-prayer'

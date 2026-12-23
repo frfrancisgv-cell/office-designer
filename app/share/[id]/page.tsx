@@ -17,7 +17,7 @@
 
 import React, { useCallback, useEffect, useState } from 'react';
 import { Block, OfficeSettings } from '@/lib/types';
-import { fontCss, marginsOf, normalizeOfficeSettings } from '@/lib/office-settings';
+import { fontCss, marginsOf, printPageRule, normalizeOfficeSettings } from '@/lib/office-settings';
 import { officePage } from '@/lib/office-page';
 import { BookView } from '@/components/BookView';
 import { prepareGabcForPrint } from '@/components/GabcRenderer';
@@ -230,7 +230,7 @@ export default function SharePage({ params }: { params: Promise<{ id: string }> 
         @media print {
           .no-print { display: none !important; }
           .pray-sheet { font-size: var(--pray-print-font); max-width: none; }
-          @page { size: ${printPageSize(settings)}; margin: ${margins.top}in ${margins.outer}in ${margins.bottom}in ${margins.inner}in; }
+          ${printPageRule(settings, printPageSize(settings))}
         }
       `}</style>
     </>

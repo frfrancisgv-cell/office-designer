@@ -8,11 +8,12 @@ import {
   applyStructureTemplate, filterIBreviarySections, filterOfficeBlocks, isGospelCanticle,
   psalmToneOverrideFor, sectionForHeading,
 } from './user-preferences';
+import { nameSource } from './blocks';
 import { applyChantOptions } from './chant-options';
 import { chooseLanguages, pairSecondLanguage, secondUnderChant, wholePsalm, type BlockLanguages } from './second-language';
-import { applyChantedOrdinary, ORDINARY_PART_LABELS } from './chanted-ordinary';
+import { applyChantedOrdinary, ordinaryPartForHeading, ORDINARY_PART_LABELS } from './chanted-ordinary';
 import { stripPointing } from './psalm-tones/strip';
-import { sungVerseRange } from './psalm-tones/first-verse';
+import { latinVerses, sungVerseInBase, sungVerseRange } from './psalm-tones/first-verse';
 import { propagateTones } from './psalm-tones/propagate';
 import { accentuateEnglish } from './psalm-tones/english-phonetic';
 import {
@@ -52,8 +53,8 @@ async function responseError(response: Response): Promise<string> {
  * the Magnificat's, most visibly — printed the whole psalm as pointed text
  * with no notation anywhere.
  *
- * The first block is typed `antiphon` because that is the only psalm-side
- * block type `BlockEditor` renders as score *and* text; a `psalm` block
+ * The first block is a `first-verse`, whose score and text can both print; a
+ * `psalm` block
  * carrying a `gabcScore` renders the score alone and the verse's words would
  * be lost. `printTranslation` is deliberately left unset: the text under this
  * score is the verse itself, not a translation, and must print whatever the
@@ -68,13 +69,13 @@ function splitFirstVerse(block: Block, pointed: string, gabcScore: string, baseT
   // sit on the same lines: the two agree today, and this costs nothing if
   // one of them ever stops agreeing.
   const baseLines = baseText.split('\n');
-  const baseVerse = sungVerseRange(baseText, gabcScore);
+  const baseVerse = sungVerseInBase(baseText, pointed, gabcScore);
   const outside = (range: { start: number; end: number }) =>
     (_: string, index: number) => index < range.start || index >= range.end;
 
   const first: Block = {
     ...block,
-    type: 'antiphon',
+    type: 'first-verse',
     content: lines.slice(verse.start, verse.end).join('\n'),
     originalContent: baseVerse ? baseLines.slice(baseVerse.start, baseVerse.end).join('\n') : baseText,
     gabcScore,
@@ -109,7 +110,7 @@ async function pointGregorian(
   const originalContent = block.originalContent || stripPointing(block.content);
   const response = await fetch('/api/psalm-tone', {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ action: 'point', text: originalContent, tone, variant, solemn, lang: block.lang || 'en' }),
+    body: JSON.stringify({ action: 'point', text: originalContent, tone, variant, solemn, lang: block.lang || 'en', ...latinVerses(block) }),
   });
   if (!response.ok) throw new Error(await responseError(response));
   const data = await response.json();
@@ -403,7 +404,9 @@ export async function applyUserPreferences(
     // the ordinary's own shape — Lauds opens with the invitatory rather than
     // *Deus in adiutórium*, and only Lauds and Vespers say the Lord's Prayer —
     // and reporting each of those turned every Terce into a page of errors.
-    if (!result.sung.length) {
+    // Nor is an office whose parts were left out by choice.
+    const has = (office: Block[]) => office.some(block => block.type === 'heading' && ordinaryPartForHeading(block.content));
+    if (!result.sung.length && (has(prepared) || !has(input))) {
       errors.push('None of this office\u2019s introduction, Lord\u2019s Prayer or dismissal could be found, so none of them is sung.');
     }
   }
@@ -486,7 +489,7 @@ export async function applyUserPreferences(
       return [block];
     }
   }));
-  return { blocks: pointed.flat(), errors };
+  return { blocks: nameSource(pointed.flat()), errors };
 }
 
 /** A psalm pointed by the preferences, in the language it is in: with its first verse's notes, two blocks. */
@@ -512,7 +515,7 @@ async function otherLanguageOf(
   const data = await response.json();
   const everywhere = Object.fromEntries(blocks.filter(b => b.type === 'heading')
     .map(b => [sectionForHeading(b.content), true])) as Record<IbreviarySection, boolean>;
-  const paired = pairSecondLanguage(blocks, (data.blocks ?? []) as Block[], lang, {
+  const paired = pairSecondLanguage(blocks, nameSource((data.blocks ?? []) as Block[]), lang, {
     ...preferences.secondLanguage, layout: 'side-by-side', sections: everywhere,
   }).blocks.find(b => b.id === id);
   if (!paired?.second) throw new Error(`This office has no ${lang === 'la' ? 'Latin' : 'English'} at the same place.`);

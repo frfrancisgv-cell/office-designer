@@ -1,5 +1,6 @@
 import React from 'react';
 import { Block, BlockType } from '@/lib/types';
+import { BLOCK_LABELS } from '@/lib/blocks';
 import { GripVertical, Trash2, ChevronDown, ChevronUp, ChevronLeft, ChevronRight, Plus } from 'lucide-react';
 
 interface RightSidebarProps {
@@ -89,7 +90,7 @@ export const RightSidebar = React.forwardRef<HTMLDivElement, RightSidebarProps>(
           <div className="relative">
             <button onClick={() => setShowAddMenu(open => !open)} className="flex items-center justify-center gap-1 rounded-md bg-slate-900 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-slate-700"><Plus size={13} />{insertAfterIdx === null ? 'Add' : `Add after ${insertAfterIdx + 1}`}</button>
             {showAddMenu && <div className="absolute right-0 top-full z-20 mt-1 grid w-64 grid-cols-2 gap-1 rounded-md border border-slate-200 bg-white p-1.5 shadow-lg">
-              {(['heading', 'subheading', 'text', 'rubric', 'antiphon', 'psalm', 'psalm-prayer', 'hymn', 'page-break'] as BlockType[]).map(type => <button key={type} onClick={() => { addBlock(type); setShowAddMenu(false); }} className="rounded px-2 py-1.5 text-left text-[11px] capitalize text-slate-700 hover:bg-slate-100">{type.replace('-', ' ')}</button>)}
+              {(Object.keys(BLOCK_LABELS) as BlockType[]).map(type => <button key={type} onClick={() => { addBlock(type); setShowAddMenu(false); }} className="rounded px-2 py-1.5 text-left text-[11px] text-slate-700 hover:bg-slate-100">{BLOCK_LABELS[type]}</button>)}
             </div>}
           </div>
           <button
@@ -156,13 +157,9 @@ export const RightSidebar = React.forwardRef<HTMLDivElement, RightSidebarProps>(
                       </button>
                     )}
                     <select onClick={e => e.stopPropagation()} value={block.type} onChange={e => updateBlock(block.id, { type: e.target.value as any })} className={`text-[10px] uppercase tracking-wider px-1 py-0.5 rounded outline-none border border-transparent hover:border-[#ccc] cursor-pointer ${
-                      block.type === 'heading' ? 'bg-blue-100 text-blue-800 font-bold' : block.type === 'subheading' ? 'bg-cyan-100 text-cyan-800 font-bold' : block.type === 'rubric' ? 'bg-red-100 text-red-800' : block.type === 'psalm' ? 'bg-green-100 text-green-800' : block.type === 'psalm-prayer' ? 'bg-teal-100 text-teal-800' : block.type === 'antiphon' ? 'bg-purple-100 text-purple-800' : block.type === 'hymn' ? 'bg-amber-100 text-amber-800' : block.type === 'page-break' ? 'bg-gray-800 text-white' : 'bg-gray-100 text-gray-800'
+                      block.type === 'heading' ? 'bg-blue-100 text-blue-800 font-bold' : block.type === 'subheading' ? 'bg-cyan-100 text-cyan-800 font-bold' : block.type === 'rubric' || block.type === 'psalm-title' ? 'bg-red-100 text-red-800' : block.type === 'psalm' || block.type === 'first-verse' ? 'bg-green-100 text-green-800' : block.type === 'psalm-prayer' ? 'bg-teal-100 text-teal-800' : block.type === 'antiphon' || block.type === 'invitatory-antiphon' ? 'bg-purple-100 text-purple-800' : block.type === 'hymn' ? 'bg-amber-100 text-amber-800' : block.type === 'page-break' ? 'bg-gray-800 text-white' : 'bg-gray-100 text-gray-800'
                     }`}>
-                      <option value="heading">Heading</option><option value="subheading">Subheading</option>
-                      <option value="text">Text</option><option value="rubric">Rubric</option>
-                      <option value="psalm">Psalm</option><option value="psalm-prayer">Psalm Prayer</option>
-                      <option value="antiphon">Antiphon</option><option value="hymn">Hymn</option>
-                      <option value="page-break">Page Break</option>
+                      {(Object.entries(BLOCK_LABELS) as [BlockType, string][]).map(([type, name]) => <option key={type} value={type}>{name}</option>)}
                     </select>
                     <div className="text-[11px] text-[#333] truncate flex-1" dangerouslySetInnerHTML={{ __html: block.content ? block.content.replace(/<[^>]*>?/gm, '').substring(0, 40) : '...' }} />
                   </div>

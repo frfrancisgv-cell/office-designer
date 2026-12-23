@@ -79,6 +79,9 @@ export function PageMenu({ settings, setSettings }: { settings: OfficeSettings; 
       <label className={check}><input type="checkbox" checked={settings.runningHeader !== false} onChange={e => set({ runningHeader: e.target.checked })} />The day and the Hour at the head of each page</label>
       <label className={check}><input type="checkbox" checked={settings.showModes !== false} onChange={e => set({ showModes: e.target.checked })} />Mode over each chant&rsquo;s initial</label>
       <label className={check}><input type="checkbox" checked={settings.twoSide !== false} onChange={e => set({ twoSide: e.target.checked })} />Two-sided: mirror inner and outer margins</label>
+      {settings.twoSide !== false && <label className={`${check} pl-5`}>Page 1 is on the
+        <select className="rounded border border-slate-300 bg-white px-1.5 py-1" value={settings.firstPage ?? 'left'} onChange={e => set({ firstPage: e.target.value as OfficeSettings['firstPage'] })}><option value="left">left</option><option value="right">right, as in a book</option></select>
+      </label>}
       <label className={check}><input type="checkbox" checked={settings.repeatWithNotes === true} onChange={e => set({ repeatWithNotes: e.target.checked })} />Notes again for the antiphon after a psalm</label>
     </fieldset>
     <button type="button" className="text-[11px] text-slate-500 hover:text-slate-800" onClick={() => setSettings(DEFAULT_OFFICE_SETTINGS)}>Reset the page</button>

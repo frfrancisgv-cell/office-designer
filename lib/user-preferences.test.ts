@@ -51,7 +51,7 @@ test('saving a structure records the blocks the office was left with', () => {
   // No prayer, no repeat, no rubric and no label survived in the office, so
   // the hour's default carries none of them either.
   assert.deepEqual(template.blockVisibility, {
-    metadata: false, rubrics: false, psalmPrayers: false, repeatedAntiphons: false,
+    metadata: false, rubrics: false, psalmTitles: false, psalmPrayers: false, repeatedAntiphons: false,
   });
 });
 
@@ -62,13 +62,13 @@ test('an office that kept its prayers and antiphon repeats saves them as kept', 
     block('prayer', 'psalm-prayer', 'A prayer'), block('ant-2', 'antiphon', 'Alleluia'),
   ];
   assert.deepEqual(visibilityFromBlocks(blocks), {
-    metadata: true, rubrics: true, psalmPrayers: true, repeatedAntiphons: true,
+    metadata: true, rubrics: true, psalmTitles: true, psalmPrayers: true, repeatedAntiphons: true,
   });
 });
 
 test("a saved structure's block switches outrank the general defaults", () => {
   const template = { sectionOrder: [], blockVisibility: {
-    metadata: true, rubrics: true, psalmPrayers: false, repeatedAntiphons: false,
+    metadata: true, rubrics: true, psalmTitles: true, psalmPrayers: false, repeatedAntiphons: false,
   } };
   const blocks = [
     block('meta', 'subheading', 'Monday'),
@@ -122,7 +122,7 @@ test('a saved structure retains its section set and order', () => {
 test('individual block defaults remove rubrics, prayers, metadata, and repeated antiphons', () => {
   const preferences = {
     ...DEFAULT_USER_PREFERENCES,
-    blockVisibility: { metadata: false, rubrics: false, psalmPrayers: false, repeatedAntiphons: false },
+    blockVisibility: { metadata: false, rubrics: false, psalmTitles: false, psalmPrayers: false, repeatedAntiphons: false },
   };
   const blocks = [
     block('meta', 'subheading', 'Monday'), block('rubric', 'rubric', 'Psalm 23'),

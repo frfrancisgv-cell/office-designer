@@ -171,3 +171,34 @@ test('an uploaded score and a page break stand where they were put', () => {
   assert.deepEqual(at, [...at].sort((a, b) => a - b));
   assert.ok(at.every(n => n > 0));
 });
+
+test('page 1 is on the left, or on the right where that is asked', () => {
+  const office: Block[] = [{ id: 'a', type: 'text', content: 'Lord, hear us.' }];
+  const tex = (more: Partial<OfficeSettings>) => buildLatexDocument(office, more as OfficeSettings).texContent;
+  const margins = { marginsIn: { top: 0.5, bottom: 0.5, inner: 0.8, outer: 0.5 } };
+  assert.match(tex(margins), /inner=0\.5in, outer=0\.8in/);
+  assert.match(tex({}), /\\fancyfoot\[LO,RE\]/);
+  assert.match(tex({}), /\\fancyhead\[LO\]/);
+  assert.match(tex({ ...margins, firstPage: 'right' }), /inner=0\.8in, outer=0\.5in/);
+  assert.match(tex({ firstPage: 'right' }), /\\fancyfoot\[LE,RO\]/);
+});
+
+test('one antiphon can have its notes again after its psalm, or not, whatever the page says', () => {
+  const ant = { type: 'antiphon' as const, content: 'Ant. 1. Come.', gabcScore: '(c4) Ve(g)ni.(h) (::)' };
+  const office = (repeatNotes?: boolean): Block[] => [{ id: 'h', type: 'heading', content: 'PSALMODY' }, { id: 'a', ...ant }, { id: 'p', type: 'psalm', content: 'A psalm *\nof one verse.' }, { id: 'b', ...ant, repeatNotes }];
+  const scores = (blocks: Block[], repeatWithNotes = false) => Object.keys(buildLatexDocument(blocks, { repeatWithNotes } as OfficeSettings).gabcFiles).length;
+  assert.equal(scores(office(true)), scores(office()) + 1);
+  assert.equal(scores(office(false), true), scores(office()));
+});
+
+test('a long strophe may part between verses, and a heading keeps two staves with it, not four', () => {
+  const verse = (n: number) => `Verse ${n} *\nits end ${n}.`;
+  const psalm = (n: number): Block[] => [{ id: 'h', type: 'heading', content: 'PSALMODY' }, { id: 'a', type: 'antiphon', content: 'Ant. 1. Come.', gabcScore: '(c4) Ve(g)ni.(h) (::)' },
+    { id: 't', type: 'psalm-title', content: 'Psalm 1' }, { id: 'v', type: 'first-verse', content: 'Beátus', gabcScore: '(c4) Be(g)á(h)tus(h)' },
+    { id: 'p', type: 'psalm', lang: 'la', content: Array.from({ length: n }, (_, k) => verse(k)).join('\n') }];
+  const tex = (n: number) => buildLatexDocument(psalm(n), {} as OfficeSettings).texContent.split('\\begin{document}')[1];
+  assert.doesNotMatch(tex(5), /penalty200/);
+  assert.match(tex(9), /its end 1\.\\par\\penalty200/);
+  assert.doesNotMatch(tex(9), /psalmstar\}?\\par\\penalty200|its end 0\.\\par|its end 7\.\\par/);
+  for (const [, staves] of tex(5).matchAll(/\+([\d.]+)\\officechantstaff/g)) assert.ok(Number(staves) <= 2);
+});

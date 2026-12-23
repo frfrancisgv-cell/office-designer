@@ -8,11 +8,13 @@ export interface PageGroup {
   index: number;
   /** What the PDF prints for it: nothing for a line it leaves out. */
   prints: PsalterBlock[];
+  /** An antiphon said again after its psalm. */
+  repeat?: boolean;
 }
 
 /** In the order of the page: the day stands over the Hour, though the office has them the other way. */
 export function officePage(blocks: Block[], settings: OfficeSettings): { groups: PageGroup[]; book: PsalterBookSettings } {
-  const { blocks: printed, sources } = toBookBlocks(blocks, settings, {});
+  const { blocks: printed, sources, repeats } = toBookBlocks(blocks, settings, {});
   const at = new Map(blocks.map((block, index) => [block.id, index]));
   const groups: PageGroup[] = [];
   const byIndex = new Map<number, PageGroup>();
@@ -20,7 +22,7 @@ export function officePage(blocks: Block[], settings: OfficeSettings): { groups:
     const index = at.get(sources[k]);
     if (index === undefined) return;
     let group = byIndex.get(index);
-    if (!group) { group = { index, prints: [] }; byIndex.set(index, group); groups.push(group); }
+    if (!group) { group = { index, prints: [], repeat: repeats.includes(sources[k]) }; byIndex.set(index, group); groups.push(group); }
     // A page break and an uploaded score have no text here: whoever shows the block shows them.
     if (!block.textEn.startsWith(RAW)) group.prints.push(block);
   });
