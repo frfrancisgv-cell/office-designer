@@ -81,7 +81,26 @@ const BARS: [text: string, score: RegExp, right: string][] = [
 ];
 
 export function fixHymnBars(gabc: string, textLa: string): string {
-  return BARS.reduce((g, [text, score, right]) => (textLa.includes(text) ? g.replace(score, right) : g), gabc);
+  return withAmen(BARS.reduce((g, [text, score, right]) => (textLa.includes(text) ? g.replace(score, right) : g), gabc), textLa);
+}
+
+/** Compline's antiphons of Our Lady, filed with the hymns, have no Amen. */
+const NO_AMEN = /^\W*(?:Alma Redempt|Ave,? Reg[ií]na|Salve,? Reg[ií]na|Reg[ií]na c|Sub tuum)/i;
+
+/**
+ * The Amen the Liturgia Horarum prints after every hymn, where the score of the whole hymn leaves it out (seventeen,
+ * «Ætérne lucis Cónditor»), and the text read from it too. It is sung on the melody's last note as 280 of the
+ * book's 300 hymns sing it: the note, the one above, the note again; the one below, and the note.
+ */
+export function withAmen(gabc: string, textLa: string): string {
+  if (NO_AMEN.test(textLa) || (gabc.match(/\(::\)/g) ?? []).length < 2) return gabc;
+  const at = gabc.indexOf('%%') + 2;
+  const words = gabc.slice(at).replace(/\([^()]*\)|<[^>]*>/g, '');
+  if (/\bA-?men\W*$/i.test(words)) return gabc;
+  const last = /([a-m])[^a-m()]*\)\s*\(::\)\s*$/.exec(gabc)?.[1];
+  if (!last || last < 'b' || last > 'l') return gabc;
+  const step = (n: number) => String.fromCharCode(last.charCodeAt(0) + n);
+  return `${gabc.trimEnd()}\nA(${last}${step(1)}${last})men.(${step(-1)}${last}..) (::)`;
 }
 
 export function fixHymnText(text: string): string {
