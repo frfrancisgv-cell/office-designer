@@ -42,5 +42,7 @@ export function isPsalmRubric(blocks: Block[], idx: number): boolean {
   let k = idx + 1;
   while (k < blocks.length && blocks[k].type === 'rubric') k++;
 
-  return blocks[k]?.type === 'psalm' || blocks[k]?.type === 'psalm-prayer';
+  // A psalm may begin with its first verse in notes.
+  return blocks[k]?.type === 'psalm' || blocks[k]?.type === 'psalm-prayer'
+    || (blocks[k]?.type === 'antiphon' && !!blocks[k].psalmNumber && !!blocks[k].gabcScore);
 }

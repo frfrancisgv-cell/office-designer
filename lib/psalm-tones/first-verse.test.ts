@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { firstVerseRange, firstVerseText } from './first-verse';
+import { firstVerseRange, firstVerseText, sungVerseRange } from './first-verse';
 
 test('a verse printed on one line is one line', () => {
   const psalm = 'Magníficat * ánima mea Dóminum.\nEt exsultávit spíritus meus * in Deo salutári meo.';
@@ -38,4 +38,9 @@ test('unmarked text is left as a single line', () => {
 test('text with nothing in it has no first verse', () => {
   assert.equal(firstVerseRange('   \n\n  '), null);
   assert.equal(firstVerseText(''), '');
+});
+
+test('the lines an English verse has beyond its notes stay with the psalm', () => {
+  const psalm = 'My sóul procláims the gréatness of the <b>Lórd</b>, †\nand my spírit rejóices *\nin Gód.';
+  assert.deepEqual(sungVerseRange(psalm, '(c4) My(f) sóul(g) pro(h)cláims(h) the(h) gréat(h)ness(h) of(h) the(h) Lórd,(h.) (::)'), { start: 0, end: 1 });
 });

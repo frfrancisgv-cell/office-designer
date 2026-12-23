@@ -232,7 +232,7 @@ test('a verse iBreviary broke after its asterisk is engraved whole', async () =>
   const stub = stubPointing((url) => url === '/api/psalm-tone'
     ? new Response(JSON.stringify({
       result: '<strong>Magní</strong>ficat *\n   ánima mea <strong>Dó</strong>minum,\net exsultávit *\n   in Deo salvatóre meo,',
-      gabcScore: '(c4) Ma(g)gní(hg)fi(gj)cat(j.)',
+      gabcScore: '(c4) Ma(g)gní(hg)fi(gj)cat(j.) *(:) á(j)ni(j)ma(j) me(i)a(j) Dó(h)mi(g)num,(g.) (::)',
     }), { status: 200, headers: { 'Content-Type': 'application/json' } })
     : null);
   try {

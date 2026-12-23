@@ -35,10 +35,6 @@ interface BlockEditorProps {
   /** What the page prints for it: what is edited looks the same. */
   prints: PsalterBlock[];
   page: PsalterBookSettings;
-  /** The verse with its notes before this psalm, whose words the page prints with the psalm's. */
-  firstVerse?: Block;
-  /** This is such a verse: its words are edited with the psalm. */
-  wordsInPsalm?: boolean;
   book: BookScore;
   updateBlock: (id: string, updates: Partial<Block>) => void;
   insertBlock?: (index: number, newBlockData: Omit<Block, 'id'>) => void;
@@ -65,8 +61,6 @@ export function BlockEditor({
   view,
   prints,
   page,
-  firstVerse,
-  wordsInPsalm,
   book,
   updateBlock,
   insertBlock,
@@ -484,18 +478,10 @@ export function BlockEditor({
             // compounded on marked-up text. (Stripping on every keystroke
             // is not the alternative: <div> boundaries strip without a
             // newline and would collapse the psalm's line structure.)
-            const write = (id: string, val: string) => updateBlock(id, hasPointingMarkup(val) ? { content: val } : { content: val, originalContent: val });
             const { second } = block;
             const own = editable(
-              firstVerse ? `${firstVerse.content}\n${block.content}` : block.content,
-              val => {
-                if (!firstVerse) return write(block.id, val);
-                const lines = val.split('\n');
-                const ofVerse = firstVerse.content.split('\n').length;
-                const [verse, rest] = [lines.slice(0, ofVerse).join('\n'), lines.slice(ofVerse).join('\n')];
-                if (verse !== firstVerse.content) write(firstVerse.id, verse);
-                if (rest !== block.content) write(block.id, rest);
-              },
+              block.content,
+              val => updateBlock(block.id, hasPointingMarkup(val) ? { content: val } : { content: val, originalContent: val }),
               `Enter ${block.type} text...`,
               block.type === 'psalm' && !second ? 'psalm-columns' : '',
             );
@@ -766,7 +752,9 @@ export function BlockEditor({
                 && <GabcRenderer gabc={block.gabcScore} baseFontSize={baseFontSize} book={{ ...book, label: printed?.type === 'psalm-antiphon' && printed.antiphonNum ? `Ant. ${printed.antiphonNum}` : undefined }} />}
               {!block.musicDataUri && stanzasAfterScore(block) && <p className="whitespace-pre-wrap" style={textStyle}>{stanzasAfterScore(block)}</p>}
             </>;
-            if (!hasTranslation || block.printTranslation === false || wordsInPsalm) return notes;
+            if (!hasTranslation || block.printTranslation === false) return notes;
+            // A psalm's first verse, whose words the notes have.
+            if (printed?.type === 'versicle' && !printed.textEn && !printed.textLa) return notes;
             const share = printed && block.gabcScore ? notesShare(printed, page) : undefined;
             const translation = editable(block.content, content => updateBlock(block.id, { content }), 'Enter translation…');
             return share ? <div {...translationPlace(block.gabcScore!, share)}><div>{notes}</div><div className="book-translation">{translation}</div></div>

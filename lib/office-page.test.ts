@@ -32,3 +32,15 @@ test('the page has every block once, the day over the Hour, and nothing for a li
 test('a title is written the same on the screen and in the PDF', () => {
   for (const title of ['THURSDAY OF WEEK III', 'LAUDS — Morning Prayer', 'OFFICE OF READINGS', 'SAINT JOHN OF THE CROSS']) assert.equal(onScreen(title), headCase(title));
 });
+
+test('a psalm’s first verse with its notes is not printed again in words', () => {
+  const blocks = [
+    { id: 'h', type: 'heading', content: 'GOSPEL CANTICLE' },
+    { id: 'v', type: 'antiphon', content: 'Ma<b>gní</b>ficat *\nánima mea <b>Dó</b>minum,', gabcScore: '(c4) Ma(f)gní(g)fi(h)cat(h) *(:) á(h)ni(h)ma(h) me(g)a(h) Dó(j)mi(h)num,(h) (::)', psalmNumber: 'Magnificat', lang: 'la' },
+    { id: 'p', type: 'psalm', content: 'et exsultávit spíritus meus *\nin Deo salvatóre meo,', psalmNumber: 'Magnificat', lang: 'la' },
+  ] as Block[];
+  const { groups } = officePage(blocks, DEFAULT_OFFICE_SETTINGS);
+  const prints = groups.flatMap(group => group.prints);
+  assert.equal(prints.filter(print => print.gabcScore).length, 1);
+  assert.ok(!prints.some(print => /nima mea/.test(print.textLa + print.textEn)));
+});

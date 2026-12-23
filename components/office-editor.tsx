@@ -273,10 +273,6 @@ export default function OfficeEditor() {
 
   const page = useMemo(() => officePage(blocks, settings), [blocks, settings]);
 
-  /** A canticle's first verse with its notes, whose words the page has with the verses after it. */
-  const wordsWithPsalm = (index: number) => blocks[index]?.type === 'antiphon' && blocks[index + 1]?.type === 'psalm' && blocks[index].printTranslation !== false
-    && !!page.groups.find(group => group.index === index)?.prints.some(print => print.type === 'versicle' && print.gabcScore && !print.textEn);
-
   if (!isClient) return null;
 
   return (
@@ -376,7 +372,6 @@ export default function OfficeEditor() {
                         {prints.map(print => <BookView key={print.id} block={print} settings={page.book} baseFontSize={settings.baseFontSize} fontFamily={settings.fontFamily} />)}
                       </>}
                       prints={prints} page={page.book}
-                      firstVerse={wordsWithPsalm(idx - 1) ? blocks[idx - 1] : undefined} wordsInPsalm={wordsWithPsalm(idx)}
                       book={{ rubricColor: settings.rubricColor, fontFamily: settings.fontFamily, staffSize: page.book.gabcStaffSize, showMode: page.book.gabcAnnotateMode }}
                       updateBlock={updateBlock} insertBlock={insertBlock}
                       reorderBlock={reorderBlock}

@@ -2,7 +2,7 @@ import { useState, useMemo, useEffect } from 'react';
 import { Block } from '@/lib/types';
 import { getToneNames, getVariants, getPresetGabc, hasSolemnForm, SOLEMN_BY_DEFAULT } from '@/lib/psalm-tones/tone-data';
 import { stripPointing } from '@/lib/psalm-tones/strip';
-import { firstVerseRange } from '@/lib/psalm-tones/first-verse';
+import { sungVerseRange } from '@/lib/psalm-tones/first-verse';
 import type { AppliedPreferences } from '@/lib/apply-user-preferences';
 import { autoPointPsalm } from '@/components/psalm-utils';
 
@@ -160,7 +160,7 @@ export function useBlockPointing(
           // termination half under the mediant — so the whole of it goes
           // under the score and the rest of the psalm begins at the next.
           const lines = data.result.split('\n');
-          const verse = firstVerseRange(data.result);
+          const verse = sungVerseRange(data.result, data.gabcScore);
           
           if (verse) {
             const firstVerseHtml = lines.slice(verse.start, verse.end).join('\n');
@@ -169,7 +169,7 @@ export function useBlockPointing(
             
             // Base text split (original raw text)
             const baseLines = baseText.split('\n');
-            const baseVerse = firstVerseRange(baseText);
+            const baseVerse = sungVerseRange(baseText, data.gabcScore);
             const baseFirstVerse = baseVerse ? baseLines.slice(baseVerse.start, baseVerse.end).join('\n') : baseText;
             let baseRemaining = baseText;
             if (baseVerse) {

@@ -1,3 +1,4 @@
+import { textIsSung } from '../psalter-book/sung-text';
 /**
  * Where the first verse of a psalm ends, which is not always the first line.
  *
@@ -36,4 +37,18 @@ export function firstVerseText(text: string): string {
   const range = firstVerseRange(text);
   if (!range) return '';
   return text.split('\n').slice(range.start, range.end).map(line => line.trim()).join(' ');
+}
+
+/**
+ * The lines at the head of a psalm that its engraved verse sings. An English
+ * verse may run on past its notes, which end at the flex: those lines belong
+ * with the rest of the psalm.
+ */
+export function sungVerseRange(text: string, gabc: string): { start: number; end: number } | null {
+  const verse = firstVerseRange(text);
+  if (!verse) return null;
+  const lines = text.split('\n');
+  let end = verse.start;
+  while (end < verse.end && textIsSung(lines[end], gabc)) end++;
+  return end > verse.start ? { start: verse.start, end } : verse;
 }

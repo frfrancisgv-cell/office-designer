@@ -3,6 +3,7 @@
  * PDF (lib/latex/renderer.ts) and the page on the screen (components/BookView.tsx)
  * are both made from, so that the two show the same thing.
  */
+import { textIsSung } from '@/lib/psalter-book/sung-text';
 import type { Block, OfficeSettings } from '@/lib/types';
 import type { AreaLanguageMode, BookSection, PsalterBlock, PsalterBlockType, PsalterBookSettings } from '@/lib/psalter-book/types';
 import { DEFAULT_PSALTER_SETTINGS } from '@/lib/psalter-book/types';
@@ -229,11 +230,10 @@ export function toBookBlocks(blocks: Block[], settings: OfficeSettings, imageFil
           break;
         }
         const labelled = ANTIPHON_LABEL.test(content);
-        if (!labelled && score && block.type === 'antiphon' && blocks[i + 1]?.type === 'psalm' && /canticle/i.test(heading)) {
-          // The canticle's first verse with its notes: the words go with the verses after it.
-          add('versicle', 'en', {}, { gabcScore: score });
-          const next = blocks[i + 1];
-          blocks = [...blocks.slice(0, i + 1), { ...next, content: translation ? `${block.content}\n${next.content}` : next.content }, ...blocks.slice(i + 2)];
+        if (!labelled && score && block.type === 'antiphon' && blocks[i + 1]?.type === 'psalm' && (block.psalmNumber || /canticle/i.test(heading))) {
+          // A psalm's first verse with its notes: they carry its words, which are not printed again
+          // (the owner, 23 December 2026). Words the notes do not have go under them.
+          add('versicle', 'en', translation && !textIsSung(translation, score) ? { en: translation } : {}, { gabcScore: score });
           break;
         }
         if (!labelled && block.type === 'antiphon' && heading && !/psalmod|canticle|invitator|canticum/i.test(heading)) {

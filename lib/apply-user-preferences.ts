@@ -12,7 +12,7 @@ import { applyChantOptions } from './chant-options';
 import { chooseLanguages, pairSecondLanguage, secondUnderChant, wholePsalm, type BlockLanguages } from './second-language';
 import { applyChantedOrdinary, ORDINARY_PART_LABELS } from './chanted-ordinary';
 import { stripPointing } from './psalm-tones/strip';
-import { firstVerseRange } from './psalm-tones/first-verse';
+import { sungVerseRange } from './psalm-tones/first-verse';
 import { propagateTones } from './psalm-tones/propagate';
 import { accentuateEnglish } from './psalm-tones/english-phonetic';
 import {
@@ -61,14 +61,14 @@ async function responseError(response: Response): Promise<string> {
  */
 function splitFirstVerse(block: Block, pointed: string, gabcScore: string, baseText: string): Block[] {
   const lines = pointed.split('\n');
-  const verse = firstVerseRange(pointed);
+  const verse = sungVerseRange(pointed, gabcScore);
   if (!gabcScore || !verse) return [{ ...block, content: pointed }];
 
   // The verse is found again in the unpointed words rather than assumed to
   // sit on the same lines: the two agree today, and this costs nothing if
   // one of them ever stops agreeing.
   const baseLines = baseText.split('\n');
-  const baseVerse = firstVerseRange(baseText);
+  const baseVerse = sungVerseRange(baseText, gabcScore);
   const outside = (range: { start: number; end: number }) =>
     (_: string, index: number) => index < range.start || index >= range.end;
 
