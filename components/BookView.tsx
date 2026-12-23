@@ -4,7 +4,7 @@
  * One of the book's blocks on the screen, as the PDF prints it: englishPsalter's
  * own web page (LiturgicalBlockView in its app/page.tsx), without its editing.
  * scripts/sync-from-psalter.sh says when that has changed since this was taken:
- * carried from englishPsalter: LiturgicalBlockView 45b7d017e0
+ * carried from englishPsalter: LiturgicalBlockView 7ef8df4c1a
  */
 import React from 'react';
 import type { AreaLanguageMode, PsalterBlock, PsalterBlockType, PsalterBookSettings } from '@/lib/psalter-book/types';
@@ -13,6 +13,7 @@ import { blockLanguageMode, textDisplayLanguage, translationBeside } from '@/lib
 import { isolateDoxology, strophesLikeLatin, strophesMatch } from '@/lib/psalter-book/psalm-rows';
 import { textIsSung } from '@/lib/psalter-book/sung-text';
 import { hymnTextAfterScore } from '@/lib/liturgy/hymn-text';
+import { fillsTwoColumns } from '@/lib/office-page';
 import { officeSection } from '@/lib/office-to-book';
 import { precesText, proseHtml, verseHtml } from '@/lib/printed-text';
 import { GabcRenderer } from './GabcRenderer';
@@ -95,7 +96,7 @@ export function BookView({ block, settings, baseFontSize, printBaseFontSize, fon
       return <p><span className="book-label">{antiphonLabel(block)}</span><span dangerouslySetInnerHTML={{ __html: proseHtml(raw) }} /></p>;
     }
     if (type === 'psalm') {
-      return <div className={alone ? 'psalm-columns' : undefined}><Strophes text={isolateDoxology(raw).html} /></div>;
+      return <div className={alone && fillsTwoColumns(raw) ? 'psalm-columns' : undefined}><Strophes text={isolateDoxology(raw).html} /></div>;
     }
     if (type === 'hymn') {
       if (gabcScore) raw = hymnTextAfterScore(raw, gabcScore);

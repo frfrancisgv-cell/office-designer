@@ -11,6 +11,7 @@ import { GabcSearchPanel } from './GabcSearchPanel';
 import { EditableText } from './EditableText';
 import { clickedPlace, placeCaret, type ClickedPlace } from '@/lib/caret';
 import { antiphonLabel, blockFrame, bookStyle, notesShare, translationPlace } from './BookView';
+import { fillsTwoColumns } from '@/lib/office-page';
 import { ANTIPHON_LABEL } from '@/lib/office-to-book';
 import type { PsalterBlock, PsalterBookSettings } from '@/lib/psalter-book/types';
 import { InsertPageBreak } from './InsertPageBreak';
@@ -487,7 +488,7 @@ export function BlockEditor({
               block.content,
               val => updateBlock(block.id, hasPointingMarkup(val) ? { content: val } : { content: val, originalContent: val }),
               `Enter ${block.type} text...`,
-              block.type === 'psalm' && !second ? 'psalm-columns' : '',
+              block.type === 'psalm' && !second && fillsTwoColumns(printed?.textEn || printed?.textLa || block.content) ? 'psalm-columns' : '',
             );
             if (!second) return own;
             const facing = editable(second.content, content => updateBlock(block.id, { second: { ...second, content } }), `${second.lang === 'la' ? 'Latin' : 'English'} ${block.type} text...`);

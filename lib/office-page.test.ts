@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import type { Block } from './types';
 import { DEFAULT_OFFICE_SETTINGS } from './office-settings';
-import { officePage } from './office-page';
+import { fillsTwoColumns, officePage } from './office-page';
 import { headCase as onScreen } from './office-to-book';
 import { headCase } from './latex/book-renderer';
 
@@ -31,6 +31,16 @@ test('the page has every block once, the day over the Hour, and nothing for a li
 
 test('a title is written the same on the screen and in the PDF', () => {
   for (const title of ['THURSDAY OF WEEK III', 'LAUDS — Morning Prayer', 'OFFICE OF READINGS', 'SAINT JOHN OF THE CROSS']) assert.equal(onScreen(title), headCase(title));
+});
+
+test('a psalm has two columns only where it fills them', () => {
+  const lines = (n: number) => Array(n).fill('O Lord, hear my voice.').join('\n');
+  assert.equal(fillsTwoColumns(`${lines(4)}\n\n${lines(4)}`), true);
+  assert.equal(fillsTwoColumns(lines(4)), false);
+  assert.equal(fillsTwoColumns(lines(10)), false);
+  // Longer than ten lines, a strophe is parted between the columns, as in the PDF.
+  assert.equal(fillsTwoColumns(lines(11)), true);
+  assert.equal(fillsTwoColumns(''), false);
 });
 
 test('a psalm’s first verse with its notes is not printed again in words', () => {

@@ -2,6 +2,16 @@
 import type { Block, OfficeSettings } from '@/lib/types';
 import type { PsalterBlock, PsalterBookSettings } from '@/lib/psalter-book/types';
 import { RAW, bookSettings, toBookBlocks } from '@/lib/office-to-book';
+import { isolateDoxology } from '@/lib/psalter-book/psalm-rows';
+
+/**
+ * Whether a psalm in one language has two columns on the screen. One strophe alone would fill the left
+ * column only, unless it is longer than ten lines: then it parts between the two (.psalm-columns in globals.css).
+ */
+export function fillsTwoColumns(psalm: string): boolean {
+  const strophes = isolateDoxology(psalm).html.split(/\n\s*\n/).filter(s => s.trim());
+  return strophes.length > 1 || (strophes[0] ?? '').split('\n').filter(line => line.trim()).length > 10;
+}
 
 export interface PageGroup {
   /** Index in the office of the editor's block shown here. */
