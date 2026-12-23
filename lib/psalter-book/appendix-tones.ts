@@ -196,6 +196,10 @@ export function buildToneAppendixBlocks(
   withVenite = true,
   /** The book sings each mode to one ending (`oneEndingPerMode`). */
   oneEnding = false,
+  /** A book of the psalms alone sings neither the Ordinary's versicles nor its hymns. */
+  withOrdinary = true,
+  /** Whether the book prints an Hour: a hymn's melody is given only for the Hours it does. */
+  printsHour: (hour: HourKey) => boolean = () => true,
 ): PsalterBlock[] {
   const blocks: NewBlock[] = [];
   const heading = (hourKey: HourKey, la: string, en: string) =>
@@ -230,8 +234,8 @@ export function buildToneAppendixBlocks(
     blocks.push(...canticles);
   }
 
-  heading('general', 'Versus et acclamationes', 'Versicles and Acclamations');
-  for (const [key, hourKey, la, en] of [
+  if (withOrdinary) heading('general', 'Versus et acclamationes', 'Versicles and Acclamations');
+  if (withOrdinary) for (const [key, hourKey, la, en] of [
     // The words the Ordinary prints with the festive tone, all of which the ferial tone sings too.
     [FERIAL_VERSICLE_KEY, 'lauds', '℣. Deus, in adiutórium meum inténde.\n℟. Dómine, ad adiuvándum me festína. Glória Patri. Sicut erat. Allelúia.', '℣. O God, come to my assistance.\n℟. O Lord, make haste to help me. Glory be to the Father. As it was. Alleluia.'],
     [FERIAL_BENEDICAMUS_KEY, 'lauds', '℣. Benedicámus Dómino.\n℟. Deo grátias.', '℣. Let us bless the Lord.\n℟. Thanks be to God.'],
@@ -243,18 +247,19 @@ export function buildToneAppendixBlocks(
     blocks.push({ type: 'versicle', area: 'ordinarium', hourKey, textLa: la, textEn: en, enSource: 'revised-2nd-ed', ...(gabc ? { gabcScore: gabc } : {}) });
   }
 
-  heading('general', 'Melodiæ hymnorum Ordinarii', 'Melodies of the Ordinary’s Hymns');
-  rubric('general',
+  if (withOrdinary) heading('general', 'Melodiæ hymnorum Ordinarii', 'Melodies of the Ordinary’s Hymns');
+  if (withOrdinary) rubric('general',
     'Prima stropha tantum notatur; ceteræ, eadem melodia, ut in Ordinario.',
     'Only the first stanza is notated; the others are sung to the same melody, as in the Ordinary.');
   const grego = getGrego();
   const hyms = getHyms();
-  for (const occasion of HYMN_OCCASIONS) {
-    const rows = ORDINARY_HYMNS.flatMap(hymn => {
+  if (withOrdinary) for (const occasion of HYMN_OCCASIONS) {
+    const rows = ORDINARY_HYMNS.filter((hymn) => printsHour(hymn.hour)).flatMap(hymn => {
       const row = hyms.find(h => h.incipit.startsWith(hymn.incipit)
         && new RegExp(`\\(${occasion.tag}\\.?\\)`).test(h.incipit));
       const gabc = row && grego[row.gregobaseId]?.gabc;
-      return gabc ? [{ hymn, gabc: firstHymnStanza(gabc) }] : [];
+      // «tér(de)mi-(e)num»: a hyphen the score writes within a word is no part of it.
+      return gabc ? [{ hymn, gabc: firstHymnStanza(gabc).replace(/(\p{L})-(?=\()/gu, '$1') }] : [];
     });
     if (!rows.length) continue;
     const title = toneAnchorHeading(hymnMelodiesKey(occasion.tag));

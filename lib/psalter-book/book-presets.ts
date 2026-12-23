@@ -453,7 +453,7 @@ export function buildBookEditionPresets(catalog: BookPart[]): BookEditionPreset[
       bookTitle: 'Compline',
       bookSubtitle: 'According to the Roman Rite (Liturgy of the Hours)',
       sectionIds: ['praenotanda-frontispiece', 'ordinarium-completorium', 'completorium-all', 'appendix-tonorum-all'],
-      enabledHours: { ...ALL_HOURS_ENABLED },
+      enabledHours: { vespers1: false, invitatory: false, readings: false, lauds: false, daytime: false, vespers2: false, compline: true },
     },
     {
       id: 'philip-thomas-english',
