@@ -22,8 +22,9 @@ export function hymnIncipit(textLa: string): string {
 export function hymnCue(line: string): string {
   const parts = line.replace(/[\s,;:.]+$/, '').split(/(?=[,;:])/);
   const words = (t: string) => t.match(/[\p{L}\p{M}’']+/gu)?.length ?? 0;
-  // Two words at most go in all («…, who, with»): «The sun, behold, slowly setting, sadly leaves» is not «The sun».
-  for (let left = 2; parts.length > 1 && words(parts[parts.length - 1]) <= left && words(parts.slice(0, -1).join('')) >= 2;) left -= words(parts.pop()!);
+  // Two words at most go in all («…, who, with»): «The sun, behold, slowly setting, sadly leaves» is not «The sun»,
+  // and «Save us, Redeemer» is not «Save us».
+  for (let left = 2; parts.length > 1 && words(parts[parts.length - 1]) <= left && words(parts.slice(0, -1).join('')) >= 3;) left -= words(parts.pop()!);
   return parts.join('');
 }
 

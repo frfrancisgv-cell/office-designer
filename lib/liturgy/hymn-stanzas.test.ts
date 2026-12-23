@@ -19,6 +19,7 @@ test('a hymn is cited without the words that belong to its second line', async (
   assert.equal(hymnCue('The sun, behold, slowly setting, sadly leaves'), 'The sun, behold, slowly setting');
   assert.equal(hymnCue('Jesus, our redemption,'), 'Jesus, our redemption');
   assert.equal(hymnCue('Come, Creator Spirit,'), 'Come, Creator Spirit');
+  assert.equal(hymnCue('Save us, Redeemer,'), 'Save us, Redeemer');
   assert.equal(hymnCue('Night, and darkness, and clouds, confused and troubled things of the world'), 'Night, and darkness, and clouds, confused and troubled things of the world');
 });
 
