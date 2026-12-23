@@ -58,6 +58,42 @@ export function strophesMatch(en: string, la: string): boolean {
   return a.length === b.length && a.every((c, k) => !c || !b[k] || c === b[k]);
 }
 
+/** How each verse of the Gospel canticles opens, in English and in Latin (without accents). */
+const GOSPEL_CANTICLE_VERSES: { first: number; en: string[]; la: string[] }[] = [
+  {
+    first: 68,
+    en: ['Blessed be the Lord', 'he has raised up', 'as he spoke', 'To grant salvation', 'showing mercy', 'the oath he swore', 'To grant that, freed',
+      'in holiness', 'And you, little child', 'to grant knowledge', 'Through the tender mercy', 'to shine on those'],
+    la: ['Benedictus Dominus', 'et erexit', 'sicut locutus', 'salutem ex', 'ad faciendam', 'iusiurandum', 'ut sine timore',
+      'in sanctitate', 'Et tu, puer', 'ad dandam', 'per viscera', 'illuminare his'],
+  },
+  {
+    first: 46,
+    en: ['My soul proclaims', 'and my spirit', 'for he has looked', 'For the Almighty', 'His mercy', 'He has made known', 'He has cast down', 'He has filled', 'He has helped', 'even as he promised'],
+    la: ['Magnificat', 'et exsultavit', 'quia respexit', 'quia fecit', 'et misericordia', 'Fecit potentiam', 'deposuit', 'esurientes', 'Suscepit', 'sicut locutus'],
+  },
+  {
+    first: 29,
+    en: ['Now you dismiss', 'For my eyes', 'which you prepared', 'A light for'],
+    la: ['Nunc dimittis', 'quia viderunt', 'quod parasti', 'lumen ad'],
+  },
+];
+
+/**
+ * The verse each line of a Gospel canticle begins, its text unnumbered in the English and
+ * in the Tones: without them the columns ran free of each other to the Gloria Patri
+ * («And you, little child» beside «in sanctitáte et iustítia», 23 December 2026).
+ */
+export function gospelCanticleVerseLines(content: string, lang: 'en' | 'la'): (number | null)[] | undefined {
+  const lines = content.replace(/<br\s*\/?>/gi, '\n').split('\n').filter((l) => l.trim()).map((l) => plainPsalmLine(l).replace(/^\d+\s*/, '').toLowerCase());
+  for (const canticle of GOSPEL_CANTICLE_VERSES) {
+    let next = 0;
+    const nums = lines.map((line) => (next < canticle[lang].length && line.startsWith(canticle[lang][next].toLowerCase()) ? canticle.first + next++ : null));
+    if (next === canticle[lang].length) return nums;
+  }
+  return undefined;
+}
+
 interface VerseLine { text: string; num: number | null; strophe: number }
 
 /** A pointed psalm's lines, each with the verse it begins and its strophe, and its Gloria Patri apart. */
