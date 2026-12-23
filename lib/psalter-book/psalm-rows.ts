@@ -50,7 +50,17 @@ export function strophesLikeLatin(en: string, la: string): string {
  * canticle's «Allelúia», is taken as matching). Psalm 21 set «Exaltáre, Dómine»
  * beside «The kíng has pláced his trúst», and Daniel 3 drifted by two verses.
  */
-export function strophesMatch(en: string, la: string): boolean {
+export function strophesMatch(en: string, la: string, enNums?: (number | null)[], laNums?: (number | null)[]): boolean {
+  // As many verses in each may still be other verses: Ps 71's «O God, do not stay afar
+  // off» stood a strophe above «Deus, ne elongéris», Ps 23's «He guides me» beside «Nam et si».
+  if (enNums && laNums) {
+    const starts = (t: string, nums: (number | null)[]) => {
+      let k = 0;
+      return t.trim().split(/\n\s*\n/).map((st) => { const n = nums[k]; k += st.split('\n').filter((l) => l.trim()).length; return n ?? null; });
+    };
+    const e = starts(en, enNums), l = starts(la, laNums);
+    if (e.some((n, k) => n !== null && (l[k] ?? null) !== null && n !== l[k])) return false;
+  }
   const plain = (l: string) => l.replace(/<[^>]*>/g, '').trim();
   const counts = (t: string) => t.trim().split(/\n\s*\n/).map((st) => st.split('\n').filter((l) => /\*$/.test(plain(l))).length);
   const a = counts(en);
