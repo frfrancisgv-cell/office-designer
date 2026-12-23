@@ -30,7 +30,9 @@ export function isSolemnity(section: Pick<BookSection, 'titleLa' | 'titleEn'>): 
 }
 
 function isSunday(section: BookSection): boolean {
-  return section.dayOfWeek === 0 || /\bDominica\b|\bSunday\b/i.test(section.titleLa + ' ' + section.titleEn);
+  // «Saturday after the Second Sunday after Pentecost» (the Immaculate Heart) is a Saturday.
+  const title = `${section.titleLa} ${section.titleEn}`.replace(/\bafter the \w+ Sunday\b/gi, '');
+  return section.dayOfWeek === 0 || /\bDominica\b|\bSunday\b/i.test(title);
 }
 
 /** Why a whole office is in both languages, where the selective settings make it so. */
