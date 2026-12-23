@@ -839,8 +839,36 @@
 .tc-alert { color: #b91c1c; font-size: 12px; }
 .tc-status { color: #15803d; font-size: 12px; }
 
+/* ── The page as the PDF prints it (components/BookView.tsx) ──
+   From englishPsalter's app/globals.css, in em so that the prayer view can scale it. */
+.page-sheet, .pray-sheet { font-variant-numeric: lining-nums; }
+/* EB Garamond's Latin forms show u as v. */
+:lang(la) { font-feature-settings: "locl" 0; }
+.book-heading { text-wrap: balance; white-space: pre-line; }
+.book-psalm-heading, .book-hour-heading, .book-day-heading, .book-section-heading, .book-psalm-subtitle, .book-rubric { break-after: avoid; }
+.book-psalm-quote, .book-psalm-subtitle { max-width: 92%; }
+.book-prose, .book-stanzas > * { white-space: pre-line; }
+.book-prose { hyphens: auto; }
+.book-prose > * + *, .book-stanzas > * + * { margin-top: 0.55em; }
+.book-translation { font-size: 0.8em; line-height: 1.22; }
+.book-beside { display: grid; column-gap: 1em; align-items: start; }
+.book-under .book-translation { columns: 2; column-gap: 1em; }
+.book-under .book-translation > * { break-inside: avoid; }
+.book-label { color: var(--rubric-color); font-style: italic; margin-inline-end: 0.5em; }
+.red-sign { color: var(--rubric-color); }
+.whole-word { white-space: nowrap; }
+.psalm-strophe { margin-block-end: 0.65em; }
+.psalm-strophe:last-child { margin-block-end: 0; }
+/* A psalm in one language: two columns, down the left and then the right, a strophe never parted. */
+.psalm-columns { columns: 2 12.5em; column-gap: 1.2em; }
+.psalm-columns .psalm-strophe { break-inside: avoid; }
+.psalm-line { padding-inline-start: var(--verse-indent, 1.4em); text-indent: calc(-1 * var(--verse-indent, 1.4em)); }
+.book-block .lyps-star, .book-block .lyps-flex { color: var(--rubric-color); }
+.book-block .lyps-flex { font-size: 0.85em; vertical-align: baseline; top: 0; }
+
 /* A text in English and Latin side by side. On a phone held upright two columns
    would be two words wide, so there the second goes under the first. */
 .both-languages { display: grid; grid-template-columns: 1fr 1fr; column-gap: 1.25em; }
+.both-languages.book-rows { row-gap: 0.65em; }
 .both-languages > * { min-width: 0; }
-@media screen and (max-width: 480px) { .both-languages { grid-template-columns: 1fr; } }
+@media screen and (max-width: 480px) { .both-languages, .book-beside { grid-template-columns: 1fr !important; } }

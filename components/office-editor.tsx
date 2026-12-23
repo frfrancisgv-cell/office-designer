@@ -1,11 +1,13 @@
 'use client';
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useMemo, useState, useEffect, useRef } from 'react';
 
 import { fontCss, marginsOf, paperOf } from '@/lib/office-settings';
 import { Check, ChevronDown, ChevronUp, Copy, ExternalLink, FileText, Share2, Trash2, X } from 'lucide-react';
 
 import { BlockEditor, InsertPageBreak } from './BlockEditor';
 import { prepareGabcForPrint } from './GabcRenderer';
+import { BookView, bookStyle } from './BookView';
+import { officePage } from '@/lib/office-page';
 import { LeftSidebar } from './LeftSidebar';
 import { RightSidebar } from './RightSidebar';
 import { useOfficeBlocks } from '@/hooks/useOfficeBlocks';
@@ -265,6 +267,8 @@ export default function OfficeEditor() {
     catch (e) { if ((e as DOMException).name !== 'AbortError') setShareError('This device could not open its share menu.'); }
   };
 
+  const page = useMemo(() => officePage(blocks, settings), [blocks, settings]);
+
   if (!isClient) return null;
 
   return (
@@ -332,10 +336,11 @@ export default function OfficeEditor() {
               // where this fixed height is the wrong shape; globals.css puts it to work.
               minHeight: paper.heightCss,
               ...({ '--page-ratio': `${(paper.heightIn / paper.widthIn * 100).toFixed(1)}%` } as React.CSSProperties),
-              padding: '40px',
+              // The width between the PDF's margins, in the middle of a page that is not turned.
+              padding: `${margins.top}in ${(margins.inner + margins.outer) / 2}in ${margins.bottom}in`,
               fontFamily: fontCss(settings),
               fontSize: `${settings.baseFontSize}pt`,
-              lineHeight: settings.lineSpacing === 'tight' ? '1.15' : settings.lineSpacing === 'normal' ? '1.3' : '1.6',
+              lineHeight: 1.22 * page.book.lineSpread,
             }}
           >
             <div className="absolute inset-0 pointer-events-none no-print z-0" style={{ border: '1px solid #eee' }} />
@@ -347,20 +352,28 @@ export default function OfficeEditor() {
                   <p className="text-[10px] mt-2 text-[#999]">Click &quot;Grab texts from iBreviary&quot; or add blocks manually.</p>
                 </div>
               )}
-              {blocks.map((block, idx) => {
-                if (isSuppressedAttribution(blocks, idx)) return null;
+              {page.groups.map(({ index: idx, prints }) => {
+                const block = blocks[idx];
+                const isActive = activeBlockId === block.id;
+                // What the PDF leaves out has no place on the page, but opens from the structure like the rest.
+                if (!isActive && !prints.length && !block.musicDataUri && block.type !== 'page-break') return <div key={block.id} data-block-id={block.id} />;
                 return (
                   <React.Fragment key={block.id}>
                     <InsertPageBreak onInsert={() => addBlock('page-break', idx)} />
                     <BlockEditor
                       block={block} index={idx}
-                      rubricColor={settings.rubricColor}
+                      view={block.type === 'page-break' ? undefined : <>
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        {block.musicDataUri && <img src={block.musicDataUri} alt="Uploaded score" className="w-full" />}
+                        {prints.map(print => <BookView key={print.id} block={print} settings={page.book} baseFontSize={settings.baseFontSize} fontFamily={settings.fontFamily} />)}
+                      </>}
+                      textStyle={prints.length ? bookStyle(prints[prints.length - 1].type, page.book) : undefined}
+                      book={{ rubricColor: settings.rubricColor, fontFamily: settings.fontFamily, staffSize: page.book.gabcStaffSize, showMode: page.book.gabcAnnotateMode }}
                       updateBlock={updateBlock} insertBlock={insertBlock}
                       reorderBlock={reorderBlock}
                       finalePreps={finalePreps} setFinalePreps={setFinalePreps}
-                      centerRubric={isPsalmRubric(blocks, idx)}
                       baseFontSize={settings.baseFontSize}
-                      isActive={activeBlockId === block.id}
+                      isActive={isActive}
                       toolsTarget={toolsTarget}
                       officeDate={selectedDate} officeHour={selectedHour}
                       onClick={() => { setActiveBlockId(block.id); scrollSidebarToBlock(block.id); setInsertAfterIdx(idx); }}

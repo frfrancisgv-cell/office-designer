@@ -18,7 +18,8 @@ import './globals.css'; // Global styles
  * globals.css maps these onto them, which keeps the indirection acyclic.
  */
 const ebGaramond = EB_Garamond({
-  subsets: ['latin'],
+  subsets: ['latin', 'latin-ext'],
+  style: ['normal', 'italic'],
   display: 'swap',
   variable: '--font-eb-garamond',
 });

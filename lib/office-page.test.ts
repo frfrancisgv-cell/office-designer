@@ -1,0 +1,34 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import type { Block } from './types';
+import { DEFAULT_OFFICE_SETTINGS } from './office-settings';
+import { officePage } from './office-page';
+import { headCase as onScreen } from './office-to-book';
+import { headCase } from './latex/book-renderer';
+
+const office: Block[] = [
+  { id: 'a', type: 'heading', content: 'LAUDS — Morning Prayer' },
+  { id: 'b', type: 'subheading', content: 'Wednesday, December 23, 2026' },
+  { id: 'c', type: 'subheading', content: 'December 23' },
+  { id: 'd', type: 'heading', content: 'READING' },
+  { id: 'e', type: 'text', content: 'Is 7, 14\nBehold.' },
+  { id: 'f', type: 'page-break', content: '' },
+  { id: 'g', type: 'hymn', content: 'Words', musicDataUri: 'data:image/png;base64,AAAA' },
+];
+
+test('the page has every block once, the day over the Hour, and nothing for a line the PDF leaves out', () => {
+  const { groups } = officePage(office, DEFAULT_OFFICE_SETTINGS);
+  assert.deepEqual(groups.map(g => office[g.index].id).sort(), ['a', 'b', 'c', 'd', 'e', 'f', 'g']);
+  assert.ok(groups.findIndex(g => g.index === 1) < groups.findIndex(g => g.index === 0));
+  const prints = (id: string) => groups.find(g => office[g.index].id === id)!.prints;
+  assert.deepEqual(prints('c'), []);
+  assert.deepEqual(prints('f'), []);
+  assert.equal(prints('b')[0].type, 'day-heading');
+  assert.match(prints('d')[0].textEn, /READING \(Is 7, 14\)/);
+  assert.equal(prints('e')[0].textEn, 'Behold.');
+  assert.equal(prints('g').length, 1);
+});
+
+test('a title is written the same on the screen and in the PDF', () => {
+  for (const title of ['THURSDAY OF WEEK III', 'LAUDS — Morning Prayer', 'OFFICE OF READINGS', 'SAINT JOHN OF THE CROSS']) assert.equal(onScreen(title), headCase(title));
+});

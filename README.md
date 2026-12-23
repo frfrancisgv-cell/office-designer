@@ -234,6 +234,7 @@ They coexist deliberately, and are chosen per block in the UI:
 | `components/` | the editor UI — `office-editor.tsx` is the root, `BlockEditor.tsx` one block |
 | `hooks/` | document state (`useOfficeBlocks`), pointing (`useBlockPointing`), saved accents (`useAccentCorrections`) |
 | `lib/latex/` | `renderer.ts` turns an office into the psalter book's blocks; `book-renderer.ts`, copied from englishPsalter, sets them as the book is set; `process.ts` runs gregorio and lualatex |
+| `lib/office-to-book.ts`, `lib/office-page.ts`, `components/BookView.tsx` | the page on screen and the Pray view, made from the same book blocks as the PDF, so the two look alike; clicking a block opens it for editing where you clicked. `BookView` and `GabcRenderer` carry the look of englishPsalter's own web page: when that changes, the hook puts it on the to-build list. After changing either, compare the screen with the PDF |
 | `lib/psalm-tones/` | the three pointing engines and the tone catalogue |
 | `lib/liturgy/` | offline office construction, for `/api/liturgy` |
 | `app/api/ibreviary/` | the scraper, and the OCO → GregoBase chant lookup |

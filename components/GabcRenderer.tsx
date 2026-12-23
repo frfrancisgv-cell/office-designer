@@ -5,6 +5,8 @@
  *
  * Renders a GABC notation string as an SVG score using the Exsurge library
  * (loaded via a global script tag in the page layout).
+ * How the book's page dresses a score is englishPsalter's components/GabcScorePreview.tsx:
+ * carried from englishPsalter: GabcScorePreview 62bfc6b1ac
  */
 
 import React from 'react';
@@ -37,6 +39,11 @@ function patchExsurgeDropCap(exsurge: any) {
   exsurge.Lyric.prototype.dropCapKeepsWholeWords = true;
 }
 
+/** Exsurge's notes at the size GregorioTeX sets them for each point of `staffSize`, and the initial for that staff. */
+const BOOK_STAFF = 0.0523;
+/** The initial's size in px on a staff of that size: 28 pt at 15. */
+const BOOK_INITIAL = 28 * 4 / 3 / (15 * BOOK_STAFF);
+
 const PREPARE_PRINT_EVENT = 'office:prepare-gabc-print';
 interface PrintPreparation { tasks: Promise<void>[] }
 
@@ -57,11 +64,16 @@ export async function prepareGabcForPrint() {
  * reader enlarge it, but its printout is still the author's booklet. Left
  * unset, print is set in the same size as the screen.
  */
-export function GabcRenderer({ gabc, baseFontSize = 12, printBaseFontSize }: {
+/** As the psalter book prints a score: red initial and mode, its own staff size, «Ant. 1» over the mode. */
+export interface BookScore { rubricColor: string; fontFamily?: string; staffSize: number; label?: string; showMode: boolean }
+
+export function GabcRenderer({ gabc, baseFontSize = 12, printBaseFontSize, book }: {
   gabc: string;
   baseFontSize?: number;
   printBaseFontSize?: number;
+  book?: BookScore;
 }) {
+  const { rubricColor, fontFamily, staffSize, label, showMode } = book ?? {} as Partial<BookScore>;
   const containerRef = React.useRef<HTMLDivElement>(null);
 
   React.useEffect(() => {
@@ -82,6 +94,12 @@ export function GabcRenderer({ gabc, baseFontSize = 12, printBaseFontSize }: {
       }
       annotation = annLines.join('\n');
     }
+    let below = '';
+    if (rubricColor) {
+      // One line, as the book has it; a star in it («2*a») is not the mark for bold.
+      annotation = showMode ? annotation.split('\n').pop()!.replace(/^([VR])\/\.?$/, (_, l) => (l === 'V' ? '℣.' : '℟.')).replace(/\*/g, '∗') : '';
+      if (label) { below = annotation; annotation = label; }
+    }
 
     let safeGabc = gabc
       .replace(/<v>\\greheightstar<\/v>/g, ' *')
@@ -91,6 +109,10 @@ export function GabcRenderer({ gabc, baseFontSize = 12, printBaseFontSize }: {
       .replace(/<sp>V\/<\/sp>/g, '\u2123')
       .replace(/<sp>R\/<\/sp>/g, '\u211F')
       .replace(/<sp>[^<]*<\/sp>/g, '')
+      // As the PDF cleans them (book-renderer's buildGabcFile): emphasis inside a word, and Gregorio's codes for ǽ and œ́ in the words.
+      .replace(/<\/?(?:i|b|sc|ul|e)>/g, '').replace(/<alt>.*?<\/alt>/g, '')
+      .replace(/(\([^()]*\))|'(ae|oe|AE|OE|æ|œ|Æ|Œ)/g, (_, notes?: string, code = '') =>
+        notes ?? ({ ae: 'ǽ', æ: 'ǽ', AE: 'Ǽ', Æ: 'Ǽ', oe: 'œ́', œ: 'œ́', OE: 'Œ́', Œ: 'Œ́' } as Record<string, string>)[code])
       // A stanza's red number: Exsurge writes red between carets.
       .replace(/<c>(.*?)<\/c>/g, '^$1^')
       .replace(/\\u([0-9a-fA-F]{4})/g, (_, hex) => String.fromCharCode(parseInt(hex, 16)));
@@ -98,6 +120,9 @@ export function GabcRenderer({ gabc, baseFontSize = 12, printBaseFontSize }: {
     if (safeGabc.includes('%%')) {
       safeGabc = safeGabc.slice(safeGabc.indexOf('%%') + 2).trim();
     }
+    // The initial is the first letter alone: «VErbum» is «V» and «erbum», as Gregorio sets it.
+    if (rubricColor) safeGabc = safeGabc.replace(/^(\s*\([cf]b?[1-4]\)\s*\p{Lu})(\p{Lu}+)/u, (_, first: string, rest: string) => first + rest.toLowerCase())
+      .replace(/([℣℟])\.?/g, '$1. ');
 
     let timeoutId: ReturnType<typeof setTimeout> | undefined;
     let fallbackTimer: ReturnType<typeof setTimeout> | undefined;
@@ -126,7 +151,10 @@ export function GabcRenderer({ gabc, baseFontSize = 12, printBaseFontSize }: {
         try {
           patchExsurgeDropCap(exsurge);
           const ctxt = new exsurge.ChantContext();
-          ctxt.lyricTextFont = "'EB Garamond', 'Garamond', 'Cormorant Garamond', serif";
+          // The page's own face, by the name it is loaded under: words measured in another ran into each other.
+          const face = getComputedStyle(container).fontFamily.replace(/"/g, "'");
+          ctxt.lyricTextFont = ctxt.dropCapTextFont = ctxt.annotationTextFont = face;
+          if (rubricColor) ctxt.rubricColor = ctxt.dropCapTextColor = ctxt.annotationTextColor = rubricColor;
 
           // Every size in a ChantContext is independent of every other: the
           // lyric size carries neither the staff, nor the neumes, nor the drop
@@ -149,7 +177,8 @@ export function GabcRenderer({ gabc, baseFontSize = 12, printBaseFontSize }: {
           // the completed SVG made both too small; these are the geometry values
           // Exsurge uses for glyph width, staff height, and inter-neume spacing,
           // and the line weights that must stay in proportion to them.
-          const chantScale = 0.88 * sizeRatio;
+          const chantScale = staffSize ? BOOK_STAFF * staffSize * (forMode === 'print' ? 1 : baseFontSize / (printBaseFontSize ?? baseFontSize)) : 0.88 * sizeRatio;
+          if (staffSize) ctxt.dropCapTextSize = BOOK_INITIAL * chantScale;
           ctxt.glyphScaling *= chantScale;
           ctxt.staffInterval *= chantScale;
           ctxt.intraNeumeSpacing *= chantScale;
@@ -185,6 +214,30 @@ export function GabcRenderer({ gabc, baseFontSize = 12, printBaseFontSize }: {
                 top += height;
                 return svg;
               }).join('');
+              // Exsurge's own rules for these are black.
+              if (rubricColor) container.querySelectorAll<SVGTextElement>('text.dropCap, text.annotation').forEach(el => {
+                el.style.fill = rubricColor;
+                if (!el.childElementCount || el.classList.contains('annotation')) el.textContent = (el.textContent ?? '').replace(/∗/g, '*');
+                el.style.fontFamily = face;
+                el.style.fontSize = `${el.classList.contains('dropCap') ? ctxt.dropCapTextSize : ctxt.annotationTextSize}px`;
+              });
+              const mode = below && container.querySelector<SVGTextElement>('text.annotation');
+              if (mode) {
+                // «Ant. 1» moves up a line and the mode takes its place.
+                const y = Number(mode.getAttribute('y')) || 0;
+                const under = mode.cloneNode(false) as SVGTextElement;
+                under.textContent = below.replace(/∗/g, '*');
+                mode.setAttribute('y', String(y - ctxt.annotationTextSize));
+                mode.after(under);
+              }
+              // The picture reaches to the top of what is drawn in it: a label above its edge was printed on the page before.
+              const first = container.querySelector<SVGSVGElement>('svg.gabc-line');
+              const over = first && annotation ? Math.min(0, first.getBBox().y) : 0;
+              if (first && over) {
+                const height = Number(first.getAttribute('height')) - over;
+                first.setAttribute('height', String(height));
+                first.setAttribute('viewBox', `0 ${over} ${layoutWidth} ${height}`);
+              }
               container.dataset.gabcReady = 'true';
               resolve();
             });
@@ -208,7 +261,7 @@ export function GabcRenderer({ gabc, baseFontSize = 12, printBaseFontSize }: {
       attempt();
     });
 
-    void renderScore();
+    void (document.fonts?.ready ?? Promise.resolve()).then(() => { if (active) void renderScore(); });
 
     let lastWidth = 0;
     const resizeObserver = new ResizeObserver(entries => {
@@ -245,7 +298,7 @@ export function GabcRenderer({ gabc, baseFontSize = 12, printBaseFontSize }: {
       window.removeEventListener('beforeprint', beforePrint);
       window.removeEventListener('afterprint', afterPrint);
     };
-  }, [gabc, baseFontSize, printBaseFontSize]);
+  }, [gabc, baseFontSize, printBaseFontSize, rubricColor, fontFamily, staffSize, label, showMode]);
 
   return <div ref={containerRef} className="gabc-container w-full" />;
 }

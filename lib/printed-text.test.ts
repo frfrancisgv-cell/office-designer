@@ -1,0 +1,19 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { proseHtml, safeHtml, verseHtml } from './printed-text';
+
+test('only the tags of print come through', () => {
+  assert.equal(safeHtml('<b onclick="x()">a</b><script>1</script><img src=x onerror=y> 1 < 2'), '<b>a</b>1 1 &lt; 2');
+  assert.equal(safeHtml('<span class="lyps-star" style="x">*</span>'), '<span class="lyps-star">*</span>');
+  assert.equal(safeHtml('one<div>two</div>'), 'one\ntwo');
+});
+
+test('quotation marks and red signs as the PDF has them', () => {
+  assert.equal(proseHtml('V. He said, "Come," *'), '<span class="red-sign">℣.</span> He said, “Come,” <span class="red-sign">*</span>');
+});
+
+test('a pointed word is not broken at its marks, nor the star from its word', () => {
+  assert.equal(verseHtml('the <span class="lyps-pt">Lord</span>ly one <span class="lyps-star">*</span>'),
+    '<span class="whole-word">the</span> <span class="whole-word"><span class="lyps-pt">Lord</span>ly</span> <span class="whole-word">one\u00a0<span class="lyps-star">*</span></span>');
+  assert.match(verseHtml('tuam, *'), /tuam,\u00a0<span class="red-sign">\*<\/span>/);
+});

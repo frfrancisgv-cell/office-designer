@@ -5,9 +5,10 @@ import { createPortal } from 'react-dom';
 import { Block, GabcCandidate, HymnEnglishMode, SecondText } from '@/lib/types';
 import { setHymnEnglish, stanzasAfterScore } from '@/lib/hymn-options';
 import { PsalmSyllableEditor } from './PsalmSyllableEditor';
-import { GabcRenderer } from './GabcRenderer';
+import { GabcRenderer, type BookScore } from './GabcRenderer';
 import { GabcSearchPanel } from './GabcSearchPanel';
 import { EditableText } from './EditableText';
+import { clickedPlace, placeCaret, type ClickedPlace } from '@/lib/caret';
 import { InsertPageBreak } from './InsertPageBreak';
 import { useBlockPointing } from '@/hooks/useBlockPointing';
 import { stripLypsautierantHtml } from '@/lib/psalm-tones/lypsautierant-strip';
@@ -24,13 +25,16 @@ export { InsertPageBreak };
 interface BlockEditorProps {
   block: Block;
   index: number;
-  rubricColor: string;
+  /** The block as the PDF prints it, shown until it is opened for editing; none for a page break. */
+  view?: React.ReactNode;
+  /** What its text is set in while it is edited. */
+  textStyle?: React.CSSProperties;
+  book: BookScore;
   updateBlock: (id: string, updates: Partial<Block>) => void;
   insertBlock?: (index: number, newBlockData: Omit<Block, 'id'>) => void;
   reorderBlock: (sourceIndex: number, destIndex: number) => void;
   finalePreps: 1 | 2 | 3;
   setFinalePreps: (n: 1 | 2 | 3) => void;
-  centerRubric?: boolean;
   baseFontSize?: number;
   isActive: boolean;
   toolsTarget: HTMLDivElement | null;
@@ -43,13 +47,14 @@ interface BlockEditorProps {
 export function BlockEditor({
   block,
   index,
-  rubricColor,
+  view,
+  textStyle,
+  book,
   updateBlock,
   insertBlock,
   reorderBlock,
   finalePreps,
   setFinalePreps,
-  centerRubric = false,
   baseFontSize = 12,
   isActive,
   toolsTarget,
@@ -371,10 +376,21 @@ export function BlockEditor({
     handlePhilipThomas,
   } = useBlockPointing(block, updateBlock, insertBlock, index);
 
+  // The click that opens a block also puts the cursor where it fell.
+  const rootRef = React.useRef<HTMLDivElement>(null);
+  const clicked = React.useRef<ClickedPlace | null>(null);
+  useEffect(() => {
+    const place = clicked.current;
+    clicked.current = null;
+    if (isActive && place && rootRef.current) placeCaret(rootRef.current, place);
+  }, [isActive]);
+  const shown = !isActive && view !== undefined;
+
   return (
     <div
+      ref={rootRef}
       data-block-id={block.id}
-      className={`group relative w-full mb-0 px-1 py-0 print:p-0 print:mb-0 rounded transition-colors border-2 hover:border-gray-200 ${
+      className={`group relative -mx-1.5 px-1 py-0 print:mx-0 print:p-0 rounded transition-colors border-2 print:border-0 hover:border-gray-200 ${
         block.gabcCandidates && block.gabcCandidates.length > 0 && !block.gabcScore
           ? 'border-indigo-400 bg-indigo-50/30'
           : 'border-transparent hover:bg-gray-50'
@@ -398,13 +414,13 @@ export function BlockEditor({
           reorderBlock(sourceIdx, index);
         }
       }}
-      onClick={() => { if (onClick) onClick(); }}
+      onClick={event => { if (!isActive) clicked.current = clickedPlace(event.currentTarget, event.clientX, event.clientY); onClick(); }}
     >
       {block.type === 'page-break' ? (
         <div className="text-center w-full border-t border-dashed border-[#ccc] pt-2 relative print:block print:break-after-page print:border-none print:pt-0 print:h-0 print:overflow-hidden">
           <span className="no-print text-[10px] text-[#999] uppercase tracking-widest bg-[#dcdcdc] px-2 absolute -top-2.5 left-1/2 -translate-x-1/2">Page Break</span>
         </div>
-      ) : (
+      ) : shown ? view : (
         <>
           {/* Editable Content */}
           {!hasTranslation && !(block.type === 'psalm' && block.gabcScore) && (() => {
@@ -425,21 +441,8 @@ export function BlockEditor({
                   : { content: val, originalContent: val }
               );
             }}
-            className={`
-              w-full bg-transparent resize-none focus:outline-none focus:ring-1 focus:ring-[#e0e0e0] rounded
-              ${(block.gabcScore && (block.type === 'antiphon' || block.type === 'hymn' || block.type === 'invitatory-antiphon')) ? 'text-[0.82em] italic text-center text-[#555] mt-0.5' : ''}
-              ${!(block.gabcScore && (block.type === 'antiphon' || block.type === 'hymn' || block.type === 'invitatory-antiphon')) && block.type === 'heading' ? 'text-2xl leading-tight font-serif text-center mt-2 mb-0 font-normal' : ''}
-              ${!(block.gabcScore && (block.type === 'antiphon' || block.type === 'hymn' || block.type === 'invitatory-antiphon')) && block.type === 'subheading' ? 'text-lg leading-tight font-bold text-center mb-0' : ''}
-              ${!(block.gabcScore && (block.type === 'antiphon' || block.type === 'hymn' || block.type === 'invitatory-antiphon')) && block.type === 'rubric' ? `text-[0.9em] italic mb-0 ${centerRubric ? 'text-center' : ''}` : ''}
-              ${!(block.gabcScore && (block.type === 'antiphon' || block.type === 'hymn' || block.type === 'invitatory-antiphon')) && block.type === 'psalm' ? 'mb-1' : ''}
-              ${!(block.gabcScore && (block.type === 'antiphon' || block.type === 'hymn' || block.type === 'invitatory-antiphon')) && block.type === 'psalm-prayer' ? 'mt-2 mb-1 text-justify' : ''}
-              ${!(block.gabcScore && (block.type === 'antiphon' || block.type === 'hymn' || block.type === 'invitatory-antiphon')) && (block.type === 'text' || block.type === 'antiphon') ? 'mb-0 text-justify' : ''}
-              ${!(block.gabcScore && (block.type === 'antiphon' || block.type === 'hymn' || block.type === 'invitatory-antiphon')) && block.type === 'hymn' ? 'text-left mb-1' : ''}
-            `}
-            style={{
-              color: (block.type === 'rubric' || block.type === 'heading') ? rubricColor : 'inherit',
-              minHeight: block.content ? undefined : '1.25em',
-            }}
+            className="w-full bg-transparent focus:outline-none focus:ring-1 focus:ring-[#e0e0e0] rounded"
+            style={{ ...textStyle, minHeight: block.content ? undefined : '1.25em' }}
             placeholder={`Enter ${block.type} text...`}
           />;
             const { second } = block;
@@ -459,7 +462,7 @@ export function BlockEditor({
           {isActive && toolsTarget && createPortal(<div className="block-tools" onClick={e => e.stopPropagation()} onDragOver={e => e.stopPropagation()} onDrop={e => e.stopPropagation()}>
           {hasTranslation && block.content && <label className="flex items-center gap-2 text-sm text-slate-700">
             <input type="checkbox" checked={block.printTranslation !== false} onChange={e => updateBlock(block.id, { printTranslation: e.target.checked })} />
-            Print translation below chant
+            Print translation with the chant
           </label>}
           {block.hymnEnglish && <label className="pointing-row">English:
             <select value={block.hymnEnglishMode ?? 'read'} onChange={e => updateBlock(block.id, setHymnEnglish(block, e.target.value as HymnEnglishMode))}>
@@ -693,7 +696,7 @@ export function BlockEditor({
           {/* GABC SVG render */}
           {(block.type === 'antiphon' || block.type === 'hymn' || block.type === 'invitatory-antiphon' || block.type === 'psalm' || block.type === 'psalm-prayer') &&
             block.gabcScore && !block.musicDataUri && (
-              <GabcRenderer gabc={block.gabcScore} baseFontSize={baseFontSize} />
+              <GabcRenderer gabc={block.gabcScore} baseFontSize={baseFontSize} book={book} />
             )}
 
           {/* Uploaded image score */}
@@ -715,11 +718,12 @@ export function BlockEditor({
                 </button>
               </div>
             )}
-          {!block.musicDataUri && stanzasAfterScore(block) && <p className="whitespace-pre-wrap mt-1">{stanzasAfterScore(block)}</p>}
+          {!block.musicDataUri && stanzasAfterScore(block) && <p className="whitespace-pre-wrap mt-1" style={textStyle}>{stanzasAfterScore(block)}</p>}
           {hasTranslation && block.printTranslation !== false && <EditableText
             value={block.content}
             onChange={content => updateBlock(block.id, { content })}
-            className="w-full text-[0.82em] italic text-center text-[#555] mt-0.5"
+            className="w-full mt-0.5"
+            style={textStyle}
             placeholder="Enter translation…"
           />}
         </>

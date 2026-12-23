@@ -1,0 +1,122 @@
+'use client';
+
+/**
+ * One of the book's blocks on the screen, as the PDF prints it: englishPsalter's
+ * own web page (LiturgicalBlockView in its app/page.tsx), without its editing.
+ * scripts/sync-from-psalter.sh says when that has changed since this was taken:
+ * carried from englishPsalter: LiturgicalBlockView 94086428e6
+ */
+import React from 'react';
+import type { AreaLanguageMode, PsalterBlock, PsalterBlockType, PsalterBookSettings } from '@/lib/psalter-book/types';
+import { blockStyleKey } from '@/lib/psalter-book/block-style';
+import { blockLanguageMode, textDisplayLanguage, translationBeside } from '@/lib/psalter-book/language-display';
+import { isolateDoxology, strophesLikeLatin, strophesMatch } from '@/lib/psalter-book/psalm-rows';
+import { textIsSung } from '@/lib/psalter-book/sung-text';
+import { hymnTextAfterScore } from '@/lib/liturgy/hymn-text';
+import { officeSection } from '@/lib/office-to-book';
+import { proseHtml, verseHtml } from '@/lib/printed-text';
+import { GabcRenderer } from './GabcRenderer';
+
+const SECTION = officeSection('');
+/** book-renderer's LONG_HYMN_SYLLABLES: a longer hymn has the whole width, its translation under it in two columns. */
+const LONG_HYMN_SYLLABLES = 140;
+
+/** Space over and under each kind, in em of the page's type. */
+const SPACE: Partial<Record<PsalterBlockType, string>> = {
+  'day-heading': '0 0 0.1em', 'hour-heading': '0.1em 0 0', 'section-heading': '0.2em 0 0.1em',
+  'psalm-heading': '0.2em 0 0.1em', 'psalm-subtitle': '0.1em auto', 'psalm-quote': '0 auto 0.4em', rubric: '0.35em 0',
+};
+
+/** How the book sets a block: also what its editing box is set in. */
+export function bookStyle(type: PsalterBlockType, settings: PsalterBookSettings): React.CSSProperties {
+  const style = settings.elementStyles[blockStyleKey({ type } as PsalterBlock)];
+  return {
+    fontSize: `${style.fontSizeScale}em`,
+    fontStyle: style.shape === 'italic' ? 'italic' : 'normal',
+    fontVariantCaps: style.shape === 'scshape' ? 'small-caps' : 'normal',
+    textTransform: style.shape === 'uppercase' ? 'uppercase' : 'none',
+    fontWeight: style.weight === 'bold' ? 700 : 400,
+    color: style.color === 'rubric' ? settings.rubricColorHex : undefined,
+    textAlign: style.align === 'center' ? 'center' : style.align === 'justify' ? 'justify' : 'left',
+  };
+}
+
+const parts = (text: string) => text.split(/\n\s*\n/).map(s => s.trim()).filter(Boolean);
+const Html = ({ html, className, lang }: { html: string; className?: string; lang?: string }) =>
+  <div className={className} lang={lang} dangerouslySetInnerHTML={{ __html: html }} />;
+
+function Strophes({ text }: { text: string }) {
+  return <>{parts(text).map((strophe, s) => <div key={s} className="psalm-strophe">
+    {strophe.split('\n').map(l => l.trim()).filter(Boolean).map((line, l) => <Html key={l} className="psalm-line" html={verseHtml(line)} />)}
+  </div>)}</>;
+}
+
+export function BookView({ block, settings, baseFontSize, printBaseFontSize, fontFamily }: {
+  block: PsalterBlock; settings: PsalterBookSettings;
+  /** The size the chant's words are set in; the rest follows the page's own. */
+  baseFontSize: number; printBaseFontSize?: number; fontFamily?: string;
+}) {
+  const mode: AreaLanguageMode = textDisplayLanguage(block, blockLanguageMode(block, SECTION, settings));
+  const { type, gabcScore } = block;
+  const antiphon = type === 'psalm-antiphon' || type === 'invitatory-antiphon';
+  const share = translationBeside(block, mode, settings);
+  const languages = settings.bilingualColumnOrder === 'la-en' ? ['la', 'en'] as const : ['en', 'la'] as const;
+  const textOf = (lang: 'en' | 'la') => (lang === 'en' ? block.textEn || block.textLa : block.textLa || block.textEn);
+
+  const score = gabcScore && <GabcRenderer
+    gabc={gabcScore} baseFontSize={baseFontSize} printBaseFontSize={printBaseFontSize}
+    book={{
+      rubricColor: settings.rubricColorHex, fontFamily, staffSize: settings.gabcStaffSize,
+      label: type === 'psalm-antiphon' && block.antiphonNum ? `Ant. ${block.antiphonNum}` : undefined, showMode: settings.gabcAnnotateMode,
+    }} />;
+
+  const text = (lang: 'en' | 'la', alone: boolean) => {
+    let raw = textOf(lang);
+    if (!raw.trim() || (gabcScore && textIsSung(raw, gabcScore))) return null;
+    if (antiphon) {
+      const label = block.antiphonNum && !gabcScore ? `Ant. ${block.antiphonNum}` : 'Ant.';
+      return <p><span className="book-label">{label}</span><span dangerouslySetInnerHTML={{ __html: proseHtml(raw) }} /></p>;
+    }
+    if (type === 'psalm') {
+      return <div className={alone ? 'psalm-columns' : undefined}><Strophes text={isolateDoxology(raw).html} /></div>;
+    }
+    if (type === 'hymn') {
+      if (gabcScore) raw = hymnTextAfterScore(raw, gabcScore);
+      return <div className="book-stanzas">{parts(raw).map((stanza, s) => <Html key={s} html={proseHtml(stanza)} />)}</div>;
+    }
+    return <div className="book-prose">{parts(raw).map((p, i) => <Html key={i} html={proseHtml(p)} />)}</div>;
+  };
+
+  // A psalm's strophes side by side where the translations divide alike, the Gloria Patri level.
+  const rows = (() => {
+    if (type !== 'psalm' || mode !== 'bilingual-side-by-side' || gabcScore) return null;
+    const la = isolateDoxology(block.textLa), en = isolateDoxology(block.textEn);
+    const divided = strophesLikeLatin(en.html, la.html);
+    const a = parts(divided), b = parts(la.html);
+    if (strophesMatch(divided, la.html) && a.length === b.length) return a.map((strophe, k) => ({ en: strophe, la: b[k] }));
+    if (!la.hasDoxology || !en.hasDoxology) return null;
+    return [{ en: a.slice(0, -1).join('\n\n'), la: b.slice(0, -1).join('\n\n') }, { en: a[a.length - 1], la: b[b.length - 1] }];
+  })();
+
+  const heading = ['day-heading', 'hour-heading', 'section-heading', 'psalm-heading'].includes(type);
+  let body: React.ReactNode;
+  if (rows) {
+    body = <div className="both-languages book-rows">{rows.flatMap((row, r) => languages.map(l => <div key={`${r}${l}`} lang={l}><Strophes text={row[l]} /></div>))}</div>;
+  } else if (share) {
+    // A hymn's translation in a narrow column beside its notes, or under a long one.
+    const long = (gabcScore!.match(/[^\s()]\(/g) ?? []).length > LONG_HYMN_SYLLABLES;
+    body = <div className={long ? 'book-under' : 'book-beside'} style={long ? undefined : { gridTemplateColumns: `minmax(0, ${share}fr) minmax(0, ${(1 - share).toFixed(2)}fr)` }}>
+      <div lang="la">{score}{hymnTextAfterScore(block.textLa, gabcScore!) && <div className="book-stanzas">{parts(hymnTextAfterScore(block.textLa, gabcScore!)).map((s, i) => <Html key={i} html={proseHtml(s)} />)}</div>}</div>
+      <div lang="en" className="book-stanzas book-translation">{parts(block.textEn).map((s, i) => <Html key={i} html={proseHtml(s)} />)}</div>
+    </div>;
+  } else {
+    const shown = mode === 'bilingual-side-by-side'
+      ? <div className="both-languages">{languages.map(l => <div key={l} lang={l}>{text(l, false)}</div>)}</div>
+      : text(mode === 'la' ? 'la' : 'en', true);
+    body = <>{score}{heading ? <p className="book-heading" dangerouslySetInnerHTML={{ __html: proseHtml(textOf('en')) }} />
+      : mode === 'la' ? <div lang="la">{shown}</div> : shown}</>;
+  }
+  return <div className={`book-block book-${type}`} style={{ margin: SPACE[type] ?? '0.2em 0', '--rubric-color': settings.rubricColorHex, '--verse-indent': `${settings.verseIndentEm}em` } as React.CSSProperties}>
+    <div style={bookStyle(type, settings)}>{body}</div>
+  </div>;
+}

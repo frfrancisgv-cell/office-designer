@@ -1,0 +1,66 @@
+/**
+ * A block's text as the PDF prints it, for the page on the screen: only the tags
+ * that mean something in print, TeX's quotation marks, and the red signs.
+ */
+const KEPT = /^(?:b|strong|i|em|u|sup|sub|span)$/i;
+
+/** The tags of pointing and emphasis, bare but for a class; whatever else is written there is dropped. */
+export function safeHtml(html: string): string {
+  return html
+    .replace(/<br\s*\/?>/gi, '\n').replace(/<div[^>]*>/gi, '\n').replace(/<\/div>/gi, '')
+    .replace(/<(\/?)([a-z][a-z0-9]*)\b([^>]*)>|<|>/gi, (tag, close: string | undefined, name: string | undefined, rest: string | undefined) => {
+      if (!name) return tag === '<' ? '&lt;' : '&gt;';
+      if (!KEPT.test(name)) return '';
+      const named = !close && /\sclass="([\w -]*)"/i.exec(rest ?? '');
+      return `<${close}${name.toLowerCase()}${named ? ` class="${named[1]}"` : ''}>`;
+    });
+}
+
+/** Quotation marks as TeX prints them: a straight «"» that opens a quotation is «“», the rest «”»; «'» is «’». */
+function quoted(part: string, before: string): string {
+  part = part.replace(/``/g, '“').replace(/''/g, '”').replace(/`/g, '‘');
+  return part.replace(/["']/g, (q, at: number) => {
+    const last = (before + part.slice(0, at)).slice(-1);
+    return q === "'" ? '’' : !last || /[\s(\[—–‘]/.test(last) ? '“' : '”';
+  });
+}
+
+/** Prose: ℣, ℟, the star and the flex in red, as in the PDF. */
+export function proseHtml(text: string): string {
+  let plain = '';
+  return safeHtml(text).split(/(<[^>]*>)/).map((part) => {
+    if (part.startsWith('<')) return part;
+    part = quoted(part, plain);
+    plain += part;
+    return part.replace(/^([VR])\. /gm, (_, l: string) => (l === 'V' ? '℣. ' : '℟. '))
+      .replace(/[℣℟]\.?|[*†]/g, '<span class="red-sign">$&</span>');
+  }).join('');
+}
+
+/**
+ * A pointed line with each word held together: a mark is a box of its own, and
+ * the browser broke lines at it, inside words, which the PDF never does. The star
+ * and the flex stay with the word before them. (englishPsalter's `unbrokenWords`.)
+ */
+export function verseHtml(line: string): string {
+  const html = safeHtml(line)
+    .replace(/ *<(span class="lyps-star"|sup class="lyps-flex")>/g, '\u00a0<$1>')
+    .replace(/ *([*†])(?=\s*$)/, '\u00a0<span class="red-sign">$1</span>');
+  const words: string[] = [];
+  let word = '', depth = 0, plain = '';
+  for (let part of html.split(/(<[^>]*>)/)) {
+    if (part.startsWith('<')) {
+      depth += part.startsWith('</') ? -1 : 1;
+      word += part;
+      continue;
+    }
+    part = quoted(part, plain);
+    plain += part;
+    for (const piece of depth > 0 ? [part] : part.split(/( +)/)) {
+      if (depth === 0 && /^ +$/.test(piece)) { if (word) words.push(word); words.push(piece); word = ''; }
+      else word += piece;
+    }
+  }
+  if (word) words.push(word);
+  return words.map((w) => (/^ +$/.test(w) ? w : `<span class="whole-word">${w}</span>`)).join('');
+}
