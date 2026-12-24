@@ -82,9 +82,9 @@ test('a rendered psalm is its file again, strophes and all', () => {
     const verses = (t: string) => t.replace(/\n\nGl[oó]ry (?:be )?to the F[aá]ther[\s\S]*$/, '');
     if (verses(expected) !== verses(entry.rawText)) wrong.push(key);
   }
-  // Eleven canticles differ from their files by the misprints mended as they are read
+  // These differ from their files by the misprints mended as they are read
   // (TEXT_MISPRINTS).
-  assert.deepEqual(wrong, ['ot-11', 'ot-19', 'ot-2', 'ot-30', 'ot-38', 'ot-41', 'ot-5', 'ot-55']);
+  assert.deepEqual(wrong, ['ot-11', 'ot-19', 'ot-2', 'ot-30', 'ot-38', 'ot-41', 'ot-5', 'ot-55', 'ot-8', 'psalm-123', 'psalm-136']);
 });
 
 test('the lone refrains go: the Hallel\'s Alleluia and NT 7\'s response', () => {

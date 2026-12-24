@@ -281,6 +281,8 @@ const TEXT_MISPRINTS: [RegExp, string][] = [
   [/\bsin you mércy\b/g, 'show you mércy'], // Tb 13, 6
   [/\bwill be páved \.$/gm, 'will be páved'], // Tb 13, 17
   [/(\bhis náme is exálted\.) 5$/gm, '$1'], // Is 12, 4
+  [/\bthe éarth are the Lórds;/g, 'the éarth are the Lórd’s;'], // 1 Sm 2, 8
+  [/LÓRDs\b/g, 'lórds'], // Ps 123, 2; 136, 3: men's lords, not the divine name
   // Is 61, 8: the scan lost the word after its first, stressed syllable. «Récompense» has its stress there
   // («rewárd» has not), and is the word of the NRSV and the New American Bible.
   [/\bgíve them their ré "A,/g, 'gíve them their récompense,'],

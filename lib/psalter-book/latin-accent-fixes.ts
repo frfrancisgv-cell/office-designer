@@ -246,6 +246,7 @@ const MISREAD_PHRASES: [RegExp, string][] = [
   [/illúxit vobis\. \*/g, 'illúxit nobis. *'], [/et sancti tui benedícam tibi/g, 'et sancti tui benedícant tibi'], // Ps 117; Ps 144
   [/es tu, et Confitébor/g, 'es tu, et confitébor'], [/\bGr[aá]tia[ms] agámus Deo Patri/g, 'Grátias agámus Deo Patri'], // Ps 117; Col 1
   [/eius, qua superabundávit/g, 'eius, quam superabundávit'], [/\bAccingere gládio/g, 'Accíngere gládio'], // Eph 1; Ps 44
+  [/Dixit Dóminus Dómino, meo/g, 'Dixit Dóminus Dómino meo'], // Ps 110, at the Ascension
   [/\bInclina, Dómine, aurem/g, 'Inclína, Dómine, aurem'], [/iudícia sua Ísrael/g, 'iudícia sua Israel'], // Ps 85; Ps 147
   // One volume against its sister, where the four print the same saint (each pair compared word by word, 22 December 2026).
   [/Et die ella dixit/g, 'Et die illa dixit'],
