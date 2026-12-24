@@ -18,6 +18,10 @@ const FIXES: [text: string, right: string, score: RegExp, scoreRight: string][] 
   ['Cor mundum crea in me Deus', 'Cor mundum crea in me, Deus', /in\(gh>\) me\(f\) De/, 'in(gh>) me,(f) De'],
   ['Meménto Dómine, et osténde', 'Meménto, Dómine, et osténde', /mén\(f\)to\(hg\) Dó/, 'mén(f)to,(hg) Dó'],
   ['invocábimus nomen tuum Dómine', 'invocábimus nomen tuum, Dómine', /tu\(i\)um\(g\) Dó/, 'tu(i)um,(g) Dó'],
+  // As their other days print them (the scores are their own books').
+  ['salutatiónem Maríæ Elísabeth, exclamávit', 'salutatiónem Maríæ, Elísabeth exclamávit', /(?!)/, ''],
+  ['Surréxit Dóminus vere allelúia', 'Surréxit Dóminus vere, allelúia', /(?!)/, ''],
+  ['Regem apostolórum Dóminum', 'Regem Apostolórum Dóminum', /(?!)/, ''],
   ['Tu Dómine universórum', 'Tu, Dómine universórum', /Tu\(e\) Dó/, 'Tu,(e) Dó'],
   // Here the text has its commas and the score alone lacks them.
   ['Beáti, qui hábitant in domo tua, Dómine', 'Beáti, qui hábitant in domo tua, Dómine', /ti\(f\) qui\(ed\)([^]*?) tu\(g\)a\(fe\) Dó/, 'ti,(f) qui(ed)$1 tu(g)a,(fe) Dó'],
@@ -75,4 +79,30 @@ export function fixTeDeumScore(gabc: string): string {
 /** The French space before a colon («laudámus :»), in the scores of French editions; the book's own text has none. */
 export function closeUpStops(gabc: string): string {
   return gabc.replace(/(?<=\p{L})[ \u00a0\u202f]+(?=[:;!?]\()/gu, '');
+}
+
+/**
+ * Short responsories that one day prints with other points than all its other days («Dómine Deus, virtútum»,
+ * «* Glóriam. Dómini», «Redemísti ℣.»), a star lost, and a versicle with a comma too many. Differences the
+ * source keeps between two books, or that change the sense, are left.
+ */
+const RESPONSORY_POINTS: [RegExp, string][] = [
+  [/\bDómine Deus,? virtútum/g, 'Dómine, Deus virtútum'],
+  [/(Osténde fáciem tuam),? et salvi érimus[.,] \*/g, '$1, et salvi érimus. *'],
+  [/(Qui ventúrus es in mundum), \*/g, '$1. *'],
+  [/(℣\. Salutáre suum), \*/g, '$1. *'],
+  [/(Mittet de cælo et liberábit me), \*/g, '$1. *'],
+  [/(℟\. Adorábunt eum)\. \*/g, '$1 *'],
+  [/(℟\. Christe, Fili Dei vivi,) Miserére nobis\. Christe/g, '$1 * Miserére nobis. Christe'],
+  [/(Christe, Fili Dei vivi, miserére nobis)\. \* Allelúia/g, '$1, * Allelúia'],
+  [/\* Allelúia allelúia\./g, '* Allelúia, allelúia.'],
+  [/(\* In sánguine tuo\. Redemísti)(?=\s*℣)/g, '$1.'],
+  [/\* Glóriam[.,] Dómini\./g, '* Glóriam Dómini.'],
+  [/(℟\. Elégit eam Deus) \*/g, '$1, *'],
+  [/\bAve María(?=[,.])/g, 'Ave, María'],
+  [/\bTénui eum, nec, dimíttam/g, 'Ténui eum nec dimíttam'],
+];
+
+export function fixResponsoryPoints(text: string): string {
+  return RESPONSORY_POINTS.reduce((t, [wrong, right]) => t.replace(wrong, right), text);
 }
