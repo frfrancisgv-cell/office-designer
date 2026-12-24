@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { fixAntiphonScore, fixAntiphonText, fixCollectPoints, fixResponsoryPoints, fixVerseStops, fixTeDeumScore, closeUpStops } from './antiphon-fixes';
+import { fixAntiphonScore, fixAntiphonText, fixCollectPoints, fixResponsoryPoints, fixPsalmLines, fixVerseStops, fixTeDeumScore, closeUpStops } from './antiphon-fixes';
 
 test('an antiphon misprinted in its score is mended in the score and in the text', () => {
   const text = 'Sitívit in me ánima mea, Deus meus.';
@@ -53,4 +53,13 @@ test('a short responsory has the same points on every day', () => {
 test('a collect has the same points at every Hour that prints it', () => {
   assert.equal(fixCollectPoints('hábitent in ea, qui nos in pace custódiant, et benedíctio tua'), 'hábitent in ea, qui nos in pace custódiant; et benedíctio tua');
   assert.equal(fixCollectPoints('ut, sicut Unigénitus'), 'ut, sicut Unigénitus');
+});
+
+test('a psalm line has the same points in every copy', () => {
+  assert.equal(fixPsalmLines('6 Hæc, est generátio quæréntium eum, *'), '6 Hæc est generátio quæréntium eum, *');
+  assert.equal(fixPsalmLines('seras portárum, <i>tu</i><b>á</b>rum *'), 'seras portárum, <i>tu</i><b>á</b>rum *');
+  assert.equal(fixPsalmLines('Quóniam confortávit seras port<i>árum,</i> tu<b>á</b>rum, *'), 'Quóniam confortávit seras port<i>árum</i> tu<b>á</b>rum, *');
+  assert.equal(fixPsalmLines('Dómine exáudi vocem meam.\nFiant'), 'Dómine, exáudi vocem meam.\nFiant');
+  assert.equal(fixPsalmLines('Dómine, exáudi vocem meam.'), 'Dómine, exáudi vocem meam.');
+  assert.equal(fixPsalmLines('orbis terrárum et qui hábitant in eo'), 'orbis terrárum et qui hábitant in eo');
 });
