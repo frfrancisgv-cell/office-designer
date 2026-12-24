@@ -31,6 +31,12 @@ const FIXES: [text: string, right: string, score?: RegExp, scoreRight?: string][
   ['tenébras détegit', 'tenébras détegis', /(dé\([^()]*\)te\([^()]*\))git(?=[,.]?\()/, '$1gis'],
   ['ramum viréntis grátia', 'ramum viréntis grátiæ', /(vi\(i\)rén\(ji\)tis\(h\) grá\(ih\)ti\(gh\))a\./, '$1æ.'],
   ['Glória, tibi Dómine,', 'Glória tibi, Dómine,', /a,\(eg\) ti\(g\)bi\(ed\) Dó/, 'a(eg) ti(g)bi,(ed) Dó'],
+  ['Glória tibi Dómine,', 'Glória tibi, Dómine,', /(ti\([^()]*\)bi)(\([^()]*\) Dó)/, '$1,$2'],
+  ['ceu turbo nascéntes', 'ceu turbo nascéntes', /lit\.(\s*\([^()]*\)\s*\(,\)\s*ceu)/, 'lit$1'],
+  // One verse on two lines, in each stanza.
+  ['non laude tua,\nsed sanctórum', 'non laude tua, sed sanctórum'],
+  ['précibus almis\nvestris nos', 'précibus almis vestris nos'],
+  ['sit Trinitáti\nsalus indivídua', 'sit Trinitáti salus indivídua'],
   ['labe nostræ o ríginis', 'labe nostræ oríginis', /træ\(\) o\(hj\) rí/, 'træ() o(hj)rí'],
   // Whole stanzas on one line, where the hymn's others and the Liturgia Horarum break them.
   ['mores ínstrue, Et mente polum nos transférre sátage: Donec perféctum largiátur plénius, Evacuáto', 'mores ínstrue,\nEt mente polum nos transférre sátage:\nDonec perféctum largiátur plénius,\nEvacuáto'],
@@ -104,7 +110,7 @@ export function withAmen(gabc: string, textLa: string): string {
 }
 
 export function fixHymnText(text: string): string {
-  return FIXES.reduce((t, [wrong, right]) => t.replace(wrong, right), text);
+  return FIXES.reduce((t, [wrong, right]) => t.replace(wrong, right), text).replace(/(?<=\p{L})[ \u00a0\u202f]+(?=[:;!?])/gu, '');
 }
 
 /** The same misprints in the score; a score is mended only where its text has the fault. */

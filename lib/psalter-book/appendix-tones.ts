@@ -16,6 +16,7 @@
 import { getGrego, getHyms, getInvs } from '@/app/api/ibreviary/gabc-loaders';
 import { invitatoryToneByMode } from '@/app/api/ibreviary/gabc-lookup';
 import { firstHymnStanza } from '@/lib/chant-tools/hymn-edition';
+import { closeUpStops } from '@/lib/liturgy/antiphon-fixes';
 import { gabcText } from '@/lib/liturgy/gabc-text';
 import { splitInvitatoryTone } from '@/lib/liturgy/invitatory';
 import { getPsalmText } from '@/lib/psalm-tones/psalm-index';
@@ -277,7 +278,7 @@ export function buildToneAppendixBlocks(
         && new RegExp(`\\(${occasion.tag}\\.?\\)`).test(h.incipit));
       const gabc = row && grego[row.gregobaseId]?.gabc;
       // «tér(de)mi-(e)num»: a hyphen the score writes within a word is no part of it.
-      return gabc ? [{ hymn, gabc: firstHymnStanza(gabc).replace(/(\p{L})-(?=\()/gu, '$1') }] : [];
+      return gabc ? [{ hymn, gabc: closeUpStops(firstHymnStanza(gabc).replace(/(\p{L})-(?=\()/gu, '$1')) }] : [];
     });
     if (!rows.length) continue;
     const title = toneAnchorHeading(hymnMelodiesKey(occasion.tag));

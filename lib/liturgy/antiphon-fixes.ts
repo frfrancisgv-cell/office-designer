@@ -21,6 +21,11 @@ const FIXES: [text: string, right: string, score: RegExp, scoreRight: string][] 
   ['Tu Dómine universórum', 'Tu, Dómine universórum', /Tu\(e\) Dó/, 'Tu,(e) Dó'],
   // Here the text has its commas and the score alone lacks them.
   ['Beáti, qui hábitant in domo tua, Dómine', 'Beáti, qui hábitant in domo tua, Dómine', /ti\(f\) qui\(ed\)([^]*?) tu\(g\)a\(fe\) Dó/, 'ti,(f) qui(ed)$1 tu(g)a,(fe) Dó'],
+  ['Amen amen dico', 'Amen, amen dico', /A(\([^()]*\))men(\([^()]*\)) a(?=\([^()]*\)men)/, 'A$1men,$2 a'],
+  ['Amen, amen dico', 'Amen, amen dico', /A(\([^()]*\))men(\([^()]*\)) a(?=\([^()]*\)men)/, 'A$1men,$2 a'],
+  ['et erit iste pax. T.P. pax. allelúia', 'et erit iste pax. T.P. pax, allelúia', /pax\.(\([^()]*\)) al(?=\()/, 'pax,$1 al'],
+  // Again the score alone: a full stop where the sentence goes on.
+  ['ad montem Dómini, quia de Sion', 'ad montem Dómini, quia de Sion', /ni\.(\([^()]*\) \(;\) qui\()/, 'ni,$1'],
   ['nomen eus vinum', 'nomen eius: vinum', /e\(ji~\)us\(h\) \(;\) vi/, 'e(ji~)ius:(h) (;) vi'],
 ];
 
@@ -52,4 +57,22 @@ export function fixVerseStops(text: string): string {
     const stop = VERSE_STOPS.find(([end]) => end.test(plain))?.[1];
     return stop ? line.trimEnd() + stop : line;
   }).join('\n');
+}
+
+/**
+ * The Te Deum's score: the commas of «Dómine» its text has, and without a direction to the congregation in English
+ * («All kneel while this verse is sung»), which stands among the sung words and is not in the Liturgia Horarum.
+ */
+export function fixTeDeumScore(gabc: string): string {
+  return gabc.replace(/^All kneel while this verse is sung\.\s*\n/m, '')
+    .replace(/(tu\(f\)um)(\(f\) Dó)/, '$1,$2')
+    .replace(/(Di\(h\)gná\(h\)re)(\(h\) Dó\(h\)mi\(h\)ne)(\(h\))/, '$1,$2,$3')
+    .replace(/(no\(h'\)stri)(\(g\) Dó)/, '$1,$2')
+    .replace(/(tu\(h\)a)(\(h\.\) Dó\(h\)mi\(h'\)ne)(\(g\))/, '$1,$2,$3')
+    .replace(/(In\(c\) te)(\(df\) Dó\(fe\)mi\(d\)ne)(\(f\))/, '$1,$2,$3');
+}
+
+/** The French space before a colon («laudámus :»), in the scores of French editions; the book's own text has none. */
+export function closeUpStops(gabc: string): string {
+  return gabc.replace(/(?<=\p{L})[ \u00a0\u202f]+(?=[:;!?]\()/gu, '');
 }
