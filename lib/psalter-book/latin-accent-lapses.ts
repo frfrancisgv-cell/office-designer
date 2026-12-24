@@ -47,7 +47,7 @@ const ACCENTED = `
   último únctio úndique únicus únitas universále univérsi útile útique útpote utriúsque vanitátes vecórdia venérunt
   véniat véniens veritátis vestígiis vestrásque victóriæ víduas vindíctam víneam vírgine vírginis vírginum víribus
   auxísti commendáre consístat contrário creatúra cǽlicæ desideráta dicénti génera íllico íncipit inítio iúdica látere
-  portátur rátio redémptor árguet
+  portátur rátio redémptor árguet ídeo samaritánum
   virórum víscera vítia vivénte vívere vívido vocábitur vocánte volénte voluntátem ætérna ætérne ætérno ætérnum
 `;
 
