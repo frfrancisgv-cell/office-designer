@@ -6,6 +6,8 @@ import { firstHymnStanza } from '@/lib/chant-tools/hymn-edition';
 import { buildLatexDocument } from '@/lib/latex/renderer';
 import { applyChantOptions, withoutGloria } from './chant-options';
 import { firstStanzaScore, setHymnEnglish } from './hymn-options';
+import { scoreLabelsInEnglish } from './liturgy/score-labels';
+import { officePage } from './office-page';
 import { normalizeOfficeSettings, paperOf } from './office-settings';
 import { pairSecondLanguage, secondUnderChant } from './second-language';
 import type { Block, OfficeSettings } from './types';
@@ -89,6 +91,14 @@ test('an office shared before the newer page settings still prints', () => {
   const { texContent } = buildLatexDocument([{ id: 't', type: 'text', content: 'Words' }], old);
   assert.match(texContent, /\\setmainfont\{Inter\}/);
   assert.match(texContent, /paperwidth=5\.5in, paperheight=8\.5in, top=0\.4in, bottom=0\.4in, inner=0\.55in, outer=0\.75in/); // page 1 on the left
+});
+
+test('whom a stanza is for is told in English among the notes, and the words stay in Latin', () => {
+  const { book } = officePage([hymn], normalizeOfficeSettings({}));
+  assert.equal(book.areaLanguages.rubrics, 'en'); // what components/BookView.tsx asks before it changes them
+  assert.equal(scoreLabelsInEnglish('[alt:Pro papa:] 4.Tu(f) Pe(fe)tri(d)'), '[alt:For a pope:] 4.Tu(f) Pe(fe)tri(d)');
+  assert.equal(scoreLabelsInEnglish('<c><i>Pro una defuncta:</i></c> S<i>e</i>d(e)'), '<c><i>For a woman:</i></c> S<i>e</i>d(e)');
+  assert.equal(scoreLabelsInEnglish(hymn.gabcScore!), hymn.gabcScore);
 });
 
 test('settings that cannot be are put right', () => {

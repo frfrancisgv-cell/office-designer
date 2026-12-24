@@ -4,7 +4,7 @@
  * One of the book's blocks on the screen, as the PDF prints it: englishPsalter's
  * own web page (LiturgicalBlockView in its app/page.tsx), without its editing.
  * scripts/sync-from-psalter.sh says when that has changed since this was taken:
- * carried from englishPsalter: LiturgicalBlockView ccf083d6af
+ * carried from englishPsalter: LiturgicalBlockView 1041e2c76e
  */
 import React from 'react';
 import type { AreaLanguageMode, PsalterBlock, PsalterBlockType, PsalterBookSettings } from '@/lib/psalter-book/types';
@@ -13,6 +13,7 @@ import { blockLanguageMode, textDisplayLanguage, translationBeside } from '@/lib
 import { isolateDoxology, strophesLikeLatin, strophesMatch } from '@/lib/psalter-book/psalm-rows';
 import { textIsSung } from '@/lib/psalter-book/sung-text';
 import { hymnTextAfterScore } from '@/lib/liturgy/hymn-text';
+import { scoreLabelsInEnglish } from '@/lib/liturgy/score-labels';
 import { fillsTwoColumns } from '@/lib/office-page';
 import { officeSection } from '@/lib/office-to-book';
 import { precesText, proseHtml, verseHtml } from '@/lib/printed-text';
@@ -83,7 +84,7 @@ export function BookView({ block, settings, baseFontSize, printBaseFontSize, fon
   const textOf = (lang: 'en' | 'la') => (lang === 'en' ? block.textEn || block.textLa : block.textLa || block.textEn);
 
   const score = gabcScore && <GabcRenderer
-    gabc={gabcScore} baseFontSize={baseFontSize} printBaseFontSize={printBaseFontSize}
+    gabc={settings.areaLanguages.rubrics === 'la' ? gabcScore : scoreLabelsInEnglish(gabcScore)} baseFontSize={baseFontSize} printBaseFontSize={printBaseFontSize}
     book={{
       rubricColor: settings.rubricColorHex, fontFamily, staffSize: settings.gabcStaffSize,
       label: type === 'psalm-antiphon' && block.antiphonNum ? `Ant. ${block.antiphonNum}` : undefined, showMode: settings.gabcAnnotateMode,
