@@ -33,6 +33,18 @@ const FIXES: [text: string, right: string, score: RegExp, scoreRight: string][] 
   // The common of several martyrs, its score made from that of one.
   ['Coronávit eos /eas Dóminus coróna iustítiæ et dedit illi nomen', 'Coronávit eos /eas Dóminus coróna iustítiæ et dedit illis nomen', /li\(gf\) no/, 'lis(gf) no'],
   ['nomen eus vinum', 'nomen eius: vinum', /e\(ji~\)us\(h\) \(;\) vi/, 'e(ji~)ius:(h) (;) vi'],
+  // Every antiphon read against its translation (24 December 2026): the Liturgia Horarum prints these words so.
+  ['hódie exsúltent iusti', 'hódie exsúltant iusti', /\)tent\(h>\) iu/, ')tant(h>) iu'],
+  ['cæléstis, exércitus', 'cæléstis exércitus', /stis,\(g\) \(;\) ex/, 'stis(g) (;) ex'],
+  ['sicut grano sinápis', 'sicut granum sinápis', /no\(hvGF\) si/, 'num(hvGF) si'],
+  // And these their grammar or their Gospel: Jn 1, 33 and 3, 32; Gal 1, 12; Lk 16, 20; «Quo audíto», as the readings have it.
+  ['baptizábit vos Spíritu', 'baptizábit vos Spíritu', /ti\(f\)zá\(g\)vi([^]*?)tí\(fh\)za\(hhi\)/, 'ti(f)zá(g)vi$1ti(fh)zá(hhi)'],
+  ['nemo accépit;', 'nemo áccipit;', /ac\(hi\)cé\(i\)pit;/, 'ác(hi)ci(i)pit;'],
+  ['non est a me neque ab hómine; accépi illud', 'non est a me, neque ab hómine accépi illud', /me\(ggo\)([^]*?)ne;\(fe\)/, 'me,(ggo)$1ne(fe)'],
+  ['et erat quidem méndicus', 'et erat quidam mendícus', /dem\(h\) mén\(ixih~\)di\(/, 'dam(h) men(ixih~)dí('],
+  ['cárcere; quæ audíto', 'cárcere; quo audíto', /quæ\(d\) au/, 'quo(d) au'],
+  ['obtínuit et, virginálem', 'obtínuit et virginálem', /et,\(dgFE\)/, 'et(dgFE)'],
+  ['super eum, allelúia allelúia', 'super eum, allelúia, allelúia', /(?!)/, ''],
 ];
 
 export function fixAntiphonText(text: string): string {
