@@ -64,6 +64,37 @@ export function fixVerseStops(text: string): string {
 }
 
 /**
+ * Lines of the psalms and canticles that one or two copies in the source point otherwise than all the rest
+ * («Hæc, est generátio», «seras portárum, tuárum»). Left alone: Psalm 98's «orbis terrárum et qui hábitant»,
+ * which is not Psalm 24's, and the lines that agree within one book («et colles, sicut agni óvium»).
+ */
+const PSALM_LINES = [
+  'Sicut erat in princípio, et nunc, et semper', 'Christus Iesus, cum in forma Dei esset',
+  'advérsus Dóminum et advérsus christum eius', 'Exsúrge, Dómine; salvum me fac, Deus meus',
+  'Benedíctus, qui venit in nómine Dómini', 'Instrúite sollemnitátem in ramis condénsis usque ad córnua altáris',
+  'adoráte Dóminum in splendóre sancto', 'Dómine, quis habitábit in tabernáculo tuo', 'Hæc est generátio quæréntium eum',
+  'Redémit enim Dóminus Iacob', 'Respícite ad eum et illuminámini', 'in ætérnum, in finem', 'nec est quod se abscóndat a calóre eius',
+  'Quóniam confortávit seras portárum tuárum', 'Emíttet verbum suum, et liquefáciet ea', 'quóniam in ætérnum misericórdia eius',
+  'ut annúntient quóniam rectus Dóminus, refúgium meum', 'Vota mea Dómino reddam', 'in médio tui, Ierúsalem',
+  'Exaltábo te, Deus meus, rex', 'Állevat Dóminus omnes, qui córruunt', 'Veníte, et ascendámus ad montem Dómini',
+  'Verúmtamen Deus confrínget cápita inimicórum suórum', 'Dómine, exáudi vocem meam', 'Homo: sicut fenum dies eius',
+  'Exíbit spíritus eius, et revertétur in terram suam', 'Præcínite Dómino in confessióne',
+  'flagellábit te in opéribus mánuum tuárum', 'et qui timétis eum, pusílli et magni',
+];
+const TAGS = '(?:<[^>]*>)*';
+const PSALM_LINE_RULES = PSALM_LINES.map((right): [RegExp, string[]] => {
+  const words = right.split(' ');
+  const letters = (w: string) => [...w.replace(/[,;:]$/, '')].join(TAGS);
+  return [new RegExp(`(?<!\\p{L})${words.map((w) => `(${TAGS}${letters(w)}${TAGS})`).join(`[,;:]?(${TAGS}\\s+)`)}(?!\\p{L})`, 'gu'),
+    words.map((w) => /[,;:]$/.exec(w)?.[0] ?? '')];
+});
+
+export function fixPsalmLines(text: string): string {
+  return PSALM_LINE_RULES.reduce((t, [line, stops]) => t.replace(line, (...m) =>
+    stops.map((stop, i) => m[2 * i + 1] + (i < stops.length - 1 ? stop + m[2 * i + 2] : '')).join('')), text);
+}
+
+/**
  * The Te Deum's score: the commas of «Dómine» its text has, and without a direction to the congregation in English
  * («All kneel while this verse is sung»), which stands among the sung words and is not in the Liturgia Horarum.
  */
