@@ -8,8 +8,9 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 
-/** `words`: the same hymns by the letters and notes of their scores; `texts`: rhymed stanzas printed without a melody, by their Latin. */
-interface MetricalHymns { hymns: string[][][]; scores: Record<string, number>; words: Record<string, number>; texts: Record<string, string> }
+/** `words`: the same hymns by the letters and notes of their scores; `texts`: rhymed stanzas printed without a melody, by their Latin;
+ * `verses`: the verse lines of a phrase that carries two or four of them, where the melody has no bar between. */
+interface MetricalHymns { hymns: string[][][]; scores: Record<string, number>; words: Record<string, number>; texts: Record<string, string>; verses: Record<string, string[]> }
 let table: MetricalHymns | undefined;
 let texts: Map<string, string> | undefined;
 
@@ -38,6 +39,11 @@ function hymns(): MetricalHymns {
 export function metricalHymn(gabc: string): string[][] | undefined {
   const { hymns: all, scores, words } = hymns();
   return all[scores[hymnScoreKey(gabc)] ?? words[hymnWordsKey(gabc)]];
+}
+
+/** A stanza as it is read, a verse to a line: its phrases follow the melody's bars, which may run verses together. */
+export function verseLines(stanza: string[]): string[] {
+  return stanza.flatMap((phrase) => hymns().verses[phrase] ?? [phrase]);
 }
 
 /** The rhymed English of a stanza or hymn printed without a melody («Pro uno defuncto»: the last stanza by itself). */
