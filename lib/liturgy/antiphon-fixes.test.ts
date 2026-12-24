@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { fixAntiphonScore, fixAntiphonText, fixVerseStops } from './antiphon-fixes';
+import { fixAntiphonScore, fixAntiphonText, fixVerseStops, fixTeDeumScore, closeUpStops } from './antiphon-fixes';
 
 test('an antiphon misprinted in its score is mended in the score and in the text', () => {
   const text = 'Sitívit in me ánima mea, Deus meus.';
@@ -26,4 +26,17 @@ test('a vocative has its comma in the antiphon and over its notes', () => {
   assert.equal(fixAntiphonText('Cor mundum crea in me Deus; spíritum'), 'Cor mundum crea in me, Deus; spíritum');
   assert.equal(fixAntiphonScore('in(gh>) me(f) De(f)us;(d)', 'Cor mundum crea in me Deus; spíritum'), 'in(gh>) me,(f) De(f)us;(d)');
   assert.equal(fixAntiphonScore('Tu(e) Dó(f)mi(h)ne(hg)', 'Tu Dómine universórum, qui'), 'Tu,(e) Dó(f)mi(h)ne(hg)');
+});
+
+test('«Amen, amen» has its comma, and no full stop stands before a small letter', () => {
+  assert.equal(fixAntiphonText('Amen amen dico tibi: Nisi'), 'Amen, amen dico tibi: Nisi');
+  assert.equal(fixAntiphonScore('A(f)men(f) a(f)men(i>) di(h)co(g)', 'Amen amen dico tibi: Nisi'), 'A(f)men,(f) a(f)men(i>) di(h)co(g)');
+  const montem = 'Veníte, ascendámus ad montem Dómini, quia de Sion';
+  assert.equal(fixAntiphonScore('mi(de)ni.(e) (;) qui(e)a(e)', montem), 'mi(de)ni,(e) (;) qui(e)a(e)');
+});
+
+test("the Te Deum's score has no English among its words, and its vocatives their commas", () => {
+  assert.equal(fixTeDeumScore('rus.(e.) (::)\nAll kneel while this verse is sung. \nTe(gj) er(j)go(j)'), 'rus.(e.) (::)\nTe(gj) er(j)go(j)');
+  assert.equal(fixTeDeumScore('In(c) te(df) Dó(fe)mi(d)ne(f) spe(gh)'), 'In(c) te,(df) Dó(fe)mi(d)ne,(f) spe(gh)');
+  assert.equal(closeUpStops('mus :(ih..) (;) te(h) (:)'), 'mus:(ih..) (;) te(h) (:)');
 });

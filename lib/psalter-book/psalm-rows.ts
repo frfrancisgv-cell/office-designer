@@ -123,6 +123,25 @@ function linesWithVerses(content: string, nums: (number | null)[]): { lines: Ver
   return k === nums.length ? { lines } : null;
 }
 
+/**
+ * Strophes that begin inside a verse whose lines the translations divide otherwise, so that counting its lines
+ * pairs other words («When he was made to suffer» beside «commendábat autem», 24 December 2026): the English
+ * line, and the Latin line that answers it.
+ */
+const ANSWERS: [en: RegExp, la: RegExp][] = [
+  [/^He leads down to the depths/, /^deducit usque ad inferos/], // Tb 13, 2
+  [/^Was it not I, the Lord/, /^Numquid non ego Dominus/], // Is 45, 21
+  [/^For Israel.s witness/, /^testimonium Israel/], // Ps 122, 4
+  [/^I hate the deeds of the crooked/, /^facientem praevaricationes|^facientem prævaricationes/], // Ps 101, 3
+  [/^When he was made to suffer/, /^cum pateretur/], // 1 Pt 2, 23
+  [/^Or shed innocent blood/, /^nec sanguinem innocentem/], // Jer 7, 6
+  [/^You who are to remind the Lord/, /^Qui commonetis Dominum/], // Is 62, 6
+  [/^To pour out on them my fury/, /^ut effundam super eas/], // Zep 3, 8
+  [/^Those who see me in the street/, /^qui videbant me foras/], // Ps 31, 12
+  [/^They forgot the great number/, /^non fuerunt memores/], // Ps 106, 7
+  [/^They should arise and declare/, /^Exsurgent et narrabunt/], // Ps 78, 6
+];
+
 const strophesText = (lines: VerseLine[]) => lines
   .map((l, i) => (i > 0 && l.strophe !== lines[i - 1].strophe ? `\n${l.text}` : l.text)).join('\n');
 
@@ -162,6 +181,11 @@ export function rowsByVerse(
     // A line past the other's verse (Ps 46's refrain, set inside v. 4 by the
     // English) starts the row after that verse.
     let j = Math.min(j0 + i - firstOfVerse(side, i), end);
+    const answer = swap ? undefined : ANSWERS.find(([first]) => first.test(plainPsalmLine(line.text).replace(/^\d+\s*/, '')))?.[1];
+    if (answer) {
+      const at = other.lines.findIndex((x, k) => Math.abs(k - j) <= 4 && answer.test(plainPsalmLine(x.text).replace(/^\d+\s*/, '')));
+      if (at > 0) j = at;
+    }
     // Ps 22, 30c: the English says «Ánima autem mea illi vivet» in the line it numbers 31.
     if (j > 0 && /^anima autem mea illi vivet/i.test(plainPsalmLine(other.lines[j - 1].text))) j -= 1;
     return j > 0 && j < other.lines.length ? [(swap ? [j, i] : [i, j]) as [number, number]] : [];
