@@ -165,6 +165,8 @@ export interface PsalterBlock {
   listNumber?: number;
   /** Footnotes called in the text as `[[fn:N]]`, by number (the General Instruction's notes). */
   footnotes?: Record<string, string>;
+  /** The notes with English names and abbreviations, for a book in English alone. */
+  footnotesEn?: Record<string, string>;
   /** Tabular matter (the Prænotanda's calendar tables): printed as a table. */
   table?: BookTable;
 }

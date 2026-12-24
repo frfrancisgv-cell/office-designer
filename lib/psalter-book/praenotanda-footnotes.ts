@@ -124,3 +124,58 @@ export function extractFootnotes(pages: RawLiturgiaPage[]): { pages: RawLiturgia
   });
   return { pages: outPages, notes };
 }
+
+/** A note as this book prints it: no page of the source («infra, pp. 95-96»), «Lc 18, 1» spaced as the others. */
+export function tidyFootnote(note: string): string {
+  return note.replace(/(\binfra), pp\. 95-96/, '$1').replace(/^((?:Cf\. )?(?:[123] )?[A-Z][a-z]{1,4} \d+),(?=\d)/, '$1, ')
+    .replace(/\bIdt 20\b/, 'Iud 20') // Jude 20, «in Spíritu Sancto orántes»: Judith has sixteen chapters.
+    .replace(/(n\. 111)$/, '$1.').replace('. Pater ....', '. Pater…').replace('Pater ....', 'Pater…');
+}
+
+/** The Instruction's notes in a book in English alone. In a bilingual book they are printed once, as the source has them. */
+const ENGLISH_NOTES: [RegExp, string][] = [
+  [/CONC\. VAT\. II/g, 'Second Vatican Council'],
+  [/Const\. de sacra Liturgia/g, 'Constitution on the Sacred Liturgy'],
+  [/Const\. dogm\. [Dd]e Ecclesia/g, 'Dogmatic Constitution on the Church'],
+  [/Const\. dogm\. de divina revelatione/g, 'Dogmatic Constitution on Divine Revelation'],
+  [/Decr\. de presbyterorum ministerio et vita/g, 'Decree on the Ministry and Life of Priests'],
+  [/Decr\. de pastorali episcoporum munere in Ecclesia/g, 'Decree on the Pastoral Office of Bishops in the Church'],
+  [/Decr\. de accommodata renovatione vitæ religiosæ/g, 'Decree on the Renewal of Religious Life'],
+  [/Decr\. de Institutione sacerdotali/g, 'Decree on Priestly Formation'],
+  [/Decr\. de apostolatu laicorum/g, 'Decree on the Apostolate of the Laity'],
+  [/Decr\. de activitate missionali Ecclesiæ/g, 'Decree on the Missionary Activity of the Church'],
+  [/Declar\. de educatione christiana/g, 'Declaration on Christian Education'],
+  [/PIUS XII, Litt\. Encycl\./g, 'Pius XII, Encyclical Letter'],
+  [/PAULUS VI, Motu proprio,/g, 'Paul VI, Motu Proprio'],
+  [/S\. CONGR\. RITUUM, Instr(?:uctio|\.)/g, 'Sacred Congregation of Rites, Instruction'],
+  [/S\. AUGUSTINUS, Enarrat(?:iones|\.) in ps(?:alm)?\. 85/g, 'Saint Augustine, Expositions of the Psalms, 85'],
+  [/S\. BENEDICTUS, Regula monasteriorum/g, 'Saint Benedict, Rule'],
+  [/^Regula monasteriorum/g, 'Rule of Saint Benedict'],
+  [/S\. BASILIUS M\., Regulæ fusius tractatæ, Resp\./g, 'Saint Basil the Great, Longer Rules, Response'],
+  [/S\. BASILIUS M\./g, 'Saint Basil the Great'],
+  [/S\. CYPRIANUS, De oratione dominica/g, 'Saint Cyprian, On the Lord’s Prayer'],
+  [/CASSIANUS, De institutione cœnob\., lib\. 3, c\. 3/g, 'Cassian, Institutes, book 3, chap. 3'],
+  [/PONTIFICALE ROMANUM, De ordinatione presbyterorum/g, 'Roman Pontifical, Ordination of Priests'],
+  [/S\. AMBROSIUS, De officiis ministrorum/g, 'Saint Ambrose, On the Duties of Ministers'],
+  [/Sermo Guelferbytanus/g, 'Guelferbytanus Sermon'],
+  [/S\. GREGORIUS MAGNUS, Homilia 38 in Evangelia/g, 'Saint Gregory the Great, Homily 38 on the Gospels'],
+  [/S\. VINCENTIUS LIRINENSIS/g, 'Saint Vincent of Lérins'],
+  [/S\. BERNARDUS, Sermo 3 in vigilia Nativitatis 1/g, 'Saint Bernard, Sermon 3 for the Vigil of Christmas, 1'],
+  [/\(edit\. 1879\)/g, '(1879 edition)'],
+  [/^Sic ex\. gr\. S\. IOANNES CHRYSOSTOMUS, In Epist\. ad Tim\. I, Homilia 6/g, 'So, for example, Saint John Chrysostom, On the First Letter to Timothy, Homily 6'],
+  [/Normæ universales de anno liturgico et de calendario/g, 'Universal Norms on the Liturgical Year and the Calendar'],
+  [/Tabula dierum liturgicorum/g, 'Table of Liturgical Days'],
+  [/quando Iesus « exsultavit Spiritu Sancto et dixit: “Confiteor tibi, Pater…”»/g, 'when Jesus “rejoiced in the Holy Spirit and said: ‘I give you thanks, Father…’”'],
+  [/C\.I\.C\., cann\./g, 'Code of Canon Law, cann.'], [/C\.I\.C\., can\./g, 'Code of Canon Law, can.'],
+  [/\b(\d+) nov\. (\d{4})/g, '$1 November $2'], [/\b(\d+) sept\. (\d{4})/g, '$1 September $2'],
+  [/\b(\d+) iunii (\d{4})/g, '$1 June $2'], [/\b(\d+) martii (\d{4})/g, '$1 March $2'],
+  [/\binfra\b/g, 'below'], [/\bsupra\b/g, 'above'], [/ et (?=\d|Decr)/g, ' and '], [/\bc\. (?=19)/g, 'chap. '],
+  [/\bss\./g, 'ff.'], [/(\d) s\./g, '$1 f.'], [/\bCf\. (?=C|c|S)/g, 'Cf. '], [/; Cf\./g, '; cf.'],
+];
+/** The books the notes abbreviate otherwise than the readings do. */
+const NOTE_BOOKS: [RegExp, string][] = [[/\bAp (?=\d)/g, 'Apc '], [/\b1 Th (?=\d)/g, '1 Thess ']];
+
+export function englishFootnote(note: string, citation: (cit: string) => string): string {
+  const books = NOTE_BOOKS.reduce((t, [from, to]) => t.replace(from, to), note);
+  return ENGLISH_NOTES.reduce((t, [from, to]) => t.replace(from, to), citation(books).replace(/^cf\./, 'Cf.'));
+}
