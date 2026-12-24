@@ -147,6 +147,24 @@ export function veniteStropheEnglish(latin: string): string | undefined {
 }
 
 /**
+ * One spelling for the Venite in every tone: the transcriptions differ in the
+ * space inside « », one leaves the quotation open and two write «jubilémus, jurávi».
+ */
+export function tidyVeniteStrophe(gabc: string): string {
+  let out = gabc
+    .replace(/«\s*\(,\)\s*/g, '(,) « ')
+    .replace(/«\s*(?=\p{L})/gu, '« ')
+    .replace(/\s*»/g, ' »')
+    // «iubilémus, eius, iurávi», as the Hours spell them; the notes in ( ) and tags in < > keep their j.
+    .replace(/\([^)]*\)|<[^>]*>|[jJ]/g, m => (m === 'j' ? 'i' : m === 'J' ? 'I' : m));
+  // The Lord's words begin at «Nolíte» and end with this strophe, «in réquiem meam».
+  if (/^quadraginta/i.test(gabcText(out).normalize('NFD').replace(/\p{M}/gu, '')) && !out.includes('»')) {
+    out = out.replace(/am\.(?=\([^)]*\)\s*(?:\([^)]*\)\s*)*$)/, 'am. »');
+  }
+  return out;
+}
+
+/**
  * A Venite setting as blocks: what it is used with, then its divisions.
  * Shared by the Ordinary (tone E) and the appendix (the rest).
  */
@@ -173,7 +191,7 @@ export function veniteBlocks(mode: string, anchor: boolean): NewBlock[] {
     });
     return out;
   }
-  for (const strophe of splitInvitatoryTone(tone.gabc)) {
+  for (const strophe of splitInvitatoryTone(tone.gabc).map(tidyVeniteStrophe)) {
     const words = gabcText(strophe);
     const english = veniteStropheEnglish(words);
     out.push({
