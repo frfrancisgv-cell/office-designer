@@ -13,6 +13,7 @@ const FIXES: [text: string, right: string, score: RegExp, scoreRight: string][] 
   ['Si ergo vos, cum estis mali', 'Si ergo vos, cum sitis mali', /cum\(gf~\) e\(g\)stis\(hi>\)/, 'cum(gf~) si(g)tis(hi>)'],
   ['mittam vobis a Patre, Spíritus veritátis', 'mittam vobis a Patre, Spíritum veritátis', /ri\(dc\)tus\(dewf\) ve\(f\)ri/, 'ri(dc)tum(dewf) ve(f)ri'],
   ['numquid iráscitur per síngulos dies.', 'numquid iráscitur per síngulos dies?', /los\(h\) di\(g\)es\./, 'los(h) di(g)es?'],
+  ['Salvos nos fac Dómine cóngrega', 'Salvos nos fac, Dómine, cóngrega', /fac\(ef\) Dó\(g\)mi\(fe\)ne\(d\)/, 'fac,(ef) Dó(g)mi(fe)ne,(d)'],
   ['nomen eus vinum', 'nomen eius: vinum', /e\(ji~\)us\(h\) \(;\) vi/, 'e(ji~)ius:(h) (;) vi'],
 ];
 
