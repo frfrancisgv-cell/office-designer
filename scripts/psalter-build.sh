@@ -17,7 +17,6 @@ od="$(cd "$(dirname "$0")/.." && pwd)"
 psalter="${ENGLISH_PSALTER_DIR:-$HOME/englishPsalter}"
 cache="$od/build-cache"; work="$cache/psalter-build-worktree"; at="$cache/psalter-at"
 waiting="$cache/psalter-to-build.txt"; todo="$cache/psalter-build.list"; tried="$cache/psalter-build.tried"; ready=refs/psalter-build/ready
-known='is offered its common'
 say() { echo "$(date '+%F %T') $*"; }
 [ -s "$waiting" ] || exit 0
 exec 7>"$cache/psalter-build.lock"; flock -n 7 || exit 0
@@ -40,14 +39,14 @@ check() { # prints what is wrong
   (npx tsc --noEmit >"$t/types" 2>&1 || echo x >"$t/bad.types") &
   (cut -f1,2 <<<"$files" | grep -v '^D' | cut -f2 | grep -E '\.tsx?$' | xargs -r npx eslint --quiet >"$t/lint" 2>&1 || echo x >"$t/bad.lint") &
   (npm run -s test:unit >"$t/tests" 2>&1
-   n="$(grep -oE '^# pass [0-9]+' "$t/tests" | grep -oE '[0-9]+')"; [ "${n:-0}" -ge "$(cat "$cache/psalter-build.passing" 2>/dev/null || echo 1)" ] && ! grep -E '^[[:space:]]*not ok' "$t/tests" | grep -qvF "$known" || echo x >"$t/bad.tests") &
+   n="$(grep -oE '^# pass [0-9]+' "$t/tests" | grep -oE '[0-9]+')"; [ "${n:-0}" -ge "$(cat "$cache/psalter-build.passing" 2>/dev/null || echo 1)" ] && ! grep -qE '^[[:space:]]*not ok' "$t/tests" || echo x >"$t/bad.tests") &
   (npm run -s pdf:sample >"$t/pdf" 2>&1 && npm run -s pdf:sample -- '{"paperSize":"A5","runningHeader":true,"twoSide":true}' >"$t/pdf" 2>&1 || echo x >"$t/bad.pdf") &
   wait
   if ls "$t"/bad.* >/dev/null 2>&1; then
     [ ! -e "$t/bad.types" ] || { echo "types:"; head -20 "$t/types"; }
     [ ! -e "$t/bad.lint" ] || { echo "lint:"; head -20 "$t/lint"; }
     [ ! -e "$t/bad.pdf" ] || { echo "the PDF (npm run -s pdf:sample):"; tail -20 "$t/pdf"; }
-    [ ! -e "$t/bad.tests" ] || { echo "tests:"; grep -E '^[[:space:]]*not ok|^# (pass|fail)' "$t/tests" | grep -vF "$known" | head -20; }
+    [ ! -e "$t/bad.tests" ] || { echo "tests:"; grep -E '^[[:space:]]*not ok|^# (pass|fail)' "$t/tests" | head -20; }
     rm -rf "$t"; return 1
   fi
   rm -rf "$t"
@@ -90,7 +89,7 @@ prepare() {
   # What is on the list at the commit just copied, not at the one the hook saw.
   { ENGLISH_PSALTER_DIR="$at" "$work/scripts/sync-from-psalter.sh" --check | grep -E '^(changed there|gone)'; (cd "$work" && ENGLISH_PSALTER_DIR="$at" node scripts/psalter-settings.mjs) | grep -v '^every setting'; } > "$todo" || true
   (cd "$work" && npm run -s test:unit 2>&1 | grep -oE '^# pass [0-9]+' | grep -oE '[0-9]+') > "$cache/psalter-build.passing"
-  [ -s "$cache/psalter-build.passing" ] # the test known to fail makes the line above fail too
+  [ -s "$cache/psalter-build.passing" ]
 }
 
 build() {
@@ -125,12 +124,12 @@ publish() { # under the hook's locks, so that nothing else moves main or release
   if ! git merge -q --ff-only "$ready" 2>/dev/null; then
     git -c core.hooksPath=/dev/null cherry-pick "$ready" >/dev/null 2>&1 || { git cherry-pick --abort; git update-ref -d "$ready"; say "main has moved and it no longer fits: built again at the next commit"; return 1; }
     local out; out="$(npm run -s test:unit 2>&1)"
-    if ! grep -qE '^# pass [1-9]' <<<"$out" || grep -E '^[[:space:]]*not ok' <<<"$out" | grep -qvF "$known"; then
+    if ! grep -qE '^# pass [1-9]' <<<"$out" || grep -qE '^[[:space:]]*not ok' <<<"$out"; then
       git reset -q --keep "$before"; git update-ref -d "$ready"; echo "$list" > "$tried"; give_up "it does not pass on the main that is there now"; return 1; fi
   fi
   git update-ref -d "$ready"
   if ./scripts/release.sh | tail -1; [ "${PIPESTATUS[0]}" = 0 ] && for _ in 1 2 3 4 5 6 7 8 9 10; do sleep 2; curl -sf -m 5 -o /dev/null http://127.0.0.1:4001/ && break; done && curl -sf -m 10 -o /dev/null http://127.0.0.1:4001/; then
-    : > "$waiting"; rm -f "$tried"; say "ok, released"; return 0
+    : > "$waiting"; rm -f "$tried"; say "ok, released"; ./scripts/push.sh || true; return 0
   fi
   git reset -q --keep "$before"
   if [ "$(readlink .next-releases/live)" != "$live" ]; then ln -sfn "$live" .next-releases/live; pm2 restart office-designer >/dev/null; fi

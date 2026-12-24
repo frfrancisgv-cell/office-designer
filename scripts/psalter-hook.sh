@@ -4,7 +4,7 @@
 # systemd (scripts/systemd/office-designer-psalter.path) starts this when that
 # repository's HEAD moves. Nothing in englishPsalter is changed. The shared files
 # are brought over in a worktree of their own, tested there, and only then
-# committed to main and released, so the folder the site is built from never holds
+# committed to main, released and pushed to GitHub (scripts/push.sh), so the folder the site is built from never holds
 # a copy that has not passed. If all of them together fail, each is tried by
 # itself; what still fails is tried again at the next commit.
 #
@@ -31,7 +31,7 @@ passes() {
   local out failures
   out="$(npm run -s test:unit 2>&1)"
   grep -qE '^# pass [1-9]' <<<"$out" || { echo "the tests did not run: $(tail -3 <<<"$out")"; return 1; }
-  failures="$(grep -E '^[[:space:]]*not ok' <<<"$out" | grep -vF 'is offered its common' || true)"
+  failures="$(grep -E '^[[:space:]]*not ok' <<<"$out" || true)"
   if [ -n "$failures" ]; then echo "$failures"; return 1; fi
   npx tsc --noEmit | head -5; return "${PIPESTATUS[0]}"
 }
@@ -69,6 +69,7 @@ in_step() {
   git -C "$od" merge -q --ff-only "$(git rev-parse HEAD)" || return 1
   (cd "$od" && ./scripts/release.sh | tail -1) || { say "$head: FAILED release (committed)"; return 1; }
   say "$head: ok, released with ${kept[*]}"
+  "$od/scripts/push.sh" || true
 }
 for _ in 1 2 3 4 5; do
   seen="$(git -C "$psalter" rev-parse HEAD)"
