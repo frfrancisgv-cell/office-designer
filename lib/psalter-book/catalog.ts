@@ -60,6 +60,11 @@ const SOURCE_LINE_MISPRINTS: Record<string, string> = {
   '1:1038:LECTIO BREVIS': 'LECTIO ALTERA',
   // Second Sunday of Lent, Daytime Prayer: every other Sunday of Lent cites the Hour's own hymn, p. 35.
   '2:126:HYMNUS, 33.': 'HYMNUS, 35.',
+  // Three citations of a Common's page: St Joseph's Second Vespers sent to the middle of a reading, Sts Peter
+  // and Paul's to the psalms of Our Lady's Common, and the Holy Name of Mary to the Dedication of a Church.
+  '2:1366:1719.': '1731.',
+  '3:1340:Psalmi et canticum de Communi Apostolorum, 1469.': 'Psalmi et canticum de Communi Apostolorum, 1499.',
+  '4:1197:De Communi B. Mariæ Virginis,1414, præter sequentia:': 'De Communi B. Mariæ Virginis, 1440, præter sequentia:',
   // Verse numbers misprinted in one volume or two, right in the others. The English follows them:
   // «114» for 104 set Psalm 119's v. 114 for its v. 104, and «1» for 2 lost the opening of Psalm 69.
   '1:743:41#2': '45',
