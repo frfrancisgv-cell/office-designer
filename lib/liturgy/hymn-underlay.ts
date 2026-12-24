@@ -16,10 +16,11 @@ type Phrase = number[]; // the tokens that carry a syllable
 const LETTER = /\p{L}/u;
 const isBar = (t: Token) => !LETTER.test(t.text.replace(/<c>.*?<\/c>/g, '')) && /^(?:[,;:`]|::)/.test(t.notes.trim());
 const plain = (text: string) => text.replace(/<c>.*?<\/c>/g, '').replace(/<[^>]+>/g, '').replace(/[{}]/g, '');
-/** «2. Be» or «<c>2.</c> Be»: the number that opens a stanza. */
-const NUMBER = /^\s*((?:<c>\s*)?\d+\.?\s*(?:<\/c>)?\.?(?:\s*<c><i>[^<]*<\/i><\/c>)?)\s*/;
+/** «2. Be» or «<c>2.</c> Be», or «[alt:Pro papa:] <c>4.</c> Tu»: the number that opens a stanza, and whom it is for. */
+const NUMBER = /^\s*((?:\[alt:[^\]]*\]\s*)?(?:<c>\s*)?\d+\.?\s*(?:<\/c>)?\.?(?:\s*<c><i>[^<]*<\/i><\/c>)?)\s*/;
 /** The rubric after a number, said in English over an English stanza. */
-const RUBRICS: Record<string, string> = { 'Pro uno defuncto:': 'For a man:', 'Pro una defuncta:': 'For a woman:', 'Pro pluribus:': 'For several:' };
+const RUBRICS: Record<string, string> = { 'Pro uno defuncto:': 'For a man:', 'Pro una defuncta:': 'For a woman:', 'Pro pluribus:': 'For several:',
+  'Pro papa:': 'For a pope:', 'Pro epíscopo:': 'For a bishop:', 'Pro episcopo:': 'For a bishop:', 'Pro presbytero:': 'For a priest:' };
 
 function read(gabc: string): { head: string; tokens: Token[]; tail: string; stanzas: Phrase[][]; amen: Phrase | null } {
   const at = gabc.indexOf('%%');
@@ -139,7 +140,8 @@ export function underlayHymn(gabc: string, stanzas: string[][], everyStanza = tr
     .replace(/\)(\([,;:]+\d?\))(?=\s|$)/g, ') $1');
   const texts = new Map<number, string>();
   notated.forEach((phrases, s) => {
-    const number = tokens[phrases[0][0]].text.match(NUMBER)?.[1].replace(/<i>([^<]*)<\/i>/, (_, r) => `<i>${RUBRICS[r.trim()] ?? r}</i>`);
+    const number = tokens[phrases[0][0]].text.match(NUMBER)?.[1].replace(/<i>([^<]*)<\/i>/, (_, r) => `<i>${RUBRICS[r.trim()] ?? r}</i>`)
+      .replace(/\[alt:([^\]]*)\]/, (_, r) => `[alt:${RUBRICS[r.trim()] ?? r}]`);
     for (const [k, v] of sing(stanzas[s], phrases, number)) texts.set(k, v);
   });
   if (!(everyStanza && notated.length === 1 && stanzas.length > 1)) return `${head}\n${write(0, tokens.length, texts).trimStart()}${tail}`;
