@@ -30,11 +30,14 @@ const FIXES: [text: string, right: string, score: RegExp, scoreRight: string][] 
   ['et erit iste pax. T.P. pax. allelúia', 'et erit iste pax. T.P. pax, allelúia', /pax\.(\([^()]*\)) al(?=\()/, 'pax,$1 al'],
   // Again the score alone: a full stop where the sentence goes on.
   ['ad montem Dómini, quia de Sion', 'ad montem Dómini, quia de Sion', /ni\.(\([^()]*\) \(;\) qui\()/, 'ni,$1'],
+  // The common of several martyrs, its score made from that of one.
+  ['Coronávit eos /eas Dóminus coróna iustítiæ et dedit illi nomen', 'Coronávit eos /eas Dóminus coróna iustítiæ et dedit illis nomen', /li\(gf\) no/, 'lis(gf) no'],
   ['nomen eus vinum', 'nomen eius: vinum', /e\(ji~\)us\(h\) \(;\) vi/, 'e(ji~)ius:(h) (;) vi'],
 ];
 
 export function fixAntiphonText(text: string): string {
-  return FIXES.reduce((t, [wrong, right]) => t.replace(wrong, right), text);
+  // A score's other word («eum /eos») is the Liturgia Horarum's «eum (eos)».
+  return FIXES.reduce((t, [wrong, right]) => t.replace(wrong, right), text).replace(/(?<=\p{L}) \/(\p{L}+)/gu, ' ($1)');
 }
 
 /** A score is mended only where its text has the fault. */
