@@ -278,6 +278,7 @@ const TEXT_MISPRINTS: [RegExp, string][] = [
   [/\ball yon chósen\b/g, 'all you chósen'], // Tb 13, 8
   [/\bthe ríghteous\.one\./g, 'the ríghteous one.'], // Is 26, 7
   [/ •$/gm, ''], // Tb 13, 5
+  [/\bSéas and rívers; bléss\b/g, 'Séas and rívers, bléss'], // Dn 3, 77: a comma, as in every other verse
   [/\bsin you mércy\b/g, 'show you mércy'], // Tb 13, 6
   [/\bwill be páved \.$/gm, 'will be páved'], // Tb 13, 17
   [/(\bhis náme is exálted\.) 5$/gm, '$1'], // Is 12, 4
