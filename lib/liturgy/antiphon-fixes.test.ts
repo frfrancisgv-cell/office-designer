@@ -35,6 +35,14 @@ test('«Amen, amen» has its comma, and no full stop stands before a small lette
   assert.equal(fixAntiphonScore('mi(de)ni.(e) (;) qui(e)a(e)', montem), 'mi(de)ni,(e) (;) qui(e)a(e)');
 });
 
+test("a score's other word is in brackets, and several martyrs are given «illis»", () => {
+  const martyrs = 'Coronávit eos /eas Dóminus coróna iustítiæ et dedit illi nomen sanctum glóriæ.';
+  assert.equal(fixAntiphonText(martyrs), 'Coronávit eos (eas) Dóminus coróna iustítiæ et dedit illis nomen sanctum glóriæ.');
+  assert.equal(fixAntiphonScore('il(fh)li(gf) no(e)men(f)', martyrs), 'il(fh)lis(gf) no(e)men(f)');
+  assert.equal(fixAntiphonScore('il(fh)li(gf) no(e)men(f)', martyrs.replace('eos /eas', 'eum /eam')), 'il(fh)li(gf) no(e)men(f)');
+  assert.equal(fixAntiphonText('super eum /eos, et nómine'), 'super eum (eos), et nómine');
+});
+
 test("the Te Deum's score has no English among its words, and its vocatives their commas", () => {
   assert.equal(fixTeDeumScore('rus.(e.) (::)\nAll kneel while this verse is sung. \nTe(gj) er(j)go(j)'), 'rus.(e.) (::)\nTe(gj) er(j)go(j)');
   assert.equal(fixTeDeumScore('In(c) te(df) Dó(fe)mi(d)ne(f) spe(gh)'), 'In(c) te,(df) Dó(fe)mi(d)ne,(f) spe(gh)');
