@@ -82,9 +82,10 @@ test('a rendered psalm is its file again, strophes and all', () => {
     const verses = (t: string) => t.replace(/\n\nGl[oó]ry (?:be )?to the F[aá]ther[\s\S]*$/, '');
     if (verses(expected) !== verses(entry.rawText)) wrong.push(key);
   }
-  // These differ from their files by the misprints mended as they are read
-  // (TEXT_MISPRINTS).
-  assert.deepEqual(wrong, ['ot-11', 'ot-19', 'ot-2', 'ot-30', 'ot-38', 'ot-41', 'ot-5', 'ot-54', 'ot-55', 'ot-8', 'psalm-123', 'psalm-136']);
+  // These differ from their files by the misprints mended as they are read (TEXT_MISPRINTS), and by the capitals
+  // left in the middle of a sentence (MID_SENTENCE_CAPITAL).
+  assert.deepEqual(wrong, ['nt-5', 'ot-11', 'ot-19', 'ot-2', 'ot-23', 'ot-30', 'ot-38', 'ot-40', 'ot-41', 'ot-45', 'ot-46', 'ot-5', 'ot-54',
+    'ot-55', 'ot-58', 'ot-6', 'ot-8', 'psalm-105', 'psalm-123', 'psalm-136', 'psalm-145', 'psalm-149', 'psalm-48', 'psalm-50', 'psalm-78', 'psalm-7800', 'psalm-8']);
 });
 
 test('the lone refrains go: the Hallel\'s Alleluia and NT 7\'s response', () => {
@@ -248,4 +249,11 @@ test("the Grail's «* * *» takes no part in the chanting (Psalm 24)", async () 
   assert.ok(marked.includes('\n* * *\n') || /^\* \* \*$/m.test(marked));
   assert.doesNotMatch(marked, /^\* \* \* [*†]$/m);
   assert.equal(unmarkChantLines('* * *\nthe kíng of glóry! *'), '* * *\nthe kíng of glóry!');
+});
+
+test('a line that goes on with its sentence has no capital, a proper name and a quotation keep theirs', () => {
+  assert.match(getPsalmText(8, 'grail')!.rawText, /his féet,\s+áll of them, shéep/);
+  assert.match(getPsalmText(105, 'grail')!.rawText, /to anóther,\s+he allówed/);
+  assert.match(getPsalmText(105, 'grail')!.rawText, /ahéad of them,\s+Jóseph/);
+  for (const key of listAllKeys()) assert.doesNotMatch(getEntryByKey(key)!.rawText, /,\n+(?:And|Ánd|To|So|Só|Or|He|Yóu|Áll)\s/, key);
 });

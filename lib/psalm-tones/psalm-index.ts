@@ -289,6 +289,12 @@ const TEXT_MISPRINTS: [RegExp, string][] = [
   [/\bgíve them their ré "A,/g, 'gíve them their récompense,'],
 ];
 
+/**
+ * A capital in the middle of a sentence, left where the translation began a verse («you put all things under his feet, /
+ * All of them, sheep and oxen»): a line after a comma, or after no stop, goes on in small letters.
+ */
+const MID_SENTENCE_CAPITAL = /(?<=[\p{Ll},][ \t*†]*\n\s*(?:\d+\p{Ll}?[ \t]+)?)(?:[AÁ](?:nd|ll)|T[oóhH](?:[aáeé][tn])?|S[oó]|[OÓ]r|H[eé]|S[aá]ying|Y[oó]u)(?=\s)/gu;
+
 function loadDir(dir: string, source: PsalmCollection, index: PsalmIndex): void {
   if (!fs.existsSync(dir)) return;
   const files = fs.readdirSync(dir);
@@ -300,7 +306,8 @@ function loadDir(dir: string, source: PsalmCollection, index: PsalmIndex): void 
     try {
       const stat = fs.statSync(fullPath);
       if (!stat.isFile()) continue;
-      const rawText = TEXT_MISPRINTS.reduce((text, [wrong, right]) => text.replace(wrong, right), fs.readFileSync(fullPath, 'utf8'));
+      const rawText = TEXT_MISPRINTS.reduce((text, [wrong, right]) => text.replace(wrong, right), fs.readFileSync(fullPath, 'utf8'))
+        .replace(MID_SENTENCE_CAPITAL, (word) => word.toLowerCase());
       const key = normaliseKey(file);
       const { heading, verses, doxology } = parsePsalmFile(rawText);
 
