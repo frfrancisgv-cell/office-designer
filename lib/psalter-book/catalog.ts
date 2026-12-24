@@ -408,6 +408,9 @@ function repairOfficeBoundaries(sections: BookSection[], pages: RawLiturgiaPage[
           || (/\p{Lu}{3}/u.test(text) && text === text.toUpperCase() && !/^(HYMNUS|PSALMODIA|LECTIO|RESPONSORIUM|PRECES|ORATIO|CANTICA|EVANGELIA)\b/.test(text));
         // A month's name heads the month, not its first day: it stays where it is.
         const month = (text: string) => /^(IANUARIUS|FEBRUARIUS|MARTIUS|APRILIS|MAIUS|IUNIUS|IULIUS|AUGUSTUS|SEPTEMBER|OCTOBER|NOVEMBER|DECEMBER)$/.test(text);
+        // «TEMPUS PASCHALE / I. USQUE AD ASCENSIONEM DOMINI / Ad Vesperas / HYMNUS», bookmarked «Hymnus»: the Hour over
+        // the hymn, and the season's title over the Hour, begin its section (they closed Easter Sunday's last responsory).
+        if (at > 0 && /^HYMNUS\b/.test(heading.text.trim()) && /^Ad (?:I{1,2} )?Vesperas$/.test(candidate.lines[at - 1].text.trim())) at--;
         while (at > 0 && titleLine(candidate.lines[at - 1].text.trim()) && !month(candidate.lines[at - 1].text.trim())) at--;
         heading = candidate.lines[at];
       }
