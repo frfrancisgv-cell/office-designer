@@ -8,6 +8,7 @@
  * eight. Notes, bars, line breaks and the Amen are left as they are.
  */
 import { englishPhoneticSyllabify } from '../psalm-tones/english-phonetic';
+import { SCORE_LABELS } from './score-labels';
 import divisions from '../../data/english-word-divisions.json' with { type: 'json' };
 
 interface Token { text: string; notes: string }
@@ -19,8 +20,6 @@ const plain = (text: string) => text.replace(/<c>.*?<\/c>/g, '').replace(/<[^>]+
 /** «2. Be» or «<c>2.</c> Be», or «[alt:Pro papa:] <c>4.</c> Tu»: the number that opens a stanza, and whom it is for. */
 const NUMBER = /^\s*((?:\[alt:[^\]]*\]\s*)?(?:<c>\s*)?\d+\.?\s*(?:<\/c>)?\.?(?:\s*<c><i>[^<]*<\/i><\/c>)?)\s*/;
 /** The rubric after a number, said in English over an English stanza. */
-const RUBRICS: Record<string, string> = { 'Pro uno defuncto:': 'For a man:', 'Pro una defuncta:': 'For a woman:', 'Pro pluribus:': 'For several:',
-  'Pro papa:': 'For a pope:', 'Pro epíscopo:': 'For a bishop:', 'Pro episcopo:': 'For a bishop:', 'Pro presbytero:': 'For a priest:' };
 
 function read(gabc: string): { head: string; tokens: Token[]; tail: string; stanzas: Phrase[][]; amen: Phrase | null } {
   const at = gabc.indexOf('%%');
@@ -140,8 +139,8 @@ export function underlayHymn(gabc: string, stanzas: string[][], everyStanza = tr
     .replace(/\)(\([,;:]+\d?\))(?=\s|$)/g, ') $1');
   const texts = new Map<number, string>();
   notated.forEach((phrases, s) => {
-    const number = tokens[phrases[0][0]].text.match(NUMBER)?.[1].replace(/<i>([^<]*)<\/i>/, (_, r) => `<i>${RUBRICS[r.trim()] ?? r}</i>`)
-      .replace(/\[alt:([^\]]*)\]/, (_, r) => `[alt:${RUBRICS[r.trim()] ?? r}]`);
+    const number = tokens[phrases[0][0]].text.match(NUMBER)?.[1].replace(/<i>([^<]*)<\/i>/, (_, r) => `<i>${SCORE_LABELS[r.trim()] ?? r}</i>`)
+      .replace(/\[alt:([^\]]*)\]/, (_, r) => `[alt:${SCORE_LABELS[r.trim()] ?? r}]`);
     for (const [k, v] of sing(stanzas[s], phrases, number)) texts.set(k, v);
   });
   if (!(everyStanza && notated.length === 1 && stanzas.length > 1)) return `${head}\n${write(0, tokens.length, texts).trimStart()}${tail}`;
