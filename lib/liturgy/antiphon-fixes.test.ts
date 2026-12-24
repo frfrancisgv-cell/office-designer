@@ -71,3 +71,11 @@ test('a psalm line has the same points in every copy', () => {
   assert.equal(fixPsalmLines('Dómine, exáudi vocem meam.'), 'Dómine, exáudi vocem meam.');
   assert.equal(fixPsalmLines('orbis terrárum et qui hábitant in eo'), 'orbis terrárum et qui hábitant in eo');
 });
+
+test('a sung misprint is mended under its notes: «quidem méndicus», «accépit», «sicut grano»', () => {
+  const lazarus = 'et erat quidem méndicus, nómine Lázarus';
+  assert.equal(fixAntiphonText(lazarus), 'et erat quidam mendícus, nómine Lázarus');
+  assert.equal(fixAntiphonScore('qui(g)dem(h) mén(ixih~)di(gh)cus,(hd)', lazarus), 'qui(g)dam(h) men(ixih~)dí(gh)cus,(hd)');
+  assert.equal(fixAntiphonScore('ne(dc)mo(g) ac(hi)cé(i)pit;(i)', 'nemo accépit; qui autem'), 'ne(dc)mo(g) ác(hi)ci(i)pit;(i)');
+  assert.equal(fixAntiphonScore('gra(gh)no(hvGF) si(ixghg)', 'sicut grano sinápis'), 'gra(gh)num(hvGF) si(ixghg)');
+});
