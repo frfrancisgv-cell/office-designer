@@ -334,11 +334,13 @@ function getIndex(): PsalmIndex {
 // ─── Public API ───────────────────────────────────────────────────────────────
 
 /** Parse "10-19", "10–19", "10", or "1-3,9-12" into inclusive bounds. */
-type VerseRange = { start: number, end: number, startHalf?: 'a' | 'b', endHalf?: 'a' | 'b' };
+type VerseRange = { start: number, end: number, startHalf?: 'a' | 'b', endHalf?: 'a' | 'b', lastLine?: boolean };
 
-/** «1-13a», «13b-21»: a range may begin or end at half a verse. */
+/** «1-13a», «13b-21»: a range may begin or end at half a verse; «3c» is a verse's last line alone (Ps 35). */
 function parseVerseSelection(versesRange: string): VerseRange[] | null {
   const ranges = versesRange.trim().split(/\s*[,;]\s*/).map(part => {
+    const third = part.match(/^(\d+)c$/);
+    if (third) return { start: Number(third[1]), end: Number(third[1]), lastLine: true };
     const match = part.match(/^(\d+)([ab])?\s*(?:[-–]\s*(\d+)([ab])?)?$/);
     if (!match) return null;
     const start = parseInt(match[1], 10);
@@ -381,6 +383,11 @@ function applyVersesRange(entry: PsalmEntry, versesRange?: string): PsalmEntry |
     ranges.some(range => inRange(range, entry.verses, i)),
   );
   if (!filtered.length) return null;
+  // The last line alone goes on from the verse before it, in one strophe with it.
+  for (const range of ranges) {
+    const at = range.lastLine ? filtered.findIndex((v) => v.num === range.start) : -1;
+    if (at >= 0) filtered[at] = { ...filtered[at], text: filtered[at].text.trim().split('\n').pop()!, strophe: filtered[at - 1]?.strophe ?? filtered[at].strophe };
+  }
 
   return { ...entry, verses: filtered, rawText: render(filtered, entry.doxology) };
 }
