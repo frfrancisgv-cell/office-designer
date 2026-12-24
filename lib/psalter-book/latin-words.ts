@@ -202,6 +202,10 @@ export function partRunTogetherWords(text: string): string {
 function isSourcePageRef(text: string, offset: number): boolean {
   const before = text.slice(Math.max(0, offset - 24), offset);
   if (/\b[1-3]?\s?[A-Z][a-z]{0,5}\.?\s\d{1,3}\s*$/.test(before)) return false;
+  // A page of the book a reading's source cites, the whole text being that citation
+  // («(Discorsi e Radiomessaggi, 11 mart. 1942: 3, 385-390)», «(Acta Sanctorum, Iunii, 5, 878)»).
+  if (/^\s*\((?!p\.|ut\b|vel\b|vide\b|cf\.\s+p)[^()]*$/i.test(text.slice(0, offset))
+    && !/\b(?:infra|supra|Communi|Common|Ordinari\w*|Appendi\w*|above|below)\b/i.test(text.slice(0, offset))) return false;
   // A patristic source's volume and column («PG 36, 514-523», «CCL 140, 129», «Opera omnia 5, 228»).
   if (/\b(PG|PL|PLS|PO|PS|CCL|CSEL|SCh|Funk|AAS|B\.A\.C\.|omnia|Scriptores)\s+\d{1,3}(?:\/\d)?\s*$/.test(before)) return false;
   // A year after a date («13 maii, 1917», «Mortuus est die 28 decembris, 1622»),
