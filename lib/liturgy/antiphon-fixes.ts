@@ -106,3 +106,27 @@ const RESPONSORY_POINTS: [RegExp, string][] = [
 export function fixResponsoryPoints(text: string): string {
   return RESPONSORY_POINTS.reduce((t, [wrong, right]) => t.replace(wrong, right), text);
 }
+
+/** Collects one Hour prints with other points than another of the same day, Common or week: as the Missal has them. */
+const COLLECT_POINTS: [string, string][] = [
+  ['Unigéniti tui mystérium, nostræ vota', 'Unigéniti tui mystérium nostræ vota'],
+  ['consolántem præséntiam, sustinémus', 'consolántem præséntiam sustinémus'],
+  ['nostri conféssio, indulgéntiam', 'nostri conféssio indulgéntiam'],
+  ['in illa caritáte qua Fílius', 'in illa caritáte, qua Fílius'],
+  ['da cunctis, qui christiána', 'da cunctis qui christiána'],
+  ['qui nos in pace custódiant, et benedíctio', 'qui nos in pace custódiant; et benedíctio'],
+  ['cuius urgénte caritáte, beátæ', 'cuius urgénte caritáte beátæ'],
+  ['súpplices exorámus, ut sicut Unigénitus', 'súpplices exorámus, ut, sicut Unigénitus'],
+  ['te díligat, te sequátur et ad', 'te díligat, te sequátur, et ad'],
+  ['glóriam recoléntibus, ut quæ abs te', 'glóriam recoléntibus, ut, quæ abs te'],
+  ['sibi commíssis custódi, et dírige', 'sibi commíssis custódi et dírige'],
+  ['vincit mundum, insígnem sanctis', 'vincit mundum, insígnem, sanctis'],
+  ['ad meliórem vitam Sanctórum tuórum', 'ad meliórem vitam sanctórum tuórum'],
+  ['quátenus beáti N. cuius', 'quátenus beáti N., cuius'],
+  ['beátæ N. exémplo caritátis', 'beátæ N. exémplo, caritátis'],
+  ['sǽculo transiérunt beáta María', 'sǽculo transiérunt, beáta María'],
+];
+
+export function fixCollectPoints(text: string): string {
+  return COLLECT_POINTS.reduce((t, [wrong, right]) => t.replace(wrong, right), text);
+}
