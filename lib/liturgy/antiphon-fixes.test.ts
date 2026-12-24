@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { fixAntiphonScore, fixAntiphonText, fixVerseStops, fixTeDeumScore, closeUpStops } from './antiphon-fixes';
+import { fixAntiphonScore, fixAntiphonText, fixCollectPoints, fixResponsoryPoints, fixVerseStops, fixTeDeumScore, closeUpStops } from './antiphon-fixes';
 
 test('an antiphon misprinted in its score is mended in the score and in the text', () => {
   const text = 'Sitívit in me ánima mea, Deus meus.';
@@ -39,4 +39,18 @@ test("the Te Deum's score has no English among its words, and its vocatives thei
   assert.equal(fixTeDeumScore('rus.(e.) (::)\nAll kneel while this verse is sung. \nTe(gj) er(j)go(j)'), 'rus.(e.) (::)\nTe(gj) er(j)go(j)');
   assert.equal(fixTeDeumScore('In(c) te(df) Dó(fe)mi(d)ne(f) spe(gh)'), 'In(c) te,(df) Dó(fe)mi(d)ne,(f) spe(gh)');
   assert.equal(closeUpStops('mus :(ih..) (;) te(h) (:)'), 'mus:(ih..) (;) te(h) (:)');
+});
+
+test('a short responsory has the same points on every day', () => {
+  const advent = '℟. Veni ad liberándum nos, * Dómine, Deus virtútum. Veni.\n℣. Osténde fáciem tuam, et salvi érimus. * Dómine, Deus virtútum. Glória Patri. Veni.';
+  assert.equal(fixResponsoryPoints(advent.replaceAll('Dómine, Deus', 'Dómine Deus')), advent);
+  assert.equal(fixResponsoryPoints(advent.replace('tuam, et salvi érimus. * Dómine, Deus', 'tuam et salvi érimus, * Dómine Deus,')), advent);
+  assert.equal(fixResponsoryPoints(advent), advent);
+  assert.equal(fixResponsoryPoints('℣. In ómnibus pópulis mirabília eius. * Glóriam. Dómini.'), '℣. In ómnibus pópulis mirabília eius. * Glóriam Dómini.');
+  assert.equal(fixResponsoryPoints('* In sánguine tuo. Redemísti\n℣. Ex'), '* In sánguine tuo. Redemísti.\n℣. Ex');
+});
+
+test('a collect has the same points at every Hour that prints it', () => {
+  assert.equal(fixCollectPoints('hábitent in ea, qui nos in pace custódiant, et benedíctio tua'), 'hábitent in ea, qui nos in pace custódiant; et benedíctio tua');
+  assert.equal(fixCollectPoints('ut, sicut Unigénitus'), 'ut, sicut Unigénitus');
 });

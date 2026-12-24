@@ -109,14 +109,35 @@ export function withAmen(gabc: string, textLa: string): string {
   return `${gabc.trimEnd()}\nA(${last}${step(1)}${last})men.(${step(-1)}${last}..) (::)`;
 }
 
+/**
+ * Verses of the Hours' hymns pointed one way in one volume and another in the next («Splendor patérnæ, glóriæ»,
+ * «Nunc, Sancte, nobis Spíritus»), or in the tones' appendix: as the Ordinary prints them, everywhere, in the
+ * text and in the score, where each syllable has its notes in brackets.
+ */
+const VERSE_POINTS = [
+  'Splendor patérnæ', 'Nunc, Sancte, nobis, Spíritus,', 'Christe, qui splendor et dies,', 'tenébras détegis,', 'beátis prǽdicans.',
+  'Te lucis ante términum', 'rerum creátor, póscimus,', 'ígnibus merídiem,', 'succéssibus detérminans,', 'trinæ virtútis glóriam,',
+  'veræ salútis glória,', 'beáti Agni hóstia,', 'tenébricat merídies;',
+].map((verse): [RegExp, string[]] => {
+  const words = verse.split(' ');
+  const notes = '(?:\\([^()]*\\))*';
+  const letters = (w: string) => [...w.replace(/[,;.]/, '')].map(c => (c === 'ǽ' ? "(?:ǽ|'æ)" : c)).join(notes);
+  return [new RegExp(`(?<!\\p{L})${words.map(w => `(${letters(w)})([,;.]?)(${notes})`).join('(\\s+)')}(?!\\p{L})`, 'giu'), words.map(w => /[,;.]$/.exec(w)?.[0] ?? '')];
+});
+
+export function fixVersePoints(text: string): string {
+  return VERSE_POINTS.reduce((t, [verse, points]) => t.replace(verse, (...m) =>
+    points.map((point, i) => `${m[4 * i + 1]}${point}${m[4 * i + 3]}${i < points.length - 1 ? m[4 * i + 4] : ''}`).join('')), text);
+}
+
 export function fixHymnText(text: string): string {
-  return FIXES.reduce((t, [wrong, right]) => t.replace(wrong, right), text).replace(/(?<=\p{L})[ \u00a0\u202f]+(?=[:;!?])/gu, '');
+  return fixVersePoints(FIXES.reduce((t, [wrong, right]) => t.replace(wrong, right), text)).replace(/(?<=\p{L})[ \u00a0\u202f]+(?=[:;!?])/gu, '');
 }
 
 /** The same misprints in the score; a score is mended only where its text has the fault. */
 export function fixHymnScore(gabc: string, textLa: string): string {
   const mended = FIXES.reduce((g, [wrong, , score, right]) => (score && textLa.includes(wrong) ? g.replace(score, right!) : g), fixHymnBars(gabc, textLa));
-  return italicElisions(mended.replace(/ ~;\(;\)/g, ' (;)'));
+  return italicElisions(fixVersePoints(mended).replace(/ ~;\(;\)/g, ' (;)'));
 }
 
 /**
