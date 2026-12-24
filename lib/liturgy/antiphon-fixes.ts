@@ -87,6 +87,8 @@ export function closeUpStops(gabc: string): string {
  * source keeps between two books, or that change the sense, are left.
  */
 const RESPONSORY_POINTS: [RegExp, string][] = [
+  // «Ave», as after the Gloria and in the other volumes.
+  [/(\* Dóminus tecum\. Ave),? María\./g, '$1.'],
   [/\bDómine Deus,? virtútum/g, 'Dómine, Deus virtútum'],
   [/(Osténde fáciem tuam),? et salvi érimus[.,] \*/g, '$1, et salvi érimus. *'],
   [/(Qui ventúrus es in mundum), \*/g, '$1. *'],
