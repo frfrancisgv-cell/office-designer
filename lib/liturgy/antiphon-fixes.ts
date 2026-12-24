@@ -87,6 +87,11 @@ export function closeUpStops(gabc: string): string {
  * source keeps between two books, or that change the sense, are left.
  */
 const RESPONSORY_POINTS: [RegExp, string][] = [
+  // The response's first words alone after the Gloria, as every other responsory has them.
+  [/(Glória Patri\. Redemísti) nos, Dómine, in sánguine tuo\./g, '$1.'],
+  [/(Glória Patri\. Tibi) laus\./g, '$1.'],
+  [/\s(Glória Patri\. Adorábunt) eum omnes reges terræ\./g, ' $1.'],
+  [/(Glória Patri\. Elégit) eam Dóminus et præelégit eam, allelúia, allelúia\./g, '$1.'],
   [/(Benedícam Dóminum)\. \* (?=In omni)/g, '$1 * '],
   // «Ave», as after the Gloria and in the other volumes.
   [/(\* Dóminus tecum\. Ave),? María\./g, '$1.'],
