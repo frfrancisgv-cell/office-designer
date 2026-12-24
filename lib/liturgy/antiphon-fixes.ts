@@ -25,3 +25,24 @@ export function fixAntiphonText(text: string): string {
 export function fixAntiphonScore(gabc: string, textLa: string): string {
   return FIXES.reduce((g, [wrong, , score, right]) => (textLa.includes(wrong) ? g.replace(score, right) : g), gabc);
 }
+
+/**
+ * Verses of the psalms and canticles that one copy in the source prints without
+ * their last stop, where its other copies have it (Ps 86, 5; 116, 16; 118, 5;
+ * 122, 5; Eph 1, 8). A line may carry the pointing's tags.
+ */
+const VERSE_STOPS: [end: RegExp, stop: string][] = [
+  [/ómnibus invocántibus te$/, '.'],
+  [/ego servus tuus et fílius ancíllæ tuæ$/, '.'],
+  [/edúcens in latitúdinem Dóminus$/, '.'],
+  [/^sedes domus David$/, '.'],
+  [/^in omni sapiéntia et prudéntia$/, ','],
+];
+
+export function fixVerseStops(text: string): string {
+  return text.split('\n').map((line) => {
+    const plain = line.replace(/<[^>]*>/g, '').trim();
+    const stop = VERSE_STOPS.find(([end]) => end.test(plain))?.[1];
+    return stop ? line.trimEnd() + stop : line;
+  }).join('\n');
+}
