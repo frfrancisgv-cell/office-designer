@@ -14,6 +14,13 @@ const FIXES: [text: string, right: string, score: RegExp, scoreRight: string][] 
   ['mittam vobis a Patre, Spíritus veritátis', 'mittam vobis a Patre, Spíritum veritátis', /ri\(dc\)tus\(dewf\) ve\(f\)ri/, 'ri(dc)tum(dewf) ve(f)ri'],
   ['numquid iráscitur per síngulos dies.', 'numquid iráscitur per síngulos dies?', /los\(h\) di\(g\)es\./, 'los(h) di(g)es?'],
   ['Salvos nos fac Dómine cóngrega', 'Salvos nos fac, Dómine, cóngrega', /fac\(ef\) Dó\(g\)mi\(fe\)ne\(d\)/, 'fac,(ef) Dó(g)mi(fe)ne,(d)'],
+  // The comma of the vocative, which the source has wherever else it prints the words («Cor mundum crea in me, Deus»).
+  ['Cor mundum crea in me Deus', 'Cor mundum crea in me, Deus', /in\(gh>\) me\(f\) De/, 'in(gh>) me,(f) De'],
+  ['Meménto Dómine, et osténde', 'Meménto, Dómine, et osténde', /mén\(f\)to\(hg\) Dó/, 'mén(f)to,(hg) Dó'],
+  ['invocábimus nomen tuum Dómine', 'invocábimus nomen tuum, Dómine', /tu\(i\)um\(g\) Dó/, 'tu(i)um,(g) Dó'],
+  ['Tu Dómine universórum', 'Tu, Dómine universórum', /Tu\(e\) Dó/, 'Tu,(e) Dó'],
+  // Here the text has its commas and the score alone lacks them.
+  ['Beáti, qui hábitant in domo tua, Dómine', 'Beáti, qui hábitant in domo tua, Dómine', /ti\(f\) qui\(ed\)([^]*?) tu\(g\)a\(fe\) Dó/, 'ti,(f) qui(ed)$1 tu(g)a,(fe) Dó'],
   ['nomen eus vinum', 'nomen eius: vinum', /e\(ji~\)us\(h\) \(;\) vi/, 'e(ji~)ius:(h) (;) vi'],
 ];
 
