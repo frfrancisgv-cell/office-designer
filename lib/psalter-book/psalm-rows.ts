@@ -146,6 +146,45 @@ const ANSWERS: [en: RegExp, la: RegExp][] = [
 const strophesText = (lines: VerseLine[]) => lines
   .map((l, i) => (i > 0 && l.strophe !== lines[i - 1].strophe ? `\n${l.text}` : l.text)).join('\n');
 
+/** Verses of a row that stand level in both languages, and whether the strophe goes on in the next. */
+export interface LevelVerses { en: string; la: string; enGoesOn: boolean; laGoesOn: boolean }
+
+/**
+ * A row that parts at a page's foot parts after the same verse in both columns: its pieces, cut where both languages
+ * end a sung verse and begin the same numbered one (Psalm 124: the English sings «let Israel say» as a verse, which
+ * is a flex in the Latin), and between those, verse by verse where both sing as many.
+ */
+function levelVerses(en: VerseLine[], la: VerseLine[]): LevelVerses[] {
+  const ends = (line: VerseLine) => !/[*†]\s*$/.test(line.text.replace(/<[^>]*>/g, ''));
+  const sung = (lines: VerseLine[], from: number, to: number) => lines.slice(from, to).flatMap((l, k) => (ends(l) || from + k + 1 === to ? [from + k + 1] : []));
+  const cuts: [number, number][] = [[0, 0]];
+  en.forEach((line, i) => {
+    if (i === 0 || line.num === null || line.num === en[i - 1].num || !ends(en[i - 1])) return;
+    const j = la.findIndex((x) => x.num === line.num);
+    const last = cuts[cuts.length - 1];
+    if (j > last[1] && i > last[0] && ends(la[j - 1])) cuts.push([i, j]);
+  });
+  cuts.push([en.length, la.length]);
+  const all = cuts.slice(1).flatMap(([i, j], k): [number, number][] => {
+    const [a, b] = [sung(en, cuts[k][0], i), sung(la, cuts[k][1], j)];
+    return a.length === b.length ? a.map((x, n) => [x, b[n]]) : [[i, j]];
+  });
+  const goesOn = (lines: VerseLine[], at: number) => at < lines.length && lines[at].strophe === lines[at - 1].strophe;
+  return all.map(([i, j], k) => {
+    const [i0, j0] = k ? all[k - 1] : [0, 0];
+    return { en: strophesText(en.slice(i0, i)), la: strophesText(la.slice(j0, j)), enGoesOn: goesOn(en, i), laGoesOn: goesOn(la, j) };
+  });
+}
+
+/** The same of one strophe beside another, where the rows are the strophes themselves. */
+export function levelVersesByStrophe(en: string, la: string, enNums?: (number | null)[], laNums?: (number | null)[]): LevelVerses[][] {
+  const read = (t: string, nums?: (number | null)[]) => linesWithVerses(t, nums ?? []) ?? linesWithVerses(t, t.replace(/<br\s*\/?>/gi, '\n').split('\n').filter((l) => l.trim()).map(() => null));
+  const [e, l] = [read(en, enNums)!, read(la, laNums)!];
+  const strophes = (lines: VerseLine[]) => [...Array((lines[lines.length - 1]?.strophe ?? -1) + 1).keys()].map((n) => lines.filter((x) => x.strophe === n));
+  const [a, b] = [strophes(e.lines), strophes(l.lines)];
+  return a.length === b.length ? a.map((lines, k) => levelVerses(lines, b[k])) : [];
+}
+
 /**
  * The psalm cut into rows set side by side, verse for verse: each Latin strophe
  * begins level with the English line that begins the same verse. The Revised
@@ -156,7 +195,7 @@ const strophesText = (lines: VerseLine[]) => lines
  */
 export function rowsByVerse(
   en: string, la: string, enNums: (number | null)[], laNums: (number | null)[],
-): { rows: [string, string][]; doxologyEn?: string; doxologyLa?: string } | null {
+): { rows: [string, string][]; level: LevelVerses[][]; doxologyEn?: string; doxologyLa?: string } | null {
   const e = linesWithVerses(en, enNums);
   const l = linesWithVerses(la, laNums);
   if (!e || !l) return null;
@@ -179,14 +218,15 @@ export function rowsByVerse(
     if (j0 < 0) return [];
     let end = j0 + 1;
     while (end < other.lines.length && (other.lines[end].num === null || other.lines[end].num === line.num)) end += 1;
-    // A line past the other's verse (Ps 46's refrain, set inside v. 4 by the
-    // English) starts the row after that verse.
-    let j = Math.min(j0 + i - firstOfVerse(side, i), end);
+    let j = j0 + i - firstOfVerse(side, i);
     const answer = swap ? undefined : ANSWERS.find(([first]) => first.test(plainPsalmLine(line.text).replace(/^\d+\s*/, '')))?.[1];
     if (answer) {
       const at = other.lines.findIndex((x, k) => Math.abs(k - j) <= 4 && answer.test(plainPsalmLine(x.text).replace(/^\d+\s*/, '')));
       if (at > 0) j = at;
     }
+    // A strophe past the other's verse starts no row: Ps 46's refrain, which only the English has after v. 4, ends
+    // the row above (it stood beside «Flúminis rivi», the next verse, and set «The waters of a river» a strophe late).
+    if (j >= end && !answer) return [];
     // Ps 22, 30c: the English says «Ánima autem mea illi vivet» in the line it numbers 31.
     if (j > 0 && /^anima autem mea illi vivet/i.test(plainPsalmLine(other.lines[j - 1].text))) j -= 1;
     return j > 0 && j < other.lines.length ? [(swap ? [j, i] : [i, j]) as [number, number]] : [];
@@ -200,10 +240,12 @@ export function rowsByVerse(
   if (cuts.length < 2) return null;
   cuts.push([e.lines.length, l.lines.length]);
   const rows: [string, string][] = [];
+  const level: LevelVerses[][] = [];
   for (let k = 0; k + 1 < cuts.length; k++) {
     rows.push([strophesText(e.lines.slice(cuts[k][0], cuts[k + 1][0])), strophesText(l.lines.slice(cuts[k][1], cuts[k + 1][1]))]);
+    level.push(levelVerses(e.lines.slice(cuts[k][0], cuts[k + 1][0]), l.lines.slice(cuts[k][1], cuts[k + 1][1])));
   }
-  return { rows, doxologyEn: e.doxology, doxologyLa: l.doxology };
+  return { rows, level, doxologyEn: e.doxology, doxologyLa: l.doxology };
 }
 
 /**
