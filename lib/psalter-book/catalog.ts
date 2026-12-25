@@ -67,12 +67,30 @@ const SOURCE_LINE_MISPRINTS: Record<string, string> = {
   '4:1197:De Communi B. Mariæ Virginis,1414, præter sequentia:': 'De Communi B. Mariæ Virginis, 1440, præter sequentia:',
   // Verse numbers misprinted in one volume or two, right in the others. The English follows them:
   // «114» for 104 set Psalm 119's v. 114 for its v. 104, and «1» for 2 lost the opening of Psalm 69.
+  // Stars and commas of the canticles and of Psalm 126 that one printing lost or added.
+  '3:833:iustæ et veræ viæ tuæ,': 'iustæ et veræ viæ tuæ, *',
+  '3:1027:sicut in holocáusto aríetum et taurórum': 'sicut in holocáusto aríetum et taurórum *',
+  '3:1027:et sicut in mílibus agnórum pínguium': 'et sicut in mílibus agnórum pínguium;',
+  '4:1334:Salus et glória et virtus Deo nostro,': 'Salus et glória et virtus Deo nostro, *',
+  '3:1500:« Magnificávit Dóminus fácere cum eis ». *': '« Magnificávit Dóminus fácere cum eis ».',
   '1:743:41#2': '45',
   '3:900:114': '104',
   '4:850:114': '104',
   '3:947:1': '2',
   '4:897:1': '2',
 };
+
+/**
+ * Psalm 118, 15-16. Most printings have «Vox iubilatiónis et salútis / in tabernáculis iustórum: * / «Déxtera Dómini fecit
+ * virtútem! † / Déxtera Dómini exaltáta est * / …»: a flex after the mediant, which no tone can sing. Four have it right,
+ * and the English with them: the verse's star is after «salútis», and the right hand's three lines are a verse to themselves.
+ */
+const PSALM_118_MARKS: [RegExp, string][] = [
+  [/^Vox iubilatiónis et salútis$/, 'Vox iubilatiónis et salútis *'],
+  [/^in tabernáculis iustórum: \*$/, 'in tabernáculis iustórum:'],
+  [/^(« ?Déxtera Dómini fecit virtútem!)$/, '$1 †'],
+  [/^Déxtera Dómini exaltáta est;?(?: \*)?$/, 'Déxtera Dómini exaltáta est; *'],
+];
 
 export function getAllLiturgiaPages(): RawLiturgiaPage[] {
   if (cachedPages) return cachedPages;
@@ -98,6 +116,7 @@ export function getAllLiturgiaPages(): RawLiturgiaPage[] {
         printed.set(ln.text, nth);
         const fix = SOURCE_LINE_MISPRINTS[`${parsed.tome}:${parsed.page}:${ln.text}${nth > 1 ? `#${nth}` : ''}`];
         if (fix) ln.text = fix;
+        for (const [wrong, right] of PSALM_118_MARKS) ln.text = ln.text.replace(wrong, right);
       }
       pages.push(parsed);
       byPdf.set(parsed.pdf, parsed);
