@@ -79,3 +79,8 @@ test('a sung misprint is mended under its notes: «quidem méndicus», «accépi
   assert.equal(fixAntiphonScore('ne(dc)mo(g) ac(hi)cé(i)pit;(i)', 'nemo accépit; qui autem'), 'ne(dc)mo(g) ác(hi)ci(i)pit;(i)');
   assert.equal(fixAntiphonScore('gra(gh)no(hvGF) si(ixghg)', 'sicut grano sinápis'), 'gra(gh)num(hvGF) si(ixghg)');
 });
+
+test('«Omnes natiónes» sings its alleluia, and the ending of its tone', () => {
+  const mended = fixAntiphonScore('su(h)a,(f) (,) allelúia(d)\r\nE(fhfg) u(e) o(e) (::) u() a() e.()', 'Omnes natiónes vénient a longe, portántes múnera sua, allelúia.');
+  assert.equal(mended, 'su(h)a,(f) (,) al(d)le(fhfg)lú(e)ia.(e) (::) E(i) u(i) o(j) u(i) a(h) e.(gf) (::)');
+});
