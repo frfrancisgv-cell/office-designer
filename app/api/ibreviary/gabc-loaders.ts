@@ -337,6 +337,19 @@ export const GREGO_TEXT_FIXES: [string, string, string][] = [
   ['9111', 'I-(ff)ste', 'I(ff)ste'], // Iste Conféssor
   ['16186', 'ni(dc) um(cd)', 'ni(dc)um(cd)'], // Christe, cælórum habitátor
   ['15716', 'fra(g)res(fe)', 'fra(g)tres(fe)'],
+  // Notes mistyped, at which Gregorio stops or which it leaves out (found by engraving every score, 25 December 2026):
+  // a letter doubled, one beside it on the keyboard, or an accent. The same formulas in the other scores say what was meant.
+  ['11426', 'ex(oh)', 'ex(ho)'], ['11556', 'ex(oh)', 'ex(ho)'], // Cantáte Dómino … novum
+  ['14494', 'ri(xd)it', 'ri(cd)it'], // Ductus est Iesus
+  ['10725', 'a(xixi)', 'a(ixi)'], // Illúmina, Dómine
+  ['14437', '(g>Y)', '(g>)'], // Redemptiónem misit Dóminus
+  ['14536', 'o(ui)', 'o(i)'], ['14610', 'o(ui)', 'o(i)'], // the Euouae of Dixi vobis iam and Nisi granum fruménti
+  ['16055', 'rit(gt)', 'rit(g)'], // Vidi portam
+  ['16049', '(gt>)', '(g>)'], ['17983', '(gt>)', '(g>)'], // Zachǽe, festínans descénde
+  ['9415', '(yhi)', '(hi)'], // Roráte cæli
+  ['17858', 'GF3E', 'GFE'], // Recéssit pastor noster
+  ['18025', 'lám(f-)', 'lám(f_)'], ['18025', 'pi(f-)', 'pi(f_)'], ['18025', 'vúl(f-)', 'vúl(f_)'],
+  ['18025', 'lux(f-)', 'lux(f_)'], ['18025', 'ór(f-)', 'ór(f_)'], // Virgo prudéntum
   // Its third stanza counted «languóres» for four syllables, and left the last of the line without a note.
   ['15716', 'lan(f)gu(g)ó(h)res,(ih) pas(g)tor(fgwh) mí(hg)se(g)rens,(;)', 'lan(f)guó(g)res,(h) pas(ih)tor(g) mí(fgwh)se(hg)rens,(g) (;)'],
   // …and that last stanza, for several, sings them in the plural, as the Liturgia Horarum prints it.
@@ -351,6 +364,10 @@ function loadGregoCache(): GregoCache {
   for (const [id, wrong, right] of GREGO_TEXT_FIXES) {
     const entry = cache[id];
     if (entry?.gabc) entry.gabc = entry.gabc.replace(wrong, right);
+  }
+  // An episema typed «\\'» (Mole graváti críminum) and a note typed «í» (Sacris solémniis), which Gregorio does not know.
+  for (const entry of Object.values(cache)) {
+    if (entry?.gabc) entry.gabc = entry.gabc.replace(/\\'/g, "'").replace(/\(í\)/g, '(i)');
   }
   // A word broken before its last syllable, an empty note after the break («gemén sque», «Pa tre et»).
   for (const entry of Object.values(cache)) {
