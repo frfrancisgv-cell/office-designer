@@ -170,6 +170,8 @@ const ENGLISH_NOTES: [RegExp, string][] = [
   [/\b(\d+) nov\. (\d{4})/g, '$1 November $2'], [/\b(\d+) sept\. (\d{4})/g, '$1 September $2'],
   [/\b(\d+) iunii (\d{4})/g, '$1 June $2'], [/\b(\d+) martii (\d{4})/g, '$1 March $2'],
   [/\binfra\b/g, 'below'], [/\bsupra\b/g, 'above'], [/ et (?=\d|Decr)/g, ' and '], [/\bc\. (?=19)/g, 'chap. '],
+  // «n.» is «no.» in English, as in the text of the Instruction.
+  [/(?<![\p{L}.])nn\.(?=\s?\d)/gu, 'nos.'], [/(?<![\p{L}.])n\.(?=\s?\d)/gu, 'no.'],
   [/\bss\./g, 'ff.'], [/(\d) s\./g, '$1 f.'], [/\bCf\. (?=C|c|S)/g, 'Cf. '], [/; Cf\./g, '; cf.'],
 ];
 /** The books the notes abbreviate otherwise than the readings do. */
