@@ -64,6 +64,8 @@ const SOURCE_LINE_MISPRINTS: Record<string, string> = {
   // and Paul's to the psalms of Our Lady's Common, and the Holy Name of Mary to the Dedication of a Church.
   '2:1366:1719.': '1731.',
   '3:1340:Psalmi et canticum de Communi Apostolorum, 1469.': 'Psalmi et canticum de Communi Apostolorum, 1499.',
+  // The fifteen others of its kind have a semicolon between the two Sundays.
+  '3:1723:63, dominica X, 275.': '63; dominica X, 275.',
   '4:1197:De Communi B. Mariæ Virginis,1414, præter sequentia:': 'De Communi B. Mariæ Virginis, 1440, præter sequentia:',
   // Verse numbers misprinted in one volume or two, right in the others. The English follows them:
   // «114» for 104 set Psalm 119's v. 114 for its v. 104, and «1» for 2 lost the opening of Psalm 69.
@@ -892,7 +894,7 @@ export function getBookCatalog(): BookPart[] {
               partId: 'praenotanda',
               chapterId: 'praenotanda-iglh',
               titleLa: 'Caput II: De sanctificatione diei seu de diversis Horis liturgicis',
-              titleEn: 'Chapter II: Sanctification of the Day — The Different Liturgical Hours',
+              titleEn: 'Chapter II: Sanctification of the Day, or the Various Liturgical Hours',
               tome: 1,
               pdfStart: 40,
               pdfEnd: 53,
@@ -905,7 +907,7 @@ export function getBookCatalog(): BookPart[] {
               partId: 'praenotanda',
               chapterId: 'praenotanda-iglh',
               titleLa: 'Caput III: De diversis elementis Liturgiæ Horarum',
-              titleEn: 'Chapter III: The Different Elements of the Liturgy of the Hours',
+              titleEn: 'Chapter III: The Various Elements of the Liturgy of the Hours',
               tome: 1,
               pdfStart: 54,
               pdfEnd: 77,
@@ -918,7 +920,7 @@ export function getBookCatalog(): BookPart[] {
               partId: 'praenotanda',
               chapterId: 'praenotanda-iglh',
               titleLa: 'Caput IV: De variis celebrationibus in anno',
-              titleEn: 'Chapter IV: Various Celebrations Throughout the Year',
+              titleEn: 'Chapter IV: The Various Celebrations throughout the Year',
               tome: 1,
               pdfStart: 78,
               pdfEnd: 87,
@@ -931,7 +933,7 @@ export function getBookCatalog(): BookPart[] {
               partId: 'praenotanda',
               chapterId: 'praenotanda-iglh',
               titleLa: 'Caput V: De ritibus in celebratione in communi servandis',
-              titleEn: 'Chapter V: Rites to Be Observed in Communal Celebration',
+              titleEn: 'Chapter V: The Rites to Be Observed in Common Celebration',
               tome: 1,
               pdfStart: 88,
               pdfEnd: 94,
