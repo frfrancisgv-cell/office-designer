@@ -4236,6 +4236,25 @@ return /******/ (function(modules) { // webpackBootstrap
 	        y += line.bounds.height + ctxt.staffInterval * 1.5;
 	      } while (currIndex < this.notations.length);
 	
+	      // englishPsalter: a last line of a few syllables or notes is filled, as in the printed book (lib/latex/book-renderer.ts,
+	      // psalter.staff): the lines before it break a little sooner, and are spread to the same margin.
+	      var filled = function (score) {
+	        return score.notations[score.notations.length - 1].bounds.right() / width;
+	      };
+	      if (width > 0 && this.breakSooner === undefined && this.lines.length > 1 && filled(this) < 0.35) {
+	        var count = this.lines.length, best = 0, most = filled(this);
+	        for (var step = 0.03; step < 0.42 && most < 0.36; step += 0.03) {
+	          this.breakSooner = step * width;
+	          this.layoutChantLines(ctxt, width);
+	          if (this.lines.length > count) break;
+	          if (filled(this) > most) { most = filled(this); best = this.breakSooner; }
+	        }
+	        this.breakSooner = best;
+	        this.layoutChantLines(ctxt, width);
+	        this.breakSooner = undefined;
+	        y = this.bounds.height;
+	      }
+	
 	      var lastLine = this.lines[this.lines.length - 1];
 	
 	      this.bounds.x = 0;
@@ -4805,7 +4824,7 @@ return /******/ (function(modules) { // webpackBootstrap
 	          prevWithLyrics = null;
 	
 	      // estimate how much space we have available to us
-	      var rightNotationBoundary = this.staffRight - _Exsurge4.Glyphs.CustosLong.bounds.width * ctxt.glyphScaling - ctxt.intraNeumeSpacing * 4; // possible custos on the line
+	      var rightNotationBoundary = this.staffRight - (this.score.breakSooner || 0) - _Exsurge4.Glyphs.CustosLong.bounds.width * ctxt.glyphScaling - ctxt.intraNeumeSpacing * 4; // possible custos on the line
 	
 	      // iterate through the notations, fittng what we can on this line
 	      var i,
