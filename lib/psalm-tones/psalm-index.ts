@@ -300,6 +300,8 @@ const TEXT_MISPRINTS: [RegExp, string][] = [
   // Is 61, 8: the scan lost the word after its first, stressed syllable. «Récompense» has its stress there
   // («rewárd» has not), and is the word of the NRSV and the New American Bible.
   [/\bgíve them their ré "A,/g, 'gíve them their récompense,'],
+  // A long dash is spaced, as everywhere in the book («for consolers — not one could I find»).
+  [/(?<=[\p{L},;])—/gu, ' —'], [/—(?=\p{L})/gu, '— '],
 ];
 
 /**
