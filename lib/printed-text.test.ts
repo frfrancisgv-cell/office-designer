@@ -16,7 +16,7 @@ test('the people’s response in the intercessions is in italics, and «Vel:» i
   assert.equal(proseHtml(precesText('Let us pray: Come and save us.\n\nLord Jesus,\n— come quickly. Come and save us.')),
     'Let us pray: <i>Come and save us.</i>\n\nLord Jesus,\n— come quickly. <i>Come and save us.</i>');
   assert.equal(proseHtml(precesText('Petámus: Exáudi nos. Vel: Kýrie, eléison.')),
-    'Petámus: <i>Exáudi nos.</i> <i class="red-sign">Vel:</i> <i>Kýrie, eléison.</i>');
+    'Petámus: <i>Exáudi nos.</i> <i class="red-sign">Vel:</i>\u00a0<i>Kýrie, eléison.</i>', '«Vel:» stays on the line of the response it offers');
   assert.equal(precesText('No response here.'), 'No response here.');
 });
 
