@@ -110,23 +110,45 @@ export function supplementSection(saint: SupplementSaint, chapter: BookChapter):
 }
 
 /**
- * Sets each added feast after the last office of the same month dated on or
- * before it, in whichever volume holds that month.
+ * The days on which each volume can be in use, and so the saints it needs: Advent and Christmas
+ * Time (to the Baptism of the Lord), Lent and Easter Time (Ash Wednesday at its earliest to
+ * Pentecost at its latest), Weeks 1-17 of Ordinary Time (before Lent and after Pentecost), and
+ * Weeks 18-34. The volumes read first come first: theirs is the copy a one-volume book prints.
+ */
+const VOLUME_DAYS: [chapterId: string, days: [from: number, to: number][]][] = [
+  ['sanctis-tome-3', [[108, 309], [511, 805]]],
+  ['sanctis-tome-4', [[731, 1202]]],
+  ['sanctis-tome-1', [[1127, 1231], [101, 113]]],
+  ['sanctis-tome-2', [[204, 613]]],
+];
+const volumesOf = ({ month, day }: { month: number; day: number }) => VOLUME_DAYS
+  .filter(([, days]) => days.some(([from, to]) => month * 100 + day >= from && month * 100 + day <= to)).map(([id]) => id);
+
+/** Sets a dated section after the chapter's last office dated on or before it. */
+function insertByDate(chapter: BookChapter, section: BookSection): void {
+  // The first volume runs from November to January.
+  const place = (s: BookSection) => {
+    const date = sectionDate(s);
+    return date && date.month * 100 + date.day + (chapter.id === 'sanctis-tome-1' && date.month < 7 ? 1200 : 0);
+  };
+  const places = chapter.sections.map(place);
+  const last = places.findLastIndex((at) => at !== undefined && at <= place(section)!);
+  const first = places.findIndex((at) => at !== undefined);
+  chapter.sections.splice(last >= 0 ? last + 1 : Math.max(first, 0), 0, section);
+}
+
+/**
+ * Sets each added feast at its date in every volume whose season can meet it, as the volumes
+ * themselves repeat their saints: Saint Katharine Drexel (3 March) falls in Lent one year and
+ * before it another. The copies after the first have the volume in their id.
  */
 export function insertSupplementSaints(chapters: BookChapter[], saints = supplementSaints()): void {
   for (const saint of saints) {
     if (saint.replacesLatinCollectStartingWith || saint.movable === 'monday-after-pentecost') continue;
-    let best: { chapter: BookChapter; index: number } | undefined;
-    let first: { chapter: BookChapter; index: number } | undefined;
-    for (const chapter of chapters) chapter.sections.forEach((section, index) => {
-      const date = sectionDate(section);
-      if (!date || date.month !== saint.month) return;
-      if (!first) first = { chapter, index };
-      if (date.day <= saint.day) best = { chapter, index };
+    volumesOf(saint).flatMap((id) => chapters.find((c) => c.id === id) ?? []).forEach((chapter, copy) => {
+      const section = supplementSection(saint, chapter);
+      insertByDate(chapter, copy ? { ...section, id: `${section.id}${chapter.id.replace('sanctis', '')}` } : section);
     });
-    const at = best ? { chapter: best.chapter, index: best.index + 1 } : first;
-    if (!at) continue;
-    at.chapter.sections.splice(at.index, 0, supplementSection(saint, at.chapter));
   }
 }
 
@@ -146,7 +168,7 @@ export function insertMovableSupplements(chapters: BookChapter[], saints = suppl
 }
 
 export function supplementBlocks(section: BookSection, saints = supplementSaints()): PsalterBlock[] {
-  const saint = saints.find((s) => `${SUPPLEMENT_PREFIX}${s.slug}` === section.id);
+  const saint = saints.find((s) => `${SUPPLEMENT_PREFIX}${s.slug}` === section.id.replace(/-tome-\d$/, ''));
   if (!saint) return [];
   let n = 0;
   const block = (type: PsalterBlock['type'], hourKey: PsalterBlock['hourKey'], textLa: string, textEn: string,
@@ -315,7 +337,7 @@ function calendarMoves(): CalendarMove[] {
 /**
  * Feasts the calendar has moved since the edition (St Jane Frances to 12
  * August; the dioceses of the USA's moves): each office is dated anew, and so
- * filed and printed at its present date.
+ * filed and printed at its present date, in the volume that has that day.
  */
 export function applyCalendarMoves(chapters: BookChapter[], moves = calendarMoves()): void {
   for (const move of moves) for (const chapter of chapters) for (const section of chapter.sections) {
@@ -325,6 +347,17 @@ export function applyCalendarMoves(chapters: BookChapter[], moves = calendarMove
     section.movedFrom = move.from;
     section.titleEn = section.titleEn.replace(
       `${move.from.day} ${MONTHS_EN[move.from.month - 1]}`, `${move.to.day} ${MONTHS_EN[move.to.month - 1]}`);
+  }
+  // Saint Jane Frances's office stood among December's saints under «12 August», and the August volume had none.
+  for (const move of moves) {
+    const [to] = volumesOf(move.to).flatMap((id) => chapters.find((c) => c.id === id) ?? []);
+    if (!to) continue;
+    for (const chapter of chapters) {
+      if (chapter === to || volumesOf(move.to).includes(chapter.id)) continue;
+      const moved = chapter.sections.filter((s) => s.movedFrom === move.from);
+      chapter.sections = chapter.sections.filter((s) => !moved.includes(s));
+      for (const section of moved) insertByDate(to, Object.assign(section, { chapterId: to.id }));
+    }
   }
 }
 

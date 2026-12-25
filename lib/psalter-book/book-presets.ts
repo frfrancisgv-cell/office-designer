@@ -506,7 +506,7 @@ export function buildBookEditionPresets(catalog: BookPart[]): BookEditionPreset[
       category: 'volumes',
       titleEn: 'Vol. II — Lent & Easter',
       titleLa: 'Tomus II: Quadragesimæ & Paschale',
-      description: 'Calendar, Ordinary, Psalter, Lent, Paschal Triduum & Easter, Saints (Feb.–May) & Commons',
+      description: 'Calendar, Ordinary, Psalter, Lent, Paschal Triduum & Easter, Saints (Feb.–June) & Commons',
       bookTitle: 'The Liturgy of the Hours — Volume II',
       bookSubtitle: 'Season of Lent, Sacred Paschal Triduum, and Easter Time',
       sectionIds: [
@@ -550,7 +550,7 @@ export function buildBookEditionPresets(catalog: BookPart[]): BookEditionPreset[
       category: 'volumes',
       titleEn: 'Vol. IV — Ordinary Time XVIII–XXXIV',
       titleLa: 'Tomus IV: Per Annum XVIII–XXXIV',
-      description: 'Calendar, Ordinary, Psalter, Ordinary Time Weeks XVIII–XXXIV, Saints (Aug.–Nov.) & Commons',
+      description: 'Calendar, Ordinary, Psalter, Ordinary Time Weeks XVIII–XXXIV, Saints (Aug.–Dec.) & Commons',
       bookTitle: 'The Liturgy of the Hours — Volume IV',
       bookSubtitle: 'Ordinary Time (Weeks XVIII–XXXIV)',
       sectionIds: [
