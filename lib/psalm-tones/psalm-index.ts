@@ -284,6 +284,11 @@ const TEXT_MISPRINTS: [RegExp, string][] = [
   [/(\bhis náme is exálted\.) 5$/gm, '$1'], // Is 12, 4
   [/\bthe éarth are the Lórds;/g, 'the éarth are the Lórd’s;'], // 1 Sm 2, 8
   [/LÓRDs\b/g, 'lórds'], // Ps 123, 2; 136, 3: men's lords, not the divine name
+  // Col 1, 12-20, sung each Wednesday: two lines hold two half-verses of the Latin each («in quo habémus redemptiónem, *
+  // remissiónem peccatórum»), and verse 19 is numbered a line early; with these its verses are the Latin's.
+  [/^(14 in whóm we have redémption,) (?=the forgíveness of síns)/gm, '$1\n'],
+  [/^(whether thrónes or domínions,) (?=principálities or pówers)/gm, '$1\n'],
+  [/^19 (that hé may have prímacy in áll things\.\s+)(?=For in hím all the fúllness)/gm, '$1' + '19 '],
   // Is 61, 8: the scan lost the word after its first, stressed syllable. «Récompense» has its stress there
   // («rewárd» has not), and is the word of the NRSV and the New American Bible.
   [/\bgíve them their ré "A,/g, 'gíve them their récompense,'],
@@ -291,9 +296,9 @@ const TEXT_MISPRINTS: [RegExp, string][] = [
 
 /**
  * A capital in the middle of a sentence, left where the translation began a verse («you put all things under his feet, /
- * All of them, sheep and oxen»): a line after a comma, or after no stop, goes on in small letters.
+ * All of them, sheep and oxen»): a line after a comma, or after no stop, goes on in small letters; so does «And», «Then», «Who» after a semicolon or colon, and «When» after a semicolon.
  */
-const MID_SENTENCE_CAPITAL = /(?<=[\p{Ll},][ \t*†]*\n\s*(?:\d+\p{Ll}?[ \t]+)?)(?:[AÁ](?:nd|ll)|T[oóhH](?:[aáeé][tn])?|S[oó]|[OÓ]r|H[eé]|S[aá]ying|Y[oó]u)(?=\s)/gu;
+const MID_SENTENCE_CAPITAL = /(?<=[\p{Ll},][ \t*†]*\n\s*(?:\d+\p{Ll}?[ \t]+)?)(?:[AÁ](?:nd|ll)|T[oóhH](?:[aáeé][tn])?|S[oó]|[OÓ]r|H[eé]|S[aá]ying|Y[oó]u)(?=\s)|(?<=[;:][ \t*†]*\n\s*(?:\d+\p{Ll}?[ \t]+)?)(?:[AÁ]nd|Th[eé]n|Wh[oó])(?=\s)|(?<=;[ \t*†]*\n\s*(?:\d+\p{Ll}?[ \t]+)?)Wh[eé]n(?=\s)/gu;
 
 function loadDir(dir: string, source: PsalmCollection, index: PsalmIndex): void {
   if (!fs.existsSync(dir)) return;
