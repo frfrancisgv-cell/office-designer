@@ -65,6 +65,7 @@ const FIXES: [text: string, right: string, score?: RegExp, scoreRight?: string][
   ['In veste " Princeps príncipum Regúmque Rex Altíssimus. "', 'In veste « Princeps príncipum Regúmque Rex Altíssimus ».', /"\s+(Prin\(g\)[\s\S]*?si\(cd\)mus)\. "\(d\.\)/, '« $1 ».(d.)'],
   // A direction to the singers, not part of the hymn.
   ['Sequens conclusio numquam mutátur. ', '', /Sequens conclusio numquam mutátur\. /, ''],
+  ['advénerit\nchristus in fine', 'advénerit\nChristus in fine', /chris(\(f\)tus\(ed\) in)/, 'Chris$1'],
   ['ante térmi-num', 'ante términum', /mi-\(e\)num/, 'mi(e)num'],
   ['de fínibus ~;', 'de fínibus;', /bus\(d\.\) ~;\(;\)/, 'bus;(d.) (;)'],
 ];

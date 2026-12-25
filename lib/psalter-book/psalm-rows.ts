@@ -140,6 +140,7 @@ const ANSWERS: [en: RegExp, la: RegExp][] = [
   [/^Those who see me in the street/i, /^qui videbant me foras/], // Ps 31, 12
   [/^They forgot the great number/i, /^non fuerunt memores/], // Ps 106, 7
   [/^They should arise and declare/i, /^Exsurgent et narrabunt/], // Ps 78, 6
+  [/^All were created through him/i, /^Omnia per ipsum/], // Col 1, 16
 ];
 
 const strophesText = (lines: VerseLine[]) => lines
