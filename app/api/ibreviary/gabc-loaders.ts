@@ -344,6 +344,13 @@ export const GREGO_TEXT_FIXES: [string, string, string][] = [
   ['10725', 'a(xixi)', 'a(ixi)'], // Illúmina, Dómine
   ['14437', '(g>Y)', '(g>)'], // Redemptiónem misit Dóminus
   ['14536', 'o(ui)', 'o(i)'], ['14610', 'o(ui)', 'o(i)'], // the Euouae of Dixi vobis iam and Nisi granum fruménti
+  // Its last direction in English among the Latin, and after the double bar, where its ℣ hung past the staff (Christmas).
+  ['3139', 'e...(f.) (::) as far as() V/.()', 'e...(f.) <i>usque ad</i>() V/.() (::)'],
+  // The Euouae left without its notes, in seven of the edition of Verona: as the other antiphons of the mode and clef sing it.
+  ['14662', 'E() u() o() u() a() e.()', 'E(h) u(h) o(g) u(f) a(gh) e.(g)'],
+  ['14790', 'E() u() o() u() a() e.()', 'E(h) u(h) o(g) u(h) a(f) e.(e)'],
+  ['14900', 'E() u() o() u() a() e.()', 'E(j) u(j) o(i) u(j) a(h) e.(g)'], ['14908', 'E() u() o() u() a() e.()', 'E(j) u(j) o(i) u(j) a(h) e.(g)'], ['14997', 'E() u() o() u() a() e.()', 'E(j) u(j) o(i) u(j) a(h) e.(g)'],
+  ['14765', 'E() u() o() u() a() e.()', 'E(i) u(i) o(j) u(i) a(h) e.(gf)'], ['14941', 'E() u() o() u() a() e.()', 'E(i) u(i) o(j) u(i) a(h) e.(gf)'],
   ['16055', 'rit(gt)', 'rit(g)'], // Vidi portam
   ['16049', '(gt>)', '(g>)'], ['17983', '(gt>)', '(g>)'], // Zachǽe, festínans descénde
   ['9415', '(yhi)', '(hi)'], // Roráte cæli
