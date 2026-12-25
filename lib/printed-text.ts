@@ -3,6 +3,7 @@
  * that mean something in print, TeX's quotation marks, and the red signs.
  */
 import { precesRuns } from '@/lib/psalter-book/intercessions';
+import { runInLabel } from '@/lib/psalter-book/run-in-label';
 
 const KEPT =/^(?:b|strong|i|em|u|sup|sub|span)$/i;
 
@@ -43,6 +44,12 @@ export function proseHtml(text: string): string {
 export const precesText = (text: string): string => precesRuns(text)
   .map(run => (run.response ? `<i>${run.text}</i>` : run.text)).join('')
   .replace(/(?<![\p{L}(\[>])(?:Vel|Or):/gu, '<i class="red-sign">$&</i>');
+
+/** An antiphon with its label run into it («Pro virgine: Veniénte Sponso…»), the label in red italics; `proseHtml` then sets it. */
+export const labelledText = (...of: Parameters<typeof runInLabel>): string | undefined => {
+  const run = runInLabel(...of);
+  return run && `<i class="red-sign">${run.label}</i> ${run.text}`;
+};
 
 /**
  * A pointed line with each word held together: a mark is a box of its own, and

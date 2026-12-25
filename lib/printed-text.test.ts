@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { precesText, proseHtml, safeHtml, verseHtml } from './printed-text';
+import { labelledText, precesText, proseHtml, safeHtml, verseHtml } from './printed-text';
 
 test('only the tags of print come through', () => {
   assert.equal(safeHtml('<b onclick="x()">a</b><script>1</script><img src=x onerror=y> 1 < 2'), '<b>a</b>1 1 &lt; 2');
@@ -18,6 +18,14 @@ test('the people’s response in the intercessions is in italics, and «Vel:» i
   assert.equal(proseHtml(precesText('Petámus: Exáudi nos. Vel: Kýrie, eléison.')),
     'Petámus: <i>Exáudi nos.</i> <i class="red-sign">Vel:</i> <i>Kýrie, eléison.</i>');
   assert.equal(precesText('No response here.'), 'No response here.');
+});
+
+test('a label run into an antiphon is in red, in the language of the directions', () => {
+  const block = { type: 'prose' as const, textLa: 'Pro presbytero: Omnibus ómnia factus sum.', textEn: 'For a priest: I have become all things to all.' };
+  assert.equal(proseHtml(labelledText(block, 'la', true)!), '<i class="red-sign">For a priest:</i> Omnibus ómnia factus sum.');
+  assert.equal(proseHtml(labelledText(block, 'la', false)!), '<i class="red-sign">Pro presbytero:</i> Omnibus ómnia factus sum.');
+  assert.equal(proseHtml(labelledText(block, 'en', false)!), '<i class="red-sign">For a priest:</i> I have become all things to all.');
+  assert.equal(labelledText({ ...block, textLa: 'In illo témpore: Dixit Iesus.' }, 'la', true), undefined);
 });
 
 test('a pointed word is not broken at its marks, nor the star from its word', () => {
