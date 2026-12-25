@@ -2,7 +2,7 @@ import { gabcText } from './gabc-text';
 
 function word(text: string): string {
   return text.normalize('NFD').replace(/\p{M}/gu, '')
-    .replace(/æ/gi, 'ae').replace(/œ/gi, 'oe').replace(/'/g, '').toLowerCase().replace(/j/g, 'i');
+    .replace(/æ/gi, 'ae').replace(/œ/gi, 'oe').replace(/['’]/g, '').toLowerCase().replace(/j/g, 'i');
 }
 
 /** A hymn's first words, by which the book and its choirs name it: «Ad cenam Agni próvidi». */
@@ -42,8 +42,8 @@ function sameWord(a: string, b: string): boolean {
 
 /** Keep every word not covered by the opening score, including the doxology. */
 export function hymnTextAfterScore(text: string, gabc: string): string {
-  const words = [...text.matchAll(/\p{L}[\p{L}\p{M}']*/gu)];
-  const wordsOf = (score: string) => [...gabcText(score).matchAll(/\p{L}[\p{L}\p{M}']*/gu)];
+  const words = [...text.matchAll(/\p{L}[\p{L}\p{M}'’]*/gu)];
+  const wordsOf = (score: string) => [...gabcText(score).matchAll(/\p{L}[\p{L}\p{M}'’]*/gu)];
   let sung = wordsOf(gabc);
   // A rubric over a stanza («For a man:», the Office for the Dead) is not in every text of the hymn.
   // Nor is the Amen after each of the stanzas so marked.
