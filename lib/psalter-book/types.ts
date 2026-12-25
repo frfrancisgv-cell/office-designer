@@ -156,6 +156,8 @@ export interface PsalterBlock {
    * here for a book that cites that score from another page, or sets no chant.
    */
   foldedTextLa?: string;
+  /** An antiphon whose score sings the whole canticle after it: that canticle, which carries the English. */
+  singsCanticle?: Pick<PsalterBlock, 'area' | 'type' | 'hourKey' | 'canticleRef'>;
   repeatAntiphonTextEn?: string;
   citationLa?: string;
   citationEn?: string;
