@@ -129,17 +129,17 @@ function linesWithVerses(content: string, nums: (number | null)[]): { lines: Ver
  * line, and the Latin line that answers it.
  */
 const ANSWERS: [en: RegExp, la: RegExp][] = [
-  [/^He leads down to the depths/, /^deducit usque ad inferos/], // Tb 13, 2
-  [/^Was it not I, the Lord/, /^Numquid non ego Dominus/], // Is 45, 21
-  [/^For Israel.s witness/, /^testimonium Israel/], // Ps 122, 4
-  [/^I hate the deeds of the crooked/, /^facientem praevaricationes|^facientem prævaricationes/], // Ps 101, 3
-  [/^When he was made to suffer/, /^cum pateretur/], // 1 Pt 2, 23
-  [/^Or shed innocent blood/, /^nec sanguinem innocentem/], // Jer 7, 6
-  [/^You who are to remind the Lord/, /^Qui commonetis Dominum/], // Is 62, 6
-  [/^To pour out on them my fury/, /^ut effundam super eas/], // Zep 3, 8
-  [/^Those who see me in the street/, /^qui videbant me foras/], // Ps 31, 12
-  [/^They forgot the great number/, /^non fuerunt memores/], // Ps 106, 7
-  [/^They should arise and declare/, /^Exsurgent et narrabunt/], // Ps 78, 6
+  [/^He leads down to the depths/i, /^deducit usque ad inferos/], // Tb 13, 2
+  [/^Was it not I, the Lord/i, /^Numquid non ego Dominus/], // Is 45, 21
+  [/^For Israel.s witness/i, /^testimonium Israel/], // Ps 122, 4
+  [/^I hate the deeds of the crooked/i, /^facientem praevaricationes|^facientem prævaricationes/], // Ps 101, 3
+  [/^When he was made to suffer/i, /^cum pateretur/], // 1 Pt 2, 23
+  [/^Or shed innocent blood/i, /^nec sanguinem innocentem/], // Jer 7, 6
+  [/^You who are to remind the Lord/i, /^Qui commonetis Dominum/], // Is 62, 6
+  [/^To pour out on them my fury/i, /^ut effundam super eas/], // Zep 3, 8
+  [/^Those who see me in the street/i, /^qui videbant me foras/], // Ps 31, 12
+  [/^They forgot the great number/i, /^non fuerunt memores/], // Ps 106, 7
+  [/^They should arise and declare/i, /^Exsurgent et narrabunt/], // Ps 78, 6
 ];
 
 const strophesText = (lines: VerseLine[]) => lines
