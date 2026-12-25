@@ -37,6 +37,10 @@ const FIXES: [text: string, right: string, score: RegExp, scoreRight: string][] 
   ['hódie exsúltent iusti', 'hódie exsúltant iusti', /\)tent\(h>\) iu/, ')tant(h>) iu'],
   ['cæléstis, exércitus', 'cæléstis exércitus', /stis,\(g\) \(;\) ex/, 'stis(g) (;) ex'],
   ['sicut grano sinápis', 'sicut granum sinápis', /no\(hvGF\) si/, 'num(hvGF) si'],
+  // The comma before the relative, as the responsories and the psalm print the same words.
+  ['Virgo María quæ ómnium', 'Virgo María, quæ ómnium', /rí\(gh\)a\(f\) \(,\) quæ/, 'rí(gh)a,(f) (,) quæ'],
+  ['Tu es Deus qui facis', 'Tu es Deus, qui facis', /De\(h\)us\(h\)/, 'De(h)us,(h)'],
+  ['nisi Pater qui misit me tráxerit', 'nisi Pater, qui misit me, tráxerit', /ter\(j\) qui\(k\) mi\(l\)sit\(jk~\) me\(k\)/, 'ter,(j) qui(k) mi(l)sit(jk~) me,(k)'],
   // And these their grammar or their Gospel: Jn 1, 33 and 3, 32; Gal 1, 12; Lk 16, 20; «Quo audíto», as the readings have it.
   ['baptizábit vos Spíritu', 'baptizábit vos Spíritu', /ti\(f\)zá\(g\)vi([^]*?)tí\(fh\)za\(hhi\)/, 'ti(f)zá(g)vi$1ti(fh)zá(hhi)'],
   ['nemo accépit;', 'nemo áccipit;', /ac\(hi\)cé\(i\)pit;/, 'ác(hi)ci(i)pit;'],
