@@ -48,6 +48,8 @@ const FIXES: [text: string, right: string, score: RegExp, scoreRight: string][] 
   ['et erat quidem méndicus', 'et erat quidam mendícus', /dem\(h\) mén\(ixih~\)di\(/, 'dam(h) men(ixih~)dí('],
   ['cárcere; quæ audíto', 'cárcere; quo audíto', /quæ\(d\) au/, 'quo(d) au'],
   ['obtínuit et, virginálem', 'obtínuit et virginálem', /et,\(dgFE\)/, 'et(dgFE)'],
+  // The index's row has the alleluia under one note, its notes given to «E u o», and nothing for «u a e»: the ending of tone 7a.
+  ['portántes múnera sua, allelúia', 'portántes múnera sua, allelúia', /allelúia\(d\)\s*E\(fhfg\) u\(e\) o\(e\) \(::\) u\(\) a\(\) e\.\(\)/, 'al(d)le(fhfg)lú(e)ia.(e) (::) E(i) u(i) o(j) u(i) a(h) e.(gf) (::)'],
   ['super eum, allelúia allelúia', 'super eum, allelúia, allelúia', /(?!)/, ''],
 ];
 

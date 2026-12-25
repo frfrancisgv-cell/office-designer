@@ -1,3 +1,5 @@
+import { splitLatinWord } from '../psalm-tones/latin-syllabify';
+
 /**
  * Misprints of the hymn scores, whose words the hymn's text is taken from: a
  * vowel elided in singing and so left out («quem mir sibi», «in flet orántes»),
@@ -141,9 +143,21 @@ export function fixHymnScore(gabc: string, textLa: string): string {
 }
 
 /**
+ * A word of two syllables whose second is elided, written whole over the first one's note («domo(i) æ(h)tér»,
+ * «Christi(g) a(f)mó»): seventeen places, where nothing showed that the last vowel is not sung. It is parted as the
+ * rest are, «do(i)mo() æ(h)tér».
+ */
+function partElided(gabc: string): string {
+  return gabc.replace(/(?<![\p{L}>)\\'])(\p{L}+[aeiouæ]m?)([,;:.]?)\(([a-m][^()]*)\)(?=\s*[aeiouáéíóúæœǽh])/giu, (m, word: string, point: string, notes: string) => {
+    const parts = splitLatinWord(word);
+    return parts.length === 2 && !/^cui$/i.test(word) ? `${parts[0]}(${notes})${parts[1]}${point}()` : m;
+  });
+}
+
+/**
  * A vowel elided in singing has no notes of its own. Some scores set it in italics («Patr<i>e</i>() et»), most
  * did not («Pa(i)tre() et(j)»), and a singer gave it a note: in italics in all, before a vowel or an h.
  */
 export function italicElisions(gabc: string): string {
-  return gabc.replace(/(?<=\)\s*)(\p{L}*?)(ae|oe|[aeiouáéíóúæœ]m?)([,;:.]?)\(\)(?=\s*(?:<[^>]*>)?[aeiouáéíóúæœǽh])/giu, '$1<i>$2</i>$3()');
+  return partElided(gabc).replace(/(?<=\)\s*)(\p{L}*?)(ae|oe|[aeiouáéíóúæœ]m?)([,;:.]?)\(\)(?=\s*(?:<[^>]*>)?[aeiouáéíóúæœǽh])/giu, '$1<i>$2</i>$3()');
 }
