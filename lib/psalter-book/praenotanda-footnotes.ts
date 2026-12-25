@@ -167,8 +167,8 @@ const ENGLISH_NOTES: [RegExp, string][] = [
   [/Tabula dierum liturgicorum/g, 'Table of Liturgical Days'],
   [/quando Iesus « exsultavit Spiritu Sancto et dixit: “Confiteor tibi, Pater…”»/g, 'when Jesus “rejoiced in the Holy Spirit and said: ‘I give you thanks, Father…’”'],
   [/C\.I\.C\., cann\./g, 'Code of Canon Law, cann.'], [/C\.I\.C\., can\./g, 'Code of Canon Law, can.'],
-  [/\b(\d+) nov\. (\d{4})/g, '$1 November $2'], [/\b(\d+) sept\. (\d{4})/g, '$1 September $2'],
-  [/\b(\d+) iunii (\d{4})/g, '$1 June $2'], [/\b(\d+) martii (\d{4})/g, '$1 March $2'],
+  [/\b(\d+) nov\. (\d{4})/g, 'November $1, $2'], [/\b(\d+) sept\. (\d{4})/g, 'September $1, $2'],
+  [/\b(\d+) iunii (\d{4})/g, 'June $1, $2'], [/\b(\d+) martii (\d{4})/g, 'March $1, $2'],
   [/\binfra\b/g, 'below'], [/\bsupra\b/g, 'above'], [/ et (?=\d|Decr)/g, ' and '], [/\bc\. (?=19)/g, 'chap. '],
   // «n.» is «no.» in English, as in the text of the Instruction.
   [/(?<![\p{L}.])nn\.(?=\s?\d)/gu, 'nos.'], [/(?<![\p{L}.])n\.(?=\s?\d)/gu, 'no.'],
