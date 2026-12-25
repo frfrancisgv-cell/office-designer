@@ -48,12 +48,18 @@ const ACCENTED = `
   véniat véniens veritátis vestígiis vestrásque victóriæ víduas vindíctam víneam vírgine vírginis vírginum víribus
   auxísti commendáre consístat contrário creatúra cǽlicæ desideráta dicénti génera íllico íncipit inítio iúdica látere
   portátur rátio redémptor árguet ídeo samaritánum
+  álias assídue amœ́na amœ́no amœ́nus acclamatiónem apértus árduo área átrio combústum compléxus cóniux conspícuam copulándæ
+  currículum cǽlicas cæremóniis dimíttes distractióne ecclesiástes ecclesiástico ecclesiásticus erúntque éxeunt frangátur
+  fœ́dera fœ́dere fœ́deris græcórum hierosólymam honéstum iámiam ínstrui inténdunt ínterest itáne legátur légerit legísti
+  leǽna mágdalæ magístra mardochǽum obláti obláto obœ́diens obœ́diunt offértis operándo paralipómenon poléntam promísi
+  província provocáre prœ́lia prœ́lii prœ́lio prœ́lium quémpiam résonent sectátur sériem sigíllis splendénti subvertísset
+  suscípiet vácuæ vária abíu házael ozías ǽstuans æstuánti
   virórum víscera vítia vivénte vívere vívido vocábitur vocánte volénte voluntátem ætérna ætérne ætérno ætérnum
 `;
 
 const BARE: Record<string, string> = { á: 'a', é: 'e', í: 'i', ó: 'o', ú: 'u', ý: 'y', ǽ: 'æ' };
 const LAPSES = new Map(ACCENTED.trim().split(/\s+/).map((word) => word.normalize('NFC'))
-  .map((word) => [word.replace(/[áéíóúýǽ]/g, (c) => BARE[c]), word]));
+  .map((word) => [word.replace(/[áéíóúýǽ]/g, (c) => BARE[c]).replace(/\u0301/g, ''), word]));
 
 /** The word with its accent, if it is one of these and has none; a capital vowel is left bare, as the source leaves it. */
 export function accentedLapse(word: string): string | undefined {
@@ -121,7 +127,7 @@ const CAPITALS = new Map(`
   óculis óculos óculus ódio ódium óleo ómega ómnia ómnibus ómnium ópera óperam ópere óperis óperit óperum ópifex
   óptima óptimam óptime óptimi óptimum óptimus órdine órdinem órdini órdinis óriens óritur órphanis óstia úbinam
   última último últimum únctio úndecim úndique únice únicus únio únitas úsquequo útere útile útinam útique útpote
-  ǽdibus
+  ǽdibus édite ǽmulor ǽthiops
 `.trim().split(/\s+/).map((word) => word.normalize('NFC')).map((word) => [word.replace(/[áéíóúýǽ]/g, (c) => BARE[c]), word]));
 
 function accentCapital(run: string, skip: RegExp): string {
