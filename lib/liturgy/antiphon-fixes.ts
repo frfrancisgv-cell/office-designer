@@ -167,6 +167,7 @@ export function fixResponsoryPoints(text: string): string {
 
 /** Collects one Hour prints with other points than another of the same day, Common or week: as the Missal has them. */
 const COLLECT_POINTS: [string, string][] = [
+  ['da, quǽsumus, ut; eius exémplo', 'da, quǽsumus, ut, eius exémplo'],
   ['Unigéniti tui mystérium, nostræ vota', 'Unigéniti tui mystérium nostræ vota'],
   ['consolántem præséntiam, sustinémus', 'consolántem præséntiam sustinémus'],
   ['nostri conféssio, indulgéntiam', 'nostri conféssio indulgéntiam'],
