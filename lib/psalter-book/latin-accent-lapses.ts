@@ -148,8 +148,8 @@ export function accentCapitals(text: string): string {
 
 /** The same in a score's words, but for its first, whose capital is the great initial. */
 export function accentScoreCapitals(gabc: string): string {
-  const at = gabc.indexOf('%%') + 2;
-  if (at < 2) return gabc;
+  const head = gabc.indexOf('%%');
+  const at = head < 0 ? 0 : head + 2; // The tones' appendix has some without a heading.
   let first = true;
   return gabc.slice(0, at) + gabc.slice(at).normalize('NFC').replace(/(?:\([^()]*\)|\p{L})+/gu, (run) => {
     if (!/\p{L}/u.test(run.replace(/\([^()]*\)/g, ''))) return run;
