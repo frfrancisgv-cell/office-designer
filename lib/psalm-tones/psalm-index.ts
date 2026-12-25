@@ -289,6 +289,9 @@ const TEXT_MISPRINTS: [RegExp, string][] = [
   [/^(14 in whóm we have redémption,) (?=the forgíveness of síns)/gm, '$1\n'],
   [/^(whether thrónes or domínions,) (?=principálities or pówers)/gm, '$1\n'],
   [/^19 (that hé may have prímacy in áll things\.\s+)(?=For in hím all the fúllness)/gm, '$1' + '19 '],
+  // A sentence begun with a small letter, in two verses.
+  [/^he (?=will nót withhóld any góod$)/gm, 'He '], // Ps 84, 12
+  [/^(8 )bléss (?=the Lórd, all yo[nu] chósen)/gm, '$1Bléss '], // Tb 13, 8
   // Ex 15, 18, one line for the two of «Dóminus regnábit * in ætérnum et ultra!».
   [/^((?:18 )?The L(?:ord|ÓRD) will réign) (?=foréver and éver\.$)/gm, '$1\n'],
   // Is 61, 8: the scan lost the word after its first, stressed syllable. «Récompense» has its stress there

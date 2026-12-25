@@ -85,7 +85,7 @@ test('a rendered psalm is its file again, strophes and all', () => {
   // These differ from their files by the misprints mended as they are read (TEXT_MISPRINTS), and by the capitals
   // left in the middle of a sentence (MID_SENTENCE_CAPITAL).
   assert.deepEqual(wrong, ['nt-5', 'nt-6', 'nt-8', 'nt-9', 'ot-1', 'ot-11', 'ot-19', 'ot-2', 'ot-23', 'ot-25', 'ot-30', 'ot-38', 'ot-40', 'ot-41', 'ot-45', 'ot-46', 'ot-5', 'ot-54',
-    'ot-55', 'ot-58', 'ot-6', 'ot-8', 'psalm-105', 'psalm-123', 'psalm-136', 'psalm-145', 'psalm-149', 'psalm-48', 'psalm-50', 'psalm-78', 'psalm-7800', 'psalm-8', 'psalm-89', 'psalm-8900']);
+    'ot-55', 'ot-58', 'ot-6', 'ot-8', 'psalm-105', 'psalm-123', 'psalm-136', 'psalm-145', 'psalm-149', 'psalm-48', 'psalm-50', 'psalm-78', 'psalm-7800', 'psalm-8', 'psalm-84', 'psalm-89', 'psalm-8900']);
 });
 
 test('the lone refrains go: the Hallel\'s Alleluia and NT 7\'s response', () => {
@@ -275,4 +275,10 @@ pacíficans per sánguinem crucis eius, *\nsive quæ in terris sive quæ in cæl
   assert.match(marked, /we have redémption, \*\nthe forgíveness of síns\./);
   assert.match(marked, /whether thrónes or domínions, \*\nprincipálities or pówers\./);
   assert.match(marked, /the Chúrch, †\n.*the déad \*\nthat hé may have prímacy in áll things\.\nFor in hím .* dwéll, \*/);
+});
+
+test('no line of a psalm or canticle begins a sentence with a small letter', () => {
+  for (const key of listAllKeys()) {
+    assert.doesNotMatch(getEntryByKey(key)!.rawText, /\.\n+(?:\d+\p{Ll}?\s+)?\p{Ll}/u, key);
+  }
 });
