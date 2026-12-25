@@ -77,6 +77,18 @@ export function blockLanguageMode(
 }
 
 /**
+ * Whether the canticle an antiphon's score sings whole (Apc 19) prints its English after it. The score then has no
+ * translation of its own: the English stood twice, one under the other (Sunday's Second Vespers, 25 December 2026).
+ */
+export function canticleGivesEnglish(
+  block: Pick<PsalterBlock, 'singsCanticle'>,
+  section: BookSection,
+  settings: PsalterBookSettings,
+): boolean {
+  return Boolean(block.singsCanticle) && blockLanguageMode(block.singsCanticle!, section, settings) !== 'la';
+}
+
+/**
  * Whether a score has its translation in a narrow column beside it, not beneath: a hymn in both
  * languages side by side, and the invitatory psalm, whose notes are the Latin's, wherever its
  * English is printed (the owner, 21 December 2026). The share of the width the score takes, or 0.
