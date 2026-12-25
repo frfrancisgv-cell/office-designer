@@ -80,6 +80,24 @@ const SOURCE_LINE_MISPRINTS: Record<string, string> = {
   '4:850:114': '104',
   '3:947:1': '2',
   '4:897:1': '2',
+  // Misprints of one volume, seen beside the same reading in another. The Chair of Peter lost a line of St Leo in
+  // Volume II, and Our Lady of Guadalupe has a reading's title that is not hers in Volume IV: hers is Song 2, 12,
+  // as the English book prints it.
+  '2:1332:céteris dedit, quidquid áliis non negávit.':
+    'céteris vóluit esse princípibus, numquam nisi per ipsum dedit quidquid áliis non negávit.',
+  '4:1405:Quomodo Christum sequi?': 'Vox turturis audita est in terra nostra',
+  '1:995:Dóminum': 'Dóminum.',
+  '1:960:Et, ego, cum veníssem ad vos, fratres, veni non': 'Et ego, cum veníssem ad vos, fratres, veni non',
+  '1:988:effecit, ut illic in honorem Beátæ Mariæ Virginis de Gua-': 'effecit, ut illic in honorem Beatæ Mariæ Virginis de Gua-',
+  '2:1313:ipso constántem manet in tribulatióne. Deus illum': 'ipso constánter manet in tribulatióne. Deus illum',
+  '2:1322:der Wissenschaften, 19, Wien 1970, p. 246)': 'der Wissenschaften, 19, Wien 1870, p. 246)',
+  '2:1409:inquit — nolíte contristári! Scitis nos hæc pátimur': 'inquit — nolíte contristári! Scitis quia hæc pátimur',
+  '2:1458:frui optátis, scitóte nullam esse viam pleniórem': 'frui optátis, scitóte nullam esse viam planiórem',
+  '2:1495:titúdinem, ut plúrimi assérerent tempóribus Apo-': 'titúdinem, ut plúrimi assérerent a tempóribus Apo-',
+  // Luke 24, 25 is «tardi corde» in Volume I and in the responsory of Volume III.
+  '2:1844:Et ipse dixit ad eos: « O stulti et tardi ad credén-': 'Et ipse dixit ad eos: « O stulti et tardi corde ad credén-',
+  '3:1725:Et ipse dixit ad eos: « O stulti et tardi ad cre-': 'Et ipse dixit ad eos: « O stulti et tardi corde ad cre-',
+  '4:1711:Et ipse dixit ad eos: « O stulti et tardi ad cre-': 'Et ipse dixit ad eos: « O stulti et tardi corde ad cre-',
 };
 
 /**
