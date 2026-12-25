@@ -293,7 +293,10 @@ const TEXT_MISPRINTS: [RegExp, string][] = [
   [/^he (?=will nót withhóld any góod$)/gm, 'He '], // Ps 84, 12
   [/^(8 )bléss (?=the Lórd, all yo[nu] chósen)/gm, '$1Bléss '], // Tb 13, 8
   // Ex 15, 18, one line for the two of «Dóminus regnábit * in ætérnum et ultra!».
-  [/^((?:18 )?The L(?:ord|ÓRD) will réign) (?=foréver and éver\.$)/gm, '$1\n'],
+  [/^(?:18 )?(The L(?:ord|ÓRD) will réign) (?=foréver and éver\.$)/gm, '18 $1\n'],
+  // A verse's number left out, or misprinted: the rows of the two languages are matched by it.
+  [/^(?=Then the máiden shall rejóice)/gm, '13 '], // Jer 31
+  [/^1 (?=O Lórd, have mércy on ús,$)/gm, '2 '], // Is 33
   // Is 61, 8: the scan lost the word after its first, stressed syllable. «Récompense» has its stress there
   // («rewárd» has not), and is the word of the NRSV and the New American Bible.
   [/\bgíve them their ré "A,/g, 'gíve them their récompense,'],
