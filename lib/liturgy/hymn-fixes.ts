@@ -36,6 +36,8 @@ const FIXES: [text: string, right: string, score?: RegExp, scoreRight?: string][
   ['Glória tibi Dómine,', 'Glória tibi, Dómine,', /(ti\([^()]*\)bi)(\([^()]*\) Dó)/, '$1,$2'],
   ['ceu turbo nascéntes', 'ceu turbo nascéntes', /lit\.(\s*\([^()]*\)\s*\(,\)\s*ceu)/, 'lit$1'],
   ['tuis obédiens', 'tuis obœ́diens', /(o\([^()]*\)b)é(?=\([^()]*\)di\([^()]*\)ens)/, '$1œ́'],
+  // «sæ-» left as two letters on two notes, a note too many for the verse («Iam lucis»).
+  ['sempitérna sǽcula', 'sempitérna sǽcula', /sa\(g\)e\(f\)cu\(e\.\)la\.\(e\)/, 'sǽ(g)cu(f)la.(e.)'],
   // One verse on two lines, in each stanza.
   ['non laude tua,\nsed sanctórum', 'non laude tua, sed sanctórum'],
   ['précibus almis\nvestris nos', 'précibus almis vestris nos'],
