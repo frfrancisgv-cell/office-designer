@@ -289,6 +289,8 @@ const TEXT_MISPRINTS: [RegExp, string][] = [
   [/^(14 in whóm we have redémption,) (?=the forgíveness of síns)/gm, '$1\n'],
   [/^(whether thrónes or domínions,) (?=principálities or pówers)/gm, '$1\n'],
   [/^19 (that hé may have prímacy in áll things\.\s+)(?=For in hím all the fúllness)/gm, '$1' + '19 '],
+  // Ex 15, 18, one line for the two of «Dóminus regnábit * in ætérnum et ultra!».
+  [/^((?:18 )?The L(?:ord|ÓRD) will réign) (?=foréver and éver\.$)/gm, '$1\n'],
   // Is 61, 8: the scan lost the word after its first, stressed syllable. «Récompense» has its stress there
   // («rewárd» has not), and is the word of the NRSV and the New American Bible.
   [/\bgíve them their ré "A,/g, 'gíve them their récompense,'],
@@ -346,13 +348,15 @@ function getIndex(): PsalmIndex {
 // ─── Public API ───────────────────────────────────────────────────────────────
 
 /** Parse "10-19", "10–19", "10", or "1-3,9-12" into inclusive bounds. */
-type VerseRange = { start: number, end: number, startHalf?: 'a' | 'b', endHalf?: 'a' | 'b', lastLine?: boolean };
+type VerseRange = { start: number, end: number, startHalf?: 'a' | 'b', endHalf?: 'a' | 'b', lastLine?: boolean, lines?: [number, number] };
 
-/** «1-13a», «13b-21»: a range may begin or end at half a verse; «3c» is a verse's last line alone (Ps 35). */
+/** «1-13a», «13b-21»: a range may begin or end at half a verse; «3c» is a verse's last line alone (Ps 35); «5/3-7», its third to seventh lines. */
 function parseVerseSelection(versesRange: string): VerseRange[] | null {
   const ranges = versesRange.trim().split(/\s*[,;]\s*/).map(part => {
     const third = part.match(/^(\d+)c$/);
     if (third) return { start: Number(third[1]), end: Number(third[1]), lastLine: true };
+    const some = part.match(/^(\d+)\/(\d+)(?:-(\d+))?$/);
+    if (some) return { start: Number(some[1]), end: Number(some[1]), lines: [Number(some[2]), Number(some[3] ?? some[2])] as [number, number] };
     const match = part.match(/^(\d+)([ab])?\s*(?:[-–]\s*(\d+)([ab])?)?$/);
     if (!match) return null;
     const start = parseInt(match[1], 10);
@@ -399,6 +403,14 @@ function applyVersesRange(entry: PsalmEntry, versesRange?: string): PsalmEntry |
   for (const range of ranges) {
     const at = range.lastLine ? filtered.findIndex((v) => v.num === range.start) : -1;
     if (at >= 0) filtered[at] = { ...filtered[at], text: filtered[at].text.trim().split('\n').pop()!, strophe: filtered[at - 1]?.strophe ?? filtered[at].strophe };
+  }
+
+  for (const { start, lines } of ranges) {
+    const at = lines ? filtered.findIndex((v) => v.num === start) : -1;
+    if (at >= 0) filtered[at] = { ...filtered[at], text: filtered[at].text.trim().split('\n').slice(lines![0] - 1, lines![1]).join('\n') };
+    // Words quoted to the end of the verse are now quoted to the end of the line kept («his right hand is exalted.", Ps 118).
+    const said = filtered.map((v) => v.text).join('\n');
+    if (at >= 0 && said.split('``').length > said.split('"').length) filtered[at].text += '"';
   }
 
   return { ...entry, verses: filtered, rawText: render(filtered, entry.doxology) };
