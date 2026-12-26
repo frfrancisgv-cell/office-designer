@@ -34,6 +34,12 @@ test('a pointed word is not broken at its marks, nor the star from its word', ()
   assert.match(verseHtml('tuam, *'), /tuam,\u00a0<span class="red-sign">\*<\/span>/);
 });
 
+test('a star or a cross is red wherever it stands in a verse, and only once', () => {
+  assert.equal(verseHtml('meus, † et *'),
+    '<span class="whole-word">meus,\u00a0<span class="red-sign">†</span></span> <span class="whole-word">et\u00a0<span class="red-sign">*</span></span>');
+  assert.equal(verseHtml('one<sup class="lyps-flex">†</sup>'), '<span class="whole-word">one\u00a0<sup class="lyps-flex">†</sup></span>');
+});
+
 test('a dash is not parted from the word before it', () => {
   assert.equal(verseHtml('the earth —'), '<span class="whole-word">the</span> <span class="whole-word">earth\u00a0—</span>');
   assert.equal(verseHtml('— come'), '<span class="whole-word">—</span> <span class="whole-word">come</span>');

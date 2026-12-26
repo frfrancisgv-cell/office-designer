@@ -868,7 +868,9 @@
 .psalm-columns .psalm-line { break-inside: avoid; }
 .psalm-line { padding-inline-start: var(--verse-indent, 1.4em); text-indent: calc(-1 * var(--verse-indent, 1.4em)); }
 .book-block .lyps-star, .book-block .lyps-flex { color: var(--rubric-color); }
-.book-block .lyps-flex { font-size: 0.85em; vertical-align: baseline; top: 0; }
+/* On the line, after its word, as in the PDF; on the page (verseHtml) a space already parts the two. */
+.book-block .lyps-flex { font-size: 0.95em; vertical-align: baseline; position: static; line-height: 0; padding-inline-start: 0.22em; }
+.book-block .whole-word .lyps-flex { padding-inline-start: 0; }
 
 /* A text in English and Latin side by side. On a phone held upright two columns
    would be two words wide, so there the second goes under the first. */

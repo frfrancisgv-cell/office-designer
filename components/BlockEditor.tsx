@@ -84,7 +84,7 @@ export function BlockEditor({
   pointText,
 }: BlockEditorProps) {
   const printed = prints[prints.length - 1];
-  const textStyle = printed && bookStyle(printed.type, page);
+  const textStyle = printed && bookStyle(printed, page);
   /** An antiphon after its psalm: the page has its words and not its notes. */
   const wordsOnly = !!block.gabcScore && !!printed && !block.musicDataUri && !prints.some(print => print.gabcScore);
   const label = printed && /antiphon$/.test(printed.type) ? antiphonLabel(printed) : '';

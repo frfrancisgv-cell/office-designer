@@ -4,7 +4,7 @@
  * One of the book's blocks on the screen, as the PDF prints it: englishPsalter's
  * own web page (LiturgicalBlockView in its app/page.tsx), without its editing.
  * scripts/sync-from-psalter.sh says when that has changed since this was taken:
- * carried from englishPsalter: LiturgicalBlockView 06dfdfb6b3
+ * carried from englishPsalter: LiturgicalBlockView b785e6bff3
  */
 import React from 'react';
 import type { AreaLanguageMode, PsalterBlock, PsalterBlockType, PsalterBookSettings } from '@/lib/psalter-book/types';
@@ -42,8 +42,10 @@ const SPACE: Partial<Record<PsalterBlockType, string>> = {
 };
 
 /** How the book sets a block: also what its editing box is set in. */
-export function bookStyle(type: PsalterBlockType, settings: PsalterBookSettings): React.CSSProperties {
-  const style = settings.elementStyles[blockStyleKey({ type } as PsalterBlock)];
+export function bookStyle(block: PsalterBlock, settings: PsalterBookSettings): React.CSSProperties {
+  const style = settings.elementStyles[blockStyleKey(block)];
+  // Two narrow columns are set ragged, as in the PDF: justified, they had gaps between the words.
+  const inColumns = textDisplayLanguage(block, blockLanguageMode(block, SECTION, settings)) === 'bilingual-side-by-side';
   return {
     fontSize: `${style.fontSizeScale}em`,
     fontStyle: style.shape === 'italic' ? 'italic' : 'normal',
@@ -51,7 +53,7 @@ export function bookStyle(type: PsalterBlockType, settings: PsalterBookSettings)
     textTransform: style.shape === 'uppercase' ? 'uppercase' : 'none',
     fontWeight: style.weight === 'bold' ? 700 : 400,
     color: style.color === 'rubric' ? settings.rubricColorHex : undefined,
-    textAlign: style.align === 'center' ? 'center' : style.align === 'justify' ? 'justify' : 'left',
+    textAlign: style.align === 'center' ? 'center' : style.align === 'justify' && !inColumns ? 'justify' : 'left',
   };
 }
 
@@ -137,6 +139,6 @@ export function BookView({ block, settings, baseFontSize, printBaseFontSize, fon
       : mode === 'la' ? <div lang="la">{shown}</div> : shown}</>;
   }
   return <div {...blockFrame(type, settings)}>
-    <div style={bookStyle(type, settings)}>{body}</div>
+    <div style={bookStyle(block, settings)}>{body}</div>
   </div>;
 }

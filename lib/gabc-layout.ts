@@ -13,6 +13,13 @@ interface GabcContextLayout {
 }
 
 /**
+ * A star needs notes, if only none: alone before a syllable, «* fí(ji)», Exsurge takes it
+ * for its mark of bold type, and the star was lost. (englishPsalter's GabcScorePreview.)
+ */
+export const starsWithNotes = (body: string): string =>
+  body.replace(/(\([^)]*\))|\*(?!\()/g, (_, notes?: string) => notes ?? '*()');
+
+/**
  * Lift Exsurge's mode annotation enough to clear the initial majuscule.
  * This must run after layoutChantLines, which restores Exsurge's default of
  * three staff intervals above the staff.

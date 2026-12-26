@@ -62,7 +62,10 @@ export const labelledText = (...of: Parameters<typeof runInLabel>): string | und
 export function verseHtml(line: string): string {
   const html = safeHtml(line)
     .replace(/ *<(span class="lyps-star"|sup class="lyps-flex")>/g, '\u00a0<$1>')
-    .replace(/ *([*†])(?=\s*$)/, '\u00a0<span class="red-sign">$1</span>')
+    // Any other star or cross is red too, wherever it stands in the line, as in the PDF.
+    .replace(/(<(span|sup) class="lyps-(?:star|flex)">[*†]<\/\2>)|( *)([*†])(?=(\s*$)?)/g,
+      (_, done: string | undefined, _tag, space: string, sign: string, end: string | undefined) =>
+        done ?? `${space || end !== undefined ? '\u00a0' : ''}<span class="red-sign">${sign}</span>`)
     .replace(/(?<=\S) +(?=—(?: |$))/g, '\u00a0');
   const words: string[] = [];
   let word = '', depth = 0, plain = '';

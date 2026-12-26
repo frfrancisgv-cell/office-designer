@@ -5,6 +5,7 @@ import { hymnByCodes } from '@/app/api/ibreviary/gabc-lookup';
 import { firstHymnStanza } from '@/lib/chant-tools/hymn-edition';
 import { buildLatexDocument } from '@/lib/latex/renderer';
 import { applyChantOptions, withoutGloria } from './chant-options';
+import { starsWithNotes } from './gabc-layout';
 import { firstStanzaScore, setHymnEnglish } from './hymn-options';
 import { scoreLabelsInEnglish } from './liturgy/score-labels';
 import { officePage } from './office-page';
@@ -99,6 +100,11 @@ test('whom a stanza is for is told in English among the notes, and the words sta
   assert.equal(scoreLabelsInEnglish('[alt:Pro papa:] 4.Tu(f) Pe(fe)tri(d)'), '[alt:For a pope:] 4.Tu(f) Pe(fe)tri(d)');
   assert.equal(scoreLabelsInEnglish('<c><i>Pro una defuncta:</i></c> S<i>e</i>d(e)'), '<c><i>For a woman:</i></c> S<i>e</i>d(e)');
   assert.equal(scoreLabelsInEnglish(hymn.gabcScore!), hymn.gabcScore);
+});
+
+test('a star among the notes is kept on the screen, whether it has notes or none', () => {
+  assert.equal(starsWithNotes('mé(g)us(h) * fí(ji)li(h)'), 'mé(g)us(h) *() fí(ji)li(h)');
+  assert.equal(starsWithNotes('mé(g*)us(h) *(,) fí(ji)'), 'mé(g*)us(h) *(,) fí(ji)');
 });
 
 test('settings that cannot be are put right', () => {

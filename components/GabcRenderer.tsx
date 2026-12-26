@@ -6,11 +6,11 @@
  * Renders a GABC notation string as an SVG score using the Exsurge library
  * (loaded via a global script tag in the page layout).
  * How the book's page dresses a score is englishPsalter's components/GabcScorePreview.tsx:
- * carried from englishPsalter: GabcScorePreview 62bfc6b1ac
+ * carried from englishPsalter: GabcScorePreview fed5923a36
  */
 
 import React from 'react';
-import { positionGabcAnnotation } from '@/lib/gabc-layout';
+import { positionGabcAnnotation, starsWithNotes } from '@/lib/gabc-layout';
 
 /**
  * Exsurge's drop cap leaves a stray hyphen under one-letter words.
@@ -120,6 +120,7 @@ export function GabcRenderer({ gabc, baseFontSize = 12, printBaseFontSize, book 
     if (safeGabc.includes('%%')) {
       safeGabc = safeGabc.slice(safeGabc.indexOf('%%') + 2).trim();
     }
+    safeGabc = starsWithNotes(safeGabc);
     // The initial is the first letter alone: «VErbum» is «V» and «erbum», as Gregorio sets it.
     if (rubricColor) safeGabc = safeGabc.replace(/^(\s*\([cf]b?[1-4]\)\s*\p{Lu})(\p{Lu}+)/u, (_, first: string, rest: string) => first + rest.toLowerCase())
       .replace(/([℣℟])\.?/g, '$1. ');
