@@ -140,10 +140,14 @@ export function fixHymnText(text: string): string {
   return fixVersePoints(FIXES.reduce((t, [wrong, right]) => t.replace(wrong, right), text)).replace(/(?<=\p{L})[ \u00a0\u202f]+(?=[:;!?])/gu, '');
 }
 
-/** The same misprints in the score; a score is mended only where its text has the fault. */
-export function fixHymnScore(gabc: string, textLa: string): string {
+/**
+ * The same misprints in the score; a score is mended only where its text has the fault. An English hymn under
+ * the notes (`english`) elides nothing: «Thre*e* hours», «pur*e*, as» had the Latin's italics, 24-25 December 2026.
+ */
+export function fixHymnScore(gabc: string, textLa: string, english = false): string {
   const mended = FIXES.reduce((g, [wrong, , score, right]) => (score && textLa.includes(wrong) ? g.replace(score, right!) : g), fixHymnBars(gabc, textLa));
-  return italicElisions(fixVersePoints(mended).replace(/ ~;\(;\)/g, ' (;)'));
+  const pointed = fixVersePoints(mended).replace(/ ~;\(;\)/g, ' (;)');
+  return english ? pointed : italicElisions(pointed);
 }
 
 /**
