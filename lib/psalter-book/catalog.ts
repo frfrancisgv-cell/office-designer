@@ -56,6 +56,25 @@ let cachedSectionMap: Map<string, BookSection> | null = null;
  * and the second is the misprint).
  */
 const SOURCE_LINE_MISPRINTS: Record<string, string> = {
+  // Responsories that cite a verse they do not quote (another book, a chapter or verse that does not exist), each compared
+  // with the words sung; and four whose verses are run together or parted by the wrong stop.
+  '1:247:RESPONSORIUM\tDt 18, 18; Lc 20, 9; cf. Io 6, 14': 'RESPONSORIUM\tDt 18, 18; Lc 20, 13; cf. Io 6, 14',
+  '2:607:RESPONSORIUM\tCf. Apc 19, 7; Mt 24, 30': 'RESPONSORIUM\tCf. Apc 10, 7; Mt 24, 30',
+  '2:1440:RESPONSORIUM\tIer 15, 19. 29; 2 Pe 2, 1': 'RESPONSORIUM\tIer 15, 19. 20; 2 Pe 2, 1',
+  '2:1464:RESPONSORIUM\tCf. Eccli 4, 17ia.c': 'RESPONSORIUM\tCf. Eccle 4, 17ac',
+  '3:76:RESPONSORIUM\tCf. Ex 32, 11. 13, 14; 33, 17': 'RESPONSORIUM\tCf. Ex 32, 11. 13. 14; 33, 17',
+  '3:155:RESPONSORIUM\tCf. Gal 4, 28. 31; 5, 1a; 2 Cor 3, 1': 'RESPONSORIUM\tCf. Gal 4, 28. 31; 5, 1a; 2 Cor 3, 17',
+  '3:445:RESPONSORIUM\tEph 6, 12. 14a, 2 Par 20, 17a': 'RESPONSORIUM\tEph 6, 12. 14a; 2 Par 20, 17a',
+  '3:447:RESPONSORIUM\t1 Cor 10, 1b-2. 11a. 34a': 'RESPONSORIUM\t1 Cor 10, 1b-2. 11a. 3-4a',
+  '2:1316:RESPONSORIUM\tCf. Mt 11, 29 a.b. 30, 11, 28': 'RESPONSORIUM\tCf. Mt 11, 29ab. 30. 28',
+  '3:1202:RESPONSORIUM\tCf. Mt 11, 29a.b. 30, 11, 28': 'RESPONSORIUM\tCf. Mt 11, 29ab. 30. 28',
+  '3:1259:RESPONSORIUM\tCf. Eccli 4, 17a.c': 'RESPONSORIUM\tCf. Eccle 4, 17ac',
+  '3:1293:RESPONSORIUM\t2 Tim 4, 25; cf. Act 20, 28': 'RESPONSORIUM\t2 Tim 4, 2. 5; cf. Act 20, 28',
+  '3:1357:RESPONSORIUM\tCf Mt 5, 44b-45a. 48': 'RESPONSORIUM\tCf. Mt 5, 44b-45a. 48',
+  '4:349:RESPONSORIUM\tPs 101 (102), 2, cf. 18; 129 (130), 2b': 'RESPONSORIUM\tPs 101 (102), 2. cf. 18; 129 (130), 2b',
+  '4:372:RESPONSORIUM\tEst 4, 17 c. 17 d. cf. 17 h': 'RESPONSORIUM\tEst 4, 17c. 17d. cf. 17h',
+  '4:385:RESPONSORIUM\tCf. Sap 11, 23. 24. 28; Eccli 36, 1': 'RESPONSORIUM\tCf. Sap 11, 23. 24. 26; Eccli 36, 1',
+  '4:437:RESPONSORIUM\tIdt 21; Tit 2, 12': 'RESPONSORIUM\tIud 21; Tit 2, 12',
   // 2 January, Office of Readings: the second reading is headed as a short reading.
   '1:1038:LECTIO BREVIS': 'LECTIO ALTERA',
   // Second Sunday of Lent, Daytime Prayer: every other Sunday of Lent cites the Hour's own hymn, p. 35.
@@ -912,7 +931,7 @@ export function getBookCatalog(): BookPart[] {
               partId: 'praenotanda',
               chapterId: 'praenotanda-iglh',
               titleLa: 'Decretum et Constitutio Apostolica «Laudis canticum»',
-              titleEn: 'Decree and Apostolic Constitution "Laudis canticum"',
+              titleEn: 'Decree and Apostolic Constitution “Laudis canticum”',
               tome: 1,
               pdfStart: 7,
               pdfEnd: 20,
