@@ -71,6 +71,17 @@ const FIXES: [text: string, right: string, score?: RegExp, scoreRight?: string][
   ['advénerit\nchristus in fine', 'advénerit\nChristus in fine', /chris(\(f\)tus\(ed\) in)/, 'Chris$1'],
   ['ante térmi-num', 'ante términum', /mi-\(e\)num/, 'mi(e)num'],
   ['de fínibus ~;', 'de fínibus;', /bus\(d\.\) ~;\(;\)/, 'bus;(d.) (;)'],
+  // A capital or a stop inside a sentence, where the melody's book began its lines with capitals: as the Liturgia Horarum has it.
+  ['méntium, Te córdium', 'méntium, te córdium', /Te\(fd\) cór/, 'te(fd) cór'],
+  ['Tibi, Virgo, tríbuit', 'tibi, Virgo, tríbuit', /Ti(\([^()]*\)bi,\([^()]*\) Vir)/, 'ti$1'],
+  ['tríbuit corónam.\nAtque Regínam', 'tríbuit corónam,\natque Regínam', /(co\([^()]*\)ró\([^()]*\)nam)\.(\([^()]*\)\s*\(:\)\s*)At(?=\([^()]*\)que)/, '$1,$2at'],
+  ['spirítuum,\nPrætérita', 'spirítuum,\nprætérita', /Præ(?=\([^()]*\)tér\([^()]*\)i\([^()]*\)ta)/, 'præ'],
+  ['vestris oratiónibus\nNos ferte', 'vestris oratiónibus\nnos ferte', /Nos(?=\([^()]*\) fer)/, 'nos'],
+  ['pie rex, Per ævum', 'pie rex, per ævum', /Per(?=\([^()]*\) æ)/, 'per'],
+  ['résonet Per omnem', 'résonet per omnem', /Per(?=\([^()]*\) om)/, 'per'],
+  // The clause that follows begins a line, its comma left out («Cæléstis formam glóriæ»).
+  ['corda levat fidélium\nunde', 'corda levat fidélium,\nunde'],
+  ['virgo mater mirífica,', 'virgo mater mirífica,', /(rí\([^()]*\)fi\([^()]*\)ca)\.(?=\([^()]*\) \(::\))/, '$1,'],
 ];
 
 /**
