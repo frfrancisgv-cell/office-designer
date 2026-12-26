@@ -19,6 +19,11 @@ export function footnoteCalls(text: string): string[] {
   return [...text.matchAll(FOOTNOTE_CALL)].map((m) => m[1]);
 }
 
+/** The Latin's calls, to stand at the end of its English where the English alone is printed and has none of its own. */
+export function latinCallsForEnglish(block: { textLa: string; textEn: string }): string {
+  return block.textEn.includes('[[fn:') ? '' : footnoteCalls(block.textLa).map((n) => `[[fn:${n}]]`).join('');
+}
+
 const NUMERIC = /^[\d\s]+$/;
 const sameLine = (a: RawLiturgiaLine, b: RawLiturgiaLine) => Math.abs(a.top - b.top) <= 6;
 
