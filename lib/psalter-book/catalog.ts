@@ -64,6 +64,20 @@ const SOURCE_LINE_MISPRINTS: Record<string, string> = {
   // and Paul's to the psalms of Our Lady's Common, and the Holy Name of Mary to the Dedication of a Church.
   '2:1366:1719.': '1731.',
   '3:1340:Psalmi et canticum de Communi Apostolorum, 1469.': 'Psalmi et canticum de Communi Apostolorum, 1499.',
+  // The example of a leap year's two Sunday letters names 3, 10, 17 January, 21 and 28 February and 6, 13 March as the
+  // Sundays of 2004, in all four volumes: that year they were Saturdays, and the letters d and c fall on the day after.
+  '1:100:usque ad diem 24 februarii: 3, 10, 17 ianuarii ... 21': 'usque ad diem 24 februarii: 4, 11, 18 ianuarii ... 22',
+  '1:100:quæ dies dominicas ostendit a die 24: 28 februarii, 6,': 'quæ dies dominicas ostendit a die 24: 29 februarii, 7,',
+  '1:100:13 martii, etc.': '14 martii, etc.',
+  '2:16:usque ad diem 24 februarii: 3, 10, 17 ianuarii ... 21': 'usque ad diem 24 februarii: 4, 11, 18 ianuarii ... 22',
+  '2:16:quæ dies dominicas ostendit a die 24: 28 februarii, 6,': 'quæ dies dominicas ostendit a die 24: 29 februarii, 7,',
+  '2:16:13 martii, etc.': '14 martii, etc.',
+  '3:16:usque ad diem 24 februarii: 3, 10, 17 ianuarii ... 21': 'usque ad diem 24 februarii: 4, 11, 18 ianuarii ... 22',
+  '3:16:quæ dies dominicas ostendit a die 24: 28 februarii, 6,': 'quæ dies dominicas ostendit a die 24: 29 februarii, 7,',
+  '3:16:13 martii, etc.': '14 martii, etc.',
+  '4:16:usque ad diem 24 februarii: 3, 10, 17 ianuarii ... 21': 'usque ad diem 24 februarii: 4, 11, 18 ianuarii ... 22',
+  '4:16:quæ dies dominicas ostendit a die 24: 28 februarii, 6,': 'quæ dies dominicas ostendit a die 24: 29 februarii, 7,',
+  '4:16:13 martii, etc.': '14 martii, etc.',
   // The fifteen others of its kind have a semicolon between the two Sundays.
   '3:1723:63, dominica X, 275.': '63; dominica X, 275.',
   '4:1197:De Communi B. Mariæ Virginis,1414, præter sequentia:': 'De Communi B. Mariæ Virginis, 1440, præter sequentia:',
