@@ -445,7 +445,7 @@ export function buildBookEditionPresets(catalog: BookPart[]): BookEditionPreset[
       description: 'Four-week psalter and Proper of Seasons antiphons, limited to psalmody',
       bookTitle: 'Psalter for Choir',
       bookSubtitle: 'Psalms and Canticles',
-      sectionIds: ['praenotanda-frontispiece', 'ordinarium-all', 'psalterium-intro-norma', ...psalterFullDayIds, ...allTemporeIds, 'completorium-all', 'appendix-tonorum-all'],
+      sectionIds: ['praenotanda-frontispiece', 'ordinarium-all', 'psalterium-intro-norma', ...psalterFullDayIds, ...allTemporeIds, 'completorium-all', 'complementaris-all', 'appendix-tonorum-all'],
       enabledHours: { ...ALL_HOURS_ENABLED },
       settings: { contentScope: 'psalmody', includeResponsories: false },
     },

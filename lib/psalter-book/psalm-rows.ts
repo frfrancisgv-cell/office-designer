@@ -259,3 +259,12 @@ export function isolateDoxology(content: string): { html: string; hasDoxology: b
   if (lines[at - 1].trim()) lines.splice(at, 0, '');
   return { html: lines.join('\n'), hasDoxology: true };
 }
+
+/** A strophe of more lines than this may part between two columns, after a verse. */
+export const LONG_STROPHE = 12;
+
+/** Whether a hymn's text, in one language and without notes, goes in two columns. */
+export const hymnInColumns = (text: string) => {
+  const stanzas = text.replace(/<[^>]*>/g, '').trim().split(/\n\s*\n/).map((st) => st.split('\n').map((l) => l.trim()).filter(Boolean));
+  return stanzas.length >= 4 && stanzas.every((st) => st.length <= LONG_STROPHE && st.every((l) => l.length <= 42));
+};
