@@ -1564,6 +1564,24 @@ return /******/ (function(modules) { // webpackBootstrap
 	    },
 	    "align": "left"
 	  },
+	  "Sharp": {
+	    "svgSrc": "<path d=\"M20-115h11v240h-11zM59-125h11v240h-11zM0-38L90-62v26L0-12zM0 36L90 12v26L0 62z\"/>",
+	    "paths": [{
+	      "type": "positive",
+	      "data": "M20-115h11v240h-11zM59-125h11v240h-11zM0-38L90-62v26L0-12zM0 36L90 12v26L0 62z"
+	    }],
+	    "bounds": {
+	      "x": 0,
+	      "y": 0,
+	      "width": 90,
+	      "height": 250
+	    },
+	    "origin": {
+	      "x": 0,
+	      "y": 125
+	    },
+	    "align": "left"
+	  },
 	  "OriscusAsc": {
 	    "svgSrc": "<path d=\"M50 30.25c0 12.5-3.125 21.354-9.375 26.562-3.125 2.605-7.813 3.907-14.063 3.907-3.125 0-5.99-.522-8.593-1.564-2.605-1.04-5.6-2.474-8.986-4.297C5.6 53.035 2.734 51.603.39 50.56c-2.343-1.04-5.338-2.474-8.984-4.296-3.646-1.823-6.77-3.256-9.375-4.297-2.603-1.043-5.468-1.564-8.593-1.564-6.25 0-10.937 1.563-14.062 4.688C-46.875 50.824-50 59.677-50 71.656v-106.25c0-13.02 3.125-21.875 9.375-26.562 3.125-2.604 7.813-3.906 14.063-3.907 3.125 0 5.99.52 8.593 1.563 2.605 1.042 5.73 2.474 9.376 4.297 3.646 1.823 6.51 2.995 8.594 3.516l10.938 5.468c6.25 3.126 11.458 4.69 15.624 4.69 6.25 0 10.938-1.564 14.063-4.69C46.875-55.426 50-64.02 50-76V30.25z\"/>",
 	    "paths": [{
@@ -2058,6 +2076,7 @@ return /******/ (function(modules) { // webpackBootstrap
 	  Flat: "Flat",
 	  Mora: "Mora",
 	  Natural: "Natural",
+	  Sharp: "Sharp", // englishPsalter: named in Accidental, and missing here: «me(k#i)a» had no height, and was not seen
 	  OriscusAsc: "OriscusAsc",
 	  OriscusDes: "OriscusDes",
 	  OriscusLiquescent: "OriscusLiquescent",
@@ -5933,7 +5952,8 @@ return /******/ (function(modules) { // webpackBootstrap
 	      return _Exsurge2.QuickSvg.createFragment('rect', {
 	        'x': this.bounds.x,
 	        'y': this.bounds.y,
-	        'width': this.bounds.width,
+	        // a note drawn inside a porrectus stroke has a negative width of its own, and a browser refuses it
+	        'width': Math.max(0, this.bounds.width),
 	        'height': this.bounds.height,
 	        'fill': ctxt.neumeLineColor,
 	        'class': 'horizontalEpisema'
@@ -7758,7 +7778,9 @@ return /******/ (function(modules) { // webpackBootstrap
 	
 	      if (note.shape === _Exsurge3.NoteShape.Stropha) return _Exsurge2.GlyphCode.Stropha;
 	
-	      if (note.liquescent !== _Exsurge3.LiquescentType.None) return _Exsurge2.GlyphCode.StrophaLiquescent;
+	      // englishPsalter: there is no shape by the name of StrophaLiquescent, and «án(ff>)nes» left the whole score out;
+	      // the second of two notes is the punctum with its tail (26 December 2026).
+	      if (note.liquescent !== _Exsurge3.LiquescentType.None) return note.liquescent & _Exsurge3.LiquescentType.Ascending ? _Exsurge2.GlyphCode.PunctumQuadratumAscLiquescent : _Exsurge2.GlyphCode.PunctumQuadratumDesLiquescent;
 	
 	      if (note.shapeModifiers & _Exsurge3.NoteShapeModifiers.Cavum) return _Exsurge2.GlyphCode.PunctumCavum;
 	

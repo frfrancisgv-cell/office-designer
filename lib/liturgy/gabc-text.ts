@@ -36,7 +36,7 @@
  *   ( and )          a literal parenthesis, which cannot be written bare in a
  *                    format whose syntax is parentheses
  */
-const VERBATIM: Record<string, string> = {
+export const VERBATIM: Record<string, string> = {
   '\\greheightstar': '*',
   '/greheightstar': '*',
   '\\GreDagger': '†',
