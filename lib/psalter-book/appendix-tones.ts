@@ -142,13 +142,16 @@ export function printedInvitatory(name: string): string {
   return printed ? `${printed}${alleluia ? ', allelúia' : ''}` : name;
 }
 
-/** The invitatory antiphons sung with a mode's Venite. */
+/**
+ * The invitatory antiphons sung with a mode's Venite, by their own words: «veníte, adorémus» ended some of the list
+ * and not others («Prope est iam Dóminus; Regem, cui ómnia vivunt, veníte, adorémus»: 26 December 2026).
+ */
 export function antiphonsInMode(mode: string): string[] {
   const seen = new Set<string>();
   for (const inv of getInvs()) {
     if (inv.mode !== mode) continue;
     const name = (inv.text || inv.incipit).split(/[,:;.]/)[0].trim();
-    if (name) seen.add(printedInvitatory(name));
+    if (name) seen.add(printedInvitatory(name).replace(/, veníte, adorémus(?: eum)?(?=, allelúia$|$)/u, ''));
   }
   return [...seen];
 }
