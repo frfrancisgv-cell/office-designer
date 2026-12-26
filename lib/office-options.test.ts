@@ -10,6 +10,8 @@ import { firstStanzaScore, setHymnEnglish } from './hymn-options';
 import { scoreLabelsInEnglish } from './liturgy/score-labels';
 import { isReadingTitle, officePage } from './office-page';
 import { normalizeOfficeSettings, paperOf } from './office-settings';
+import { toBookBlocks } from './office-to-book';
+import { antiphonPlace } from './psalter-book/antiphon-label';
 import { pairSecondLanguage, secondUnderChant } from './second-language';
 import type { Block, OfficeSettings } from './types';
 import { DEFAULT_USER_PREFERENCES, normalizeUserPreferences } from './user-preferences';
@@ -115,6 +117,17 @@ test('a reading\'s title is told from the reading, in either language', () => {
   assert.ok(!reading('', 'He said: “Follow me.”'));
   assert.ok(!reading('', 'and '.repeat(100)));
   assert.ok(!isReadingTitle({ type: 'collect', textLa: '', textEn: 'Let us pray' }));
+});
+
+test('an antiphon is headed by its canticle or Hour only where its block tells it, which no office here does', () => {
+  assert.equal(antiphonPlace({ type: 'gospel-canticle-antiphon', hourKey: 'vespers' })?.en, 'At the Magnificat');
+  assert.equal(antiphonPlace({ type: 'psalm-antiphon', hourKey: 'daytime', littleHour: 'sext' })?.la, 'Ad Sextam');
+  const { blocks } = toBookBlocks([
+    { id: '1', type: 'heading', content: 'VESPERS' }, { id: '2', type: 'heading', content: 'CANTICLE OF MARY' },
+    { id: 'a', type: 'antiphon', content: 'Ant. My soul', gabcScore: '(c4) A(g)' },
+  ], normalizeOfficeSettings({}), {});
+  assert.equal(blocks.filter(b => b.type.endsWith('antiphon')).length, 1);
+  assert.ok(blocks.every(b => !antiphonPlace(b)));
 });
 
 test('settings that cannot be are put right', () => {

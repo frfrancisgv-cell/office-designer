@@ -24,6 +24,7 @@ scripts/build-english-stress.mjs
 # The book's own page design: the PDF is set by it (lib/latex/renderer.ts hands it the office).
 lib/latex/book-renderer.ts
 lib/latex/bookmarks.ts
+lib/psalter-book/antiphon-label.ts
 lib/psalter-book/appendix-tones.ts
 lib/psalter-book/block-style.ts
 lib/psalter-book/book-presets.ts

@@ -4,10 +4,11 @@
  * One of the book's blocks on the screen, as the PDF prints it: englishPsalter's
  * own web page (LiturgicalBlockView in its app/page.tsx), without its editing.
  * scripts/sync-from-psalter.sh says when that has changed since this was taken:
- * carried from englishPsalter: LiturgicalBlockView 551257dc02
+ * carried from englishPsalter: LiturgicalBlockView d25035b482
  */
 import React from 'react';
 import type { AreaLanguageMode, PsalterBlock, PsalterBlockType, PsalterBookSettings } from '@/lib/psalter-book/types';
+import { antiphonPlace } from '@/lib/psalter-book/antiphon-label';
 import { blockStyleKey } from '@/lib/psalter-book/block-style';
 import { blockLanguageMode, textDisplayLanguage, translationBeside } from '@/lib/psalter-book/language-display';
 import { hymnInColumns, isolateDoxology, strophesLikeLatin, strophesMatch } from '@/lib/psalter-book/psalm-rows';
@@ -139,7 +140,15 @@ export function BookView({ block, settings, baseFontSize, printBaseFontSize, fon
     body = <>{score}{heading ? <p className="book-heading" dangerouslySetInnerHTML={{ __html: headingHtml(textOf('en')) }} />
       : mode === 'la' ? <div lang="la">{shown}</div> : shown}</>;
   }
+  // What an antiphon is for («At the Magnificat»), over its score as the PDF sets it, where its block tells its Hour:
+  // those of lib/office-to-book.ts do not, their heading says it.
+  const place = type.endsWith('antiphon') ? antiphonPlace(block) : undefined;
   return <div {...blockFrame(type, settings)}>
-    <div style={bookStyle(block, settings)}>{body}</div>
+    <div style={bookStyle(block, settings)}>
+      {place && <div style={{ color: settings.rubricColorHex, fontStyle: 'italic', textAlign: 'left', marginBottom: '0.25em', fontSize: `${settings.elementStyles.rubric.fontSizeScale}em` }}>
+        {settings.areaLanguages.rubrics === 'la' ? place.la : place.en}
+      </div>}
+      {body}
+    </div>
   </div>;
 }
