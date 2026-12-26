@@ -29,6 +29,7 @@ lib/psalter-book/block-style.ts
 lib/psalter-book/book-presets.ts
 lib/psalter-book/catalog.ts
 lib/psalter-book/contents.ts
+lib/psalter-book/heading-reference.ts
 lib/psalter-book/intercessions.ts
 lib/psalter-book/language-display.ts
 lib/psalter-book/latin-words.ts
@@ -39,5 +40,6 @@ lib/psalter-book/saint-search.ts
 lib/psalter-book/section-date.ts
 lib/psalter-book/sung-text.ts
 lib/psalter-book/supplement.ts
+lib/psalter-book/tied-spaces.ts
 lib/psalter-book/tone-ref.ts
 lib/psalter-book/types.ts

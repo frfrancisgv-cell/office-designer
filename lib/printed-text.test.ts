@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { labelledText, precesText, proseHtml, safeHtml, verseHtml } from './printed-text';
+import { headingHtml, labelledText, precesText, proseHtml, safeHtml, verseHtml } from './printed-text';
 
 test('only the tags of print come through', () => {
   assert.equal(safeHtml('<b onclick="x()">a</b><script>1</script><img src=x onerror=y> 1 < 2'), '<b>a</b>1 1 &lt; 2');
@@ -9,7 +9,17 @@ test('only the tags of print come through', () => {
 });
 
 test('quotation marks and red signs as the PDF has them', () => {
-  assert.equal(proseHtml('V. He said, "Come," *'), '<span class="red-sign">℣.</span> He said, “Come,” <span class="red-sign">*</span>');
+  assert.equal(proseHtml('V. He said, "Come," *'), '<span class="red-sign">℣.</span>\u00a0He said, “Come,”\u00a0<span class="red-sign">*</span>');
+});
+
+test('no line is broken between a number, a sign or a guillemet and its word', () => {
+  assert.equal(proseHtml('He died on January 1, under her wings (Mt 23, 37).'), 'He died on January\u00a01, under her wings (Mt\u00a023,\u00a037).');
+  assert.equal(proseHtml('In manus tuas, * Comméndo « spíritum ».'), 'In manus tuas, <span class="red-sign">*</span>\u00a0Comméndo «\u00a0spíritum\u00a0».');
+});
+
+test('a heading’s Scripture reference keeps its own letters', () => {
+  assert.equal(headingHtml('Short Reading (1 Sm 15, 22)'), 'Short Reading<span class="normal-case"> (1\u00a0Sm\u00a015,\u00a022)</span>');
+  assert.equal(headingHtml('Hymn'), 'Hymn');
 });
 
 test('the people’s response in the intercessions is in italics, and «Vel:» in red', () => {

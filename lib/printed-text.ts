@@ -2,8 +2,10 @@
  * A block's text as the PDF prints it, for the page on the screen: only the tags
  * that mean something in print, TeX's quotation marks, and the red signs.
  */
+import { headingReference } from '@/lib/psalter-book/heading-reference';
 import { precesRuns } from '@/lib/psalter-book/intercessions';
 import { runInLabel } from '@/lib/psalter-book/run-in-label';
+import { tiedForWeb } from '@/lib/psalter-book/tied-spaces';
 
 const KEPT =/^(?:b|strong|i|em|u|sup|sub|span)$/i;
 
@@ -28,16 +30,22 @@ function quoted(part: string, before: string): string {
   });
 }
 
-/** Prose: ℣, ℟, the star and the flex in red, as in the PDF. */
+/** Prose: ℣, ℟, the star and the flex in red, and no line broken where the PDF breaks none («Mt / 23, 37»). */
 export function proseHtml(text: string): string {
   let plain = '';
   return safeHtml(text).split(/(<[^>]*>)/).map((part) => {
     if (part.startsWith('<')) return part;
     part = quoted(part, plain);
     plain += part;
-    return part.replace(/^([VR])\. /gm, (_, l: string) => (l === 'V' ? '℣. ' : '℟. '))
+    return tiedForWeb(part.replace(/^([VR])\. /gm, (_, l: string) => (l === 'V' ? '℣. ' : '℟. ')))
       .replace(/[℣℟]\.?|[*†]/g, '<span class="red-sign">$&</span>');
   }).join('');
+}
+
+/** A heading: set in capitals, its Scripture reference keeps its own letters, as in the PDF («SHORT READING (1 Sm 15, 22)»). */
+export function headingHtml(text: string): string {
+  const [title, reference] = headingReference(text) ?? [text, ''];
+  return proseHtml(title) + (reference && `<span class="normal-case">${proseHtml(reference)}</span>`);
 }
 
 /**

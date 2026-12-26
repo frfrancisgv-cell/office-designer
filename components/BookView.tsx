@@ -4,7 +4,7 @@
  * One of the book's blocks on the screen, as the PDF prints it: englishPsalter's
  * own web page (LiturgicalBlockView in its app/page.tsx), without its editing.
  * scripts/sync-from-psalter.sh says when that has changed since this was taken:
- * carried from englishPsalter: LiturgicalBlockView b785e6bff3
+ * carried from englishPsalter: LiturgicalBlockView aa5144f28a
  */
 import React from 'react';
 import type { AreaLanguageMode, PsalterBlock, PsalterBlockType, PsalterBookSettings } from '@/lib/psalter-book/types';
@@ -16,7 +16,7 @@ import { hymnTextAfterScore } from '@/lib/liturgy/hymn-text';
 import { scoreLabelsInEnglish } from '@/lib/liturgy/score-labels';
 import { fillsTwoColumns } from '@/lib/office-page';
 import { officeSection } from '@/lib/office-to-book';
-import { labelledText, precesText,proseHtml, verseHtml } from '@/lib/printed-text';
+import { headingHtml, labelledText, precesText, proseHtml, verseHtml } from '@/lib/printed-text';
 import { GabcRenderer } from './GabcRenderer';
 
 const SECTION = officeSection('');
@@ -135,7 +135,7 @@ export function BookView({ block, settings, baseFontSize, printBaseFontSize, fon
     const shown = mode === 'bilingual-side-by-side'
       ? <div className="both-languages">{languages.map(l => <div key={l} lang={l}>{text(l, false)}</div>)}</div>
       : text(mode === 'la' ? 'la' : 'en', true);
-    body = <>{score}{heading ? <p className="book-heading" dangerouslySetInnerHTML={{ __html: proseHtml(textOf('en')) }} />
+    body = <>{score}{heading ? <p className="book-heading" dangerouslySetInnerHTML={{ __html: headingHtml(textOf('en')) }} />
       : mode === 'la' ? <div lang="la">{shown}</div> : shown}</>;
   }
   return <div {...blockFrame(type, settings)}>
