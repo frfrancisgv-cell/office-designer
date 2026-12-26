@@ -57,12 +57,13 @@ export const labelledText = (...of: Parameters<typeof runInLabel>): string | und
 /**
  * A pointed line with each word held together: a mark is a box of its own, and
  * the browser broke lines at it, inside words, which the PDF never does. The star
- * and the flex stay with the word before them. (englishPsalter's `unbrokenWords`.)
+ * and the flex stay with the word before them, and so does a dash. (englishPsalter's `unbrokenWords`.)
  */
 export function verseHtml(line: string): string {
   const html = safeHtml(line)
     .replace(/ *<(span class="lyps-star"|sup class="lyps-flex")>/g, '\u00a0<$1>')
-    .replace(/ *([*†])(?=\s*$)/, '\u00a0<span class="red-sign">$1</span>');
+    .replace(/ *([*†])(?=\s*$)/, '\u00a0<span class="red-sign">$1</span>')
+    .replace(/(?<=\S) +(?=—(?: |$))/g, '\u00a0');
   const words: string[] = [];
   let word = '', depth = 0, plain = '';
   for (let part of html.split(/(<[^>]*>)/)) {

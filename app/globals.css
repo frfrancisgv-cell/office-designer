@@ -850,6 +850,7 @@
 .book-prose, .book-stanzas > * { white-space: pre-line; }
 .book-prose { hyphens: auto; }
 .book-prose > * + *, .book-stanzas > * + * { margin-top: 0.55em; }
+.book-stanzas > * { break-inside: avoid; }
 .book-translation { font-size: 0.8em; line-height: 1.22; }
 .book-beside { display: grid; column-gap: 1em; align-items: start; }
 .book-under .book-translation { columns: 2; column-gap: 1em; }

@@ -12,6 +12,7 @@ import { EditableText } from './EditableText';
 import { clickedPlace, placeCaret, type ClickedPlace } from '@/lib/caret';
 import { antiphonLabel, blockFrame, bookStyle, notesShare, translationPlace } from './BookView';
 import { fillsTwoColumns } from '@/lib/office-page';
+import { hymnInColumns } from '@/lib/psalter-book/psalm-rows';
 import { ANTIPHON_LABEL } from '@/lib/office-to-book';
 import type { PsalterBlock, PsalterBookSettings } from '@/lib/psalter-book/types';
 import { InsertPageBreak } from './InsertPageBreak';
@@ -484,11 +485,12 @@ export function BlockEditor({
             // is not the alternative: <div> boundaries strip without a
             // newline and would collapse the psalm's line structure.)
             const { second } = block;
+            const words = printed?.textEn || printed?.textLa || block.content;
             const own = editable(
               block.content,
               val => updateBlock(block.id, hasPointingMarkup(val) ? { content: val } : { content: val, originalContent: val }),
               `Enter ${block.type} text...`,
-              block.type === 'psalm' && !second && fillsTwoColumns(printed?.textEn || printed?.textLa || block.content) ? 'psalm-columns' : '',
+              !second && (block.type === 'psalm' ? fillsTwoColumns(words) : block.type === 'hymn' && !block.gabcScore && hymnInColumns(words)) ? 'psalm-columns' : '',
             );
             if (!second) return own;
             const facing = editable(second.content, content => updateBlock(block.id, { second: { ...second, content } }), `${second.lang === 'la' ? 'Latin' : 'English'} ${block.type} text...`);

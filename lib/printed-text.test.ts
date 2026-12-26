@@ -33,3 +33,8 @@ test('a pointed word is not broken at its marks, nor the star from its word', ()
     '<span class="whole-word">the</span> <span class="whole-word"><span class="lyps-pt">Lord</span>ly</span> <span class="whole-word">one\u00a0<span class="lyps-star">*</span></span>');
   assert.match(verseHtml('tuam, *'), /tuam,\u00a0<span class="red-sign">\*<\/span>/);
 });
+
+test('a dash is not parted from the word before it', () => {
+  assert.equal(verseHtml('the earth —'), '<span class="whole-word">the</span> <span class="whole-word">earth\u00a0—</span>');
+  assert.equal(verseHtml('— come'), '<span class="whole-word">—</span> <span class="whole-word">come</span>');
+});

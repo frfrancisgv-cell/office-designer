@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import type { Block } from './types';
 import { DEFAULT_OFFICE_SETTINGS } from './office-settings';
 import { fillsTwoColumns, officePage } from './office-page';
+import { hymnInColumns } from './psalter-book/psalm-rows';
 import { headCase as onScreen } from './office-to-book';
 import { headCase } from './latex/book-renderer';
 
@@ -41,6 +42,13 @@ test('a psalm has two columns only where it fills them', () => {
   // Longer than ten lines, a strophe is parted between the columns, as in the PDF.
   assert.equal(fillsTwoColumns(lines(11)), true);
   assert.equal(fillsTwoColumns(''), false);
+});
+
+test('a hymn without its notes has two columns where it has four stanzas of short lines', () => {
+  const stanzas = (n: number, line: string) => Array(n).fill(Array(4).fill(line).join('\n')).join('\n\n');
+  assert.equal(hymnInColumns(stanzas(4, 'O Trinity of blessed light,')), true);
+  assert.equal(hymnInColumns(stanzas(3, 'O Trinity of blessed light,')), false);
+  assert.equal(hymnInColumns(stanzas(4, 'O Trinity of blessed light, O Unity of princely might,')), false);
 });
 
 test('a psalm’s first verse with its notes is not printed again in words', () => {

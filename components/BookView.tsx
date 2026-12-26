@@ -4,13 +4,13 @@
  * One of the book's blocks on the screen, as the PDF prints it: englishPsalter's
  * own web page (LiturgicalBlockView in its app/page.tsx), without its editing.
  * scripts/sync-from-psalter.sh says when that has changed since this was taken:
- * carried from englishPsalter: LiturgicalBlockView ee4f16cdbc
+ * carried from englishPsalter: LiturgicalBlockView 06dfdfb6b3
  */
 import React from 'react';
 import type { AreaLanguageMode, PsalterBlock, PsalterBlockType, PsalterBookSettings } from '@/lib/psalter-book/types';
 import { blockStyleKey } from '@/lib/psalter-book/block-style';
 import { blockLanguageMode, textDisplayLanguage, translationBeside } from '@/lib/psalter-book/language-display';
-import { isolateDoxology, strophesLikeLatin, strophesMatch } from '@/lib/psalter-book/psalm-rows';
+import { hymnInColumns, isolateDoxology, strophesLikeLatin, strophesMatch } from '@/lib/psalter-book/psalm-rows';
 import { textIsSung } from '@/lib/psalter-book/sung-text';
 import { hymnTextAfterScore } from '@/lib/liturgy/hymn-text';
 import { scoreLabelsInEnglish } from '@/lib/liturgy/score-labels';
@@ -101,7 +101,8 @@ export function BookView({ block, settings, baseFontSize, printBaseFontSize, fon
     }
     if (type === 'hymn') {
       if (gabcScore) raw = hymnTextAfterScore(raw, gabcScore);
-      return <div className="book-stanzas">{parts(raw).map((stanza, s) => <Html key={s} html={proseHtml(stanza)} />)}</div>;
+      // Without its notes and in one language, a hymn of short lines has two columns, as a psalm has.
+      return <div className={alone && !gabcScore && hymnInColumns(raw) ? 'book-stanzas psalm-columns' : 'book-stanzas'}>{parts(raw).map((stanza, s) => <Html key={s} html={proseHtml(stanza)} />)}</div>;
     }
     raw = labelledText(block, lang, mode === 'la' && settings.areaLanguages.rubrics !== 'la') ?? raw;
     return <div className="book-prose">{parts(type === 'preces' ? precesText(raw) : raw).map((p, i) => <Html key={i} html={proseHtml(p)} />)}</div>;
