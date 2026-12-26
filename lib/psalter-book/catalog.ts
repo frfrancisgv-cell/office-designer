@@ -84,6 +84,15 @@ const SOURCE_LINE_MISPRINTS: Record<string, string> = {
   // The fifteen others of its kind have a semicolon between the two Sundays.
   '3:1723:63, dominica X, 275.': '63; dominica X, 275.',
   '4:1197:De Communi B. Mariæ Virginis,1414, præter sequentia:': 'De Communi B. Mariæ Virginis, 1440, præter sequentia:',
+  // The third volume's Ordinary, which every edition prints, cites its Appendix thirty pages too low: the canticles for Vigils
+  // in the Office for the Dead, the Lord's Prayer's formulas, the blessings and the penitential act among the Gospels of the
+  // Vigils. The first and fourth volumes cite theirs rightly (26 December 2026).
+  '3:570:ca et legitur Evangelium, sicut in Appendice, 1689,': 'ca et legitur Evangelium, sicut in Appendice, 1719,',
+  '3:573:Appendice, 1727.': 'Appendice, 1757.',
+  '3:574:Appendix, 1728).': 'Appendix, 1758).',
+  '3:581:Appendice, 1727.': 'Appendice, 1757.',
+  '3:582:Appendix, 1728).': 'Appendix, 1758).',
+  '3:583:1734).': '1764).',
   // Verse numbers misprinted in one volume or two, right in the others. The English follows them:
   // «114» for 104 set Psalm 119's v. 114 for its v. 104, and «1» for 2 lost the opening of Psalm 69.
   // Stars and commas of the canticles and of Psalm 126 that one printing lost or added.

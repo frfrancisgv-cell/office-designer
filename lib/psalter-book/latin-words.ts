@@ -281,7 +281,13 @@ export function resolveSourcePages(text: string, sourcePages?: { pages: Record<s
     if (page !== undefined) return String(page);
     return sourcePages?.printed.has(key) ? '?' : DROP;
   });
-  return resolved
+  // A book without the Appendix is not to name it («Or another form of blessing, as at Mass (cf. Appendix).»): the words go
+  // with the page. The web page, which knows no pages at all, keeps them.
+  const placed = !sourcePages ? resolved : resolved
+    .replace(/\s*\(cf\. Appendix, p\.\u00a0\u0000\)/g, '')
+    .replace(/, as (?:indicated )?in the Appendix \(p\.\u00a0\u0000\)/g, '')
+    .replace(/, (?:ut|sicut) in Appendice, p\.\u00a0\u0000(?:, indicatur)?/g, '');
+  return placed
     // An unprinted page in a list of pages goes alone («pp. ∅, 705, 729» → «pp. 705, 729»)…
     .replace(/\u0000,\s*(?=[\d?])/g, '')
     .replace(/(?<=[\d?]),\s*\u0000/g, '')
