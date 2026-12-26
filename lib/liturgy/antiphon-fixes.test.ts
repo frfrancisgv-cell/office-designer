@@ -45,6 +45,7 @@ test("a score's other word is in brackets, and several martyrs are given «illis
 
 test("the Te Deum's score has no English among its words, and its vocatives their commas", () => {
   assert.equal(fixTeDeumScore('rus.(e.) (::)\nAll kneel while this verse is sung. \nTe(gj) er(j)go(j)'), 'rus.(e.) (::)\nTe(gj) er(j)go(j)');
+  assert.equal(fixTeDeumScore('Tu(gj) ad(j) li(j)be(j)rán(j)dum(j)'), 'Tu,(gj) ad(j) li(j)be(j)rán(j)dum(j)');
   assert.equal(fixTeDeumScore('In(c) te(df) Dó(fe)mi(d)ne(f) spe(gh)'), 'In(c) te,(df) Dó(fe)mi(d)ne,(f) spe(gh)');
   assert.equal(closeUpStops('mus :(ih..) (;) te(h) (:)'), 'mus:(ih..) (;) te(h) (:)');
 });

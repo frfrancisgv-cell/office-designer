@@ -243,6 +243,8 @@ function toStrongEm(html: string): string {
     .replace(/<i>/g, '<em>').replace(/<\/i>/g, '</em>');
 }
 
+const CLOSED_BEFORE_STOP = /\s*»[,;:.!?]+\s*$/;
+
 /**
  * Point a single line/colon of psalm text.
  *
@@ -261,8 +263,10 @@ export function pointHemistich(
   if (!text.trim()) return text;
 
   if (lang === 'la') {
+    // psalmtone.js drops a guillemet closed before a stop at the end of what it points («… benefecísti tibi »,»).
+    const [sung, closing] = [text.replace(CLOSED_BEFORE_STOP, ''), CLOSED_BEFORE_STOP.exec(text)?.[0].replace(/^\s*/, '&nbsp;') ?? ''];
     return toStrongEm(addBoldItalic(
-      text,
+      sung,
       counts.accents,
       counts.preparatory,
       counts.afterLastAccent,
@@ -273,7 +277,7 @@ export function pointHemistich(
       undefined,      // suffix
       undefined,      // verseIndex
       'la',
-    ));
+    )) + closing;
   }
 
   const sylls = tokeniseSylls(text);
