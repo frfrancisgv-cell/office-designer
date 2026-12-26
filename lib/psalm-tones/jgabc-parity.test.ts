@@ -36,6 +36,13 @@ test('Latin VIII G points wrapped half-verses once and preserves printed line br
   assert.equal(pointed.replace(/\n/g, ' '), unwrapped.replace(/\n/g, ' '));
 });
 
+test('a quotation closed before a comma or semicolon at a line’s end keeps both («… benefecísti tibi »,»)', () => {
+  const text = 'Cum ánimæ suæ in vita ipsíus benedíxerit: *\n« Laudábunt te quod benefecísti tibi »,\ntamen introíbit ad progéniem patrum suórum, *\nPræválui advérsus eum! »;';
+  const pointed = pointPsalm({ text, tone: '8.', variant: 'G', lang: 'la' }).replace(/&nbsp;/g, ' ').replace(/<[^>]*>/g, '');
+  assert.match(pointed, /benefecísti tibi »,\ntamen/);
+  assert.match(pointed, /advérsus eum! »;$/);
+});
+
 /** Every formula in the catalogue, as (label, gabc, clef). */
 function allFormulas(): Array<[string, string, string]> {
   const out: Array<[string, string, string]> = [];
