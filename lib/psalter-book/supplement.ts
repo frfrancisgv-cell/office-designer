@@ -210,7 +210,7 @@ export function supplementBlocks(section: BookSection, saints = supplementSaints
     if (withCollect) {
       out.push(block('section-heading', hourKey, 'Oratio', 'COLLECT'));
       out.push(block('collect', hourKey, saint.collectLa, saint.collectEn));
-    } else out.push(block('rubric', hourKey, 'Oratio, ut ad Laudes matutinas.', 'Collect as at Lauds.'));
+    } else out.push(block('rubric', hourKey, 'Oratio, ut ad Laudes matutinas.', 'Collect, as at Lauds.'));
   };
   if (saint.lauds || saint.vespers) {
     hour('lauds', saint.lauds ?? {}, true);
