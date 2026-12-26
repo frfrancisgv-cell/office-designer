@@ -148,7 +148,9 @@ export function fixVersePoints(text: string): string {
 }
 
 export function fixHymnText(text: string): string {
-  return fixVersePoints(FIXES.reduce((t, [wrong, right]) => t.replace(wrong, right), text)).replace(/(?<=\p{L})[ \u00a0\u202f]+(?=[:;!?])/gu, '');
+  // …and the words the books spell one way but for a hymn or two (latin-accent-fixes.ts; under the notes, `rightDivisions`).
+  return fixVersePoints(FIXES.reduce((t, [wrong, right]) => t.replace(wrong, right), text)).replace(/(?<=\p{L})[ \u00a0\u202f]+(?=[:;!?])/gu, '')
+    .replace(/([IÍí])nclyt/g, '$1nclit').replace(/\bHevæ/g, 'Evæ').replace(/\bunquam/g, 'umquam').replace(/\bsolémn/g, 'sollémn').replace(/(?<!\p{L})cœnæ/gu, 'cenæ');
 }
 
 /**
