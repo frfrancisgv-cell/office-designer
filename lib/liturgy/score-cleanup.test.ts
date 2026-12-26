@@ -11,6 +11,11 @@ test('the web page draws the score the PDF prints: its signs, not their TeX', ()
   assert.equal(web('(c4)Et(g)<v>\\lower8pt\\rlap{Hæc}</v> hic(h)'), '(c4)Et(g)[Hæc]  hic(h)');
 });
 
+test('a responsory closes with a stop before its verse', () => {
+  assert.equal(cleanScoreBody('(c4)al(d)le(fg)lú(g>)ia(f)  <nlba><sp>V/</sp>(::) Di</nlba>(d)e(f)'), '(c4)al(d)le(fg)lú(g>)ia.(f)  <nlba><sp>V/</sp>(::) Di</nlba>(d)e(f)');
+  assert.equal(cleanScoreBody('(c4)des.(h)  <nlba><sp>V/</sp>(::) Di</nlba>(d)e(f)'), '(c4)des.(h)  <nlba><sp>V/</sp>(::) Di</nlba>(d)e(f)');
+});
+
 test('the St. Gall neumes, Gregorio\'s adjustments and a transcriber\'s remark are left out', () => {
   assert.equal(web('(c4) %\nCum(g|vi) es(h[oh:h])set(f/[-0.3]g)'), '(c4) \nCum(g) es(h)set(f/g)');
 });
