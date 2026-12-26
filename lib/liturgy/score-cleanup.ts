@@ -35,6 +35,8 @@ export function cleanScoreBody(raw: string, english = false): string {
   body = body.replace(/\(\s*z\s*\)/g, ' ');
   // A verse's full stop left beside the next sign («e(g)ius(h::) .<sp>V/</sp>()»): back to its word.
   body = body.replace(/(\([^()]*\))\s+\.(?=<sp>[VR]\/)/g, '.$1 ');
+  // What stands before a responsory's verse closes with a stop («Allelúia, allelúia ℣ Die ac nocte»).
+  body = body.replace(/([a-zà-ÿæœǽ])(\([^()]*\)\s*(?:\([:;]+\)\s*)?(?:<nlba>)?<sp>V\/<\/sp>)/g, '$1.$2');
   // A score with the St. Gall neumes beside its notes («Cum(g|vi)», Advent IV's
   // «Cum esset desponsáta»): Gregorio stops at the «|» unless told of the neume
   // lines, and the score was left out. The square notes alone are sung.
