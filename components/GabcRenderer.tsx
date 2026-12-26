@@ -6,11 +6,11 @@
  * Renders a GABC notation string as an SVG score using the Exsurge library
  * (loaded via a global script tag in the page layout).
  * How the book's page dresses a score is englishPsalter's components/GabcScorePreview.tsx:
- * carried from englishPsalter: GabcScorePreview fed5923a36
+ * carried from englishPsalter: GabcScorePreview f721f1c782
  */
 
 import React from 'react';
-import { positionGabcAnnotation, starsWithNotes } from '@/lib/gabc-layout';
+import { positionGabcAnnotation, scoreForScreen } from '@/lib/gabc-layout';
 
 /**
  * Exsurge's drop cap leaves a stray hyphen under one-letter words.
@@ -74,6 +74,7 @@ export function GabcRenderer({ gabc, baseFontSize = 12, printBaseFontSize, book 
   book?: BookScore;
 }) {
   const { rubricColor, fontFamily, staffSize, label, showMode } = book ?? {} as Partial<BookScore>;
+  const asSpelled = !book;
   const containerRef = React.useRef<HTMLDivElement>(null);
 
   React.useEffect(() => {
@@ -101,26 +102,8 @@ export function GabcRenderer({ gabc, baseFontSize = 12, printBaseFontSize, book 
       if (label) { below = annotation; annotation = label; }
     }
 
-    let safeGabc = gabc
-      .replace(/<v>\\greheightstar<\/v>/g, ' *')
-      .replace(/\\greheightstar/g, '*')
-      .replace(/<v>\\GreDagger<\/v>/g, ' \u2020')
-      .replace(/<v>[^<]*<\/v>/g, '')
-      .replace(/<sp>V\/<\/sp>/g, '\u2123')
-      .replace(/<sp>R\/<\/sp>/g, '\u211F')
-      .replace(/<sp>[^<]*<\/sp>/g, '')
-      // As the PDF cleans them (book-renderer's buildGabcFile): emphasis inside a word, and Gregorio's codes for ǽ and œ́ in the words.
-      .replace(/<\/?(?:i|b|sc|ul|e)>/g, '').replace(/<alt>.*?<\/alt>/g, '')
-      .replace(/(\([^()]*\))|'(ae|oe|AE|OE|æ|œ|Æ|Œ)/g, (_, notes?: string, code = '') =>
-        notes ?? ({ ae: 'ǽ', æ: 'ǽ', AE: 'Ǽ', Æ: 'Ǽ', oe: 'œ́', œ: 'œ́', OE: 'Œ́', Œ: 'Œ́' } as Record<string, string>)[code])
-      // A stanza's red number: Exsurge writes red between carets.
-      .replace(/<c>(.*?)<\/c>/g, '^$1^')
-      .replace(/\\u([0-9a-fA-F]{4})/g, (_, hex) => String.fromCharCode(parseInt(hex, 16)));
-
-    if (safeGabc.includes('%%')) {
-      safeGabc = safeGabc.slice(safeGabc.indexOf('%%') + 2).trim();
-    }
-    safeGabc = starsWithNotes(safeGabc);
+    // Put right as for the PDF. The Psalm Tone Creator's lines, the only ones without a book, keep their letters.
+    let safeGabc = scoreForScreen(gabc, asSpelled);
     // The initial is the first letter alone: «VErbum» is «V» and «erbum», as Gregorio sets it.
     if (rubricColor) safeGabc = safeGabc.replace(/^(\s*\([cf]b?[1-4]\)\s*\p{Lu})(\p{Lu}+)/u, (_, first: string, rest: string) => first + rest.toLowerCase())
       .replace(/([℣℟])\.?/g, '$1. ');
@@ -299,7 +282,7 @@ export function GabcRenderer({ gabc, baseFontSize = 12, printBaseFontSize, book 
       window.removeEventListener('beforeprint', beforePrint);
       window.removeEventListener('afterprint', afterPrint);
     };
-  }, [gabc, baseFontSize, printBaseFontSize, rubricColor, fontFamily, staffSize, label, showMode]);
+  }, [gabc, baseFontSize, printBaseFontSize, rubricColor, fontFamily, staffSize, label, showMode, asSpelled]);
 
   return <div ref={containerRef} className="gabc-container w-full" />;
 }

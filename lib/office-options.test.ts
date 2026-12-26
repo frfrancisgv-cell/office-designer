@@ -5,8 +5,9 @@ import { hymnByCodes } from '@/app/api/ibreviary/gabc-lookup';
 import { firstHymnStanza } from '@/lib/chant-tools/hymn-edition';
 import { buildLatexDocument } from '@/lib/latex/renderer';
 import { applyChantOptions, withoutGloria } from './chant-options';
-import { starsWithNotes } from './gabc-layout';
+import { scoreForScreen, starsWithNotes } from './gabc-layout';
 import { firstStanzaScore, setHymnEnglish } from './hymn-options';
+import { notDrawnOnWeb } from './liturgy/score-cleanup';
 import { scoreLabelsInEnglish } from './liturgy/score-labels';
 import { isReadingTitle, officePage } from './office-page';
 import { normalizeOfficeSettings, paperOf } from './office-settings';
@@ -107,6 +108,22 @@ test('whom a stanza is for is told in English among the notes, and the words sta
 test('a star among the notes is kept on the screen, whether it has notes or none', () => {
   assert.equal(starsWithNotes('mé(g)us(h) * fí(ji)li(h)'), 'mé(g)us(h) *() fí(ji)li(h)');
   assert.equal(starsWithNotes('mé(g*)us(h) *(,) fí(ji)'), 'mé(g*)us(h) *(,) fí(ji)');
+});
+
+test('a score is put right for the screen as for the PDF, and keeps its red', () => {
+  assert.equal(scoreForScreen("name: x;\n%%\n(c4)IE(g|vi)su(h[oh:h]) s'ae(g)cu(z)la(h) <v>\\greheightstar</v>() ju(g)bi(h)"), '(c4)Ie(g)su(h) sǽ(g)cu la(h) *() iu(g)bi(h)');
+  assert.equal(scoreForScreen('%%\n(c4) A(f) (::) [alt:For a pope:] <c>2.</c> B(f) (::)'), '(c4) A(f) (::) ^For a pope:^ ^2.^ B(f) (::)');
+  assert.equal(scoreForScreen('%%\n(c4) <c>1.</c> A(f) (::)'), '(c4) A(f) (::)');
+});
+
+test('a psalm tone being tried keeps the letters of its psalm', () => {
+  assert.equal(scoreForScreen('(c4) Jóy(g) does(h) *(:) good(g)', true), '(c4) Jóy(g) does(h) *(:) good(g)');
+  assert.equal(scoreForScreen('language: en;\n%%\n(c4) Jóy(g) does(h)'), '(c4) Jóy(g) does(h)');
+});
+
+test('every hymn of the index is one the screen can draw', () => {
+  const odd = [...new Set(getHyms().map(h => h.seasonCode))].flatMap(code => hymnByCodes([code], 'lauds')).map(c => notDrawnOnWeb(c.gabc)).filter(Boolean);
+  assert.deepEqual(odd, []);
 });
 
 test('a reading\'s title is told from the reading, in either language', () => {

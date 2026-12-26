@@ -13,6 +13,8 @@ lib/liturgy/hymn-underlay.ts
 lib/liturgy/hymn-underlay.test.ts
 lib/liturgy/hymn-verses.test.ts
 lib/liturgy/hymns-metrical.ts
+lib/liturgy/score-cleanup.ts
+lib/liturgy/score-cleanup.test.ts
 lib/liturgy/score-labels.ts
 lib/psalm-tones/english-phonetic.ts
 lib/psalm-tones/english-stress.ts

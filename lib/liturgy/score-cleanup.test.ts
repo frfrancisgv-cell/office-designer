@@ -1,0 +1,32 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { cleanScoreBody, extractGabcBodyAndHeaders, notDrawnOnWeb } from './score-cleanup';
+
+const web = (gabc: string) => extractGabcBodyAndHeaders(gabc).body;
+
+test('the web page draws the score the PDF prints: its signs, not their TeX', () => {
+  assert.equal(web("name: x;\n%%\n(c4)Al(g)le(h) <v>\\greheightstar</v>() ae(g)tér(h)num.(g) (::) <i>T.P.</i><v>\\ \\GreDagger</v>() in(g)"),
+    '(c4)Al(g)le(h) *() æ(g)tér(h)num.(g) (::) T.P.\u00a0†() in(g)');
+  assert.equal(web("(c4)S'ae(g)cu(h)la(g) obŏ(g) <sp>V/</sp>() Gló(h)"), '(c4)Sǽ(g)cu(h)la(g) obŏ(g) ℣() Gló(h)');
+  assert.equal(web('(c4)Et(g)<v>\\lower8pt\\rlap{Hæc}</v> hic(h)'), '(c4)Et(g)[Hæc]  hic(h)');
+});
+
+test('the St. Gall neumes, Gregorio\'s adjustments and a transcriber\'s remark are left out', () => {
+  assert.equal(web('(c4) %\nCum(g|vi) es(h[oh:h])set(f/[-0.3]g)'), '(c4) \nCum(g) es(h)set(f/g)');
+});
+
+test('the brackets drawn in TeX round «eos (eas)» stand with the words', () => {
+  assert.equal(web('(c4)e(d)um(d) /()e([gv:\\raise8pt\\hbox{\\vbox{\\hrule}\\kern4pt}]d)os,(d[gv:\\kern4pt\\raise8pt\\hbox{\\vbox{\\hrule}}]) (;)'),
+    '(c4)e(d)um(d) [e(d)os,](d) (;)');
+});
+
+test('a score the web page cannot draw is told', () => {
+  assert.equal(notDrawnOnWeb('(c4)Al(g)le(h)lú(g)ia.(g) (::)'), undefined);
+  assert.equal(notDrawnOnWeb('(c4)Al(g)\\foo le(h)'), '\\foo le(h)');
+  assert.equal(notDrawnOnWeb('(c4)Al(g)le(h{)'), 'le(h{)');
+});
+
+test('an English hymn keeps its own spelling', () => {
+  assert.equal(cleanScoreBody('(c4)Je(g)sus(h) does(g)', true), '(c4)Je(g)sus(h) does(g)');
+  assert.equal(cleanScoreBody('(c4)Je(g)sus(h)'), '(c4)Ie(g)sus(h)');
+});

@@ -1,3 +1,5 @@
+import { extractGabcBodyAndHeaders } from './liturgy/score-cleanup';
+
 interface PositionedText {
   bounds: {
     y: number;
@@ -10,6 +12,23 @@ interface GabcScoreLayout {
 
 interface GabcContextLayout {
   staffInterval: number;
+}
+
+/**
+ * A score's notes and words for the screen, from the PDF's own clean-up (englishPsalter's
+ * lib/liturgy/score-cleanup.ts), without its headers. What is red in the words, a stanza's number or
+ * whom it is for, goes between carets, Exsurge's mark for red: the clean-up drops the tags that say so.
+ * `asSpelled` leaves the letters alone: a psalm tone being tried has no header to say it is English.
+ */
+export function scoreForScreen(gabc: string, asSpelled = false): string {
+  const marked = gabc
+    .replace(/\\u([0-9a-fA-F]{4})/g, (_, hex) => String.fromCharCode(parseInt(hex, 16)))
+    .replace(/<c>([^*]*?)<\/c>/g, '^$1^')
+    .replace(/\[alt:([^\]]*)\]\s*|<alt>(.*?)<\/alt>\s*/g, (_, note?: string, tagged?: string) => `^${note ?? tagged}^ `);
+  const at = marked.indexOf('%%');
+  const score = asSpelled ? `language: en;\n%%\n${at === -1 ? marked : marked.slice(at + 2)}` : marked;
+  // Nothing red before the first syllable: its first letter is the initial.
+  return extractGabcBodyAndHeaders(score).body.replace(/^(\s*\([cfCF]b?[1-4]b?\)\s*)(?:\^[^^()]*\^\s*)+/, '$1');
 }
 
 /**
