@@ -69,7 +69,7 @@ export function toneAnchorHeading(key: string): string {
 
 /** The same heading in English, printed where headings are set in English. */
 export function toneAnchorHeadingEn(key: string): string {
-  if (key.startsWith('venite:')) return `Venite (Psalm 95) — tone ${key.slice('venite:'.length)}`;
+  if (key.startsWith('venite:')) return `Venite (Psalm 95 [94]) — tone ${key.slice('venite:'.length)}`;
   if (key.startsWith('canticle:')) {
     const [, name, modes] = key.split(':');
     return `${canticleTitle(name)} — ${modes.includes(',') ? 'tones' : 'tone'} ${modes.split(',').join(', ')}`;
