@@ -8,9 +8,11 @@ const EN_MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July
 const en = UnitedStates_En as unknown as { i18n: { names: Record<string, string> }; inputs: Record<string, Array<{ dateDef?: { month?: number; date?: number } }>> };
 const la = UnitedStates_La as unknown as { i18n: { names: Record<string, string> } };
 
-/** romcal's English names, where they are wrong. */
+/** romcal's English names, where they are wrong or not the Roman Missal's. */
 export const ENGLISH_NAME_FIXES: Record<string, string> = {
   'Saint Teresa Benedicta of the Cross Stein, Virgin and Martyr': 'Saint Teresa Benedicta of the Cross (Edith Stein), Virgin and Martyr',
+  'Saint Alphonsus Mary Liguori, Bishop and Doctor of the Church': 'Saint Alphonsus Liguori, Bishop and Doctor of the Church',
+  'Saint Joseph of Calasanz, Priest': 'Saint Joseph Calasanz, Priest',
   'The Commemoration of All the Faithful Departed (All Soul\u2019s Day)': 'The Commemoration of All the Faithful Departed (All Souls\u2019 Day)',
 };
 
