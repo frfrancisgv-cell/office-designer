@@ -78,6 +78,9 @@ const SOURCE_LINE_MISPRINTS: Record<string, string> = {
   '4:16:usque ad diem 24 februarii: 3, 10, 17 ianuarii ... 21': 'usque ad diem 24 februarii: 4, 11, 18 ianuarii ... 22',
   '4:16:quæ dies dominicas ostendit a die 24: 28 februarii, 6,': 'quæ dies dominicas ostendit a die 24: 29 februarii, 7,',
   '4:16:13 martii, etc.': '14 martii, etc.',
+  // The Common of Doctors sent to the Benedictus for the Invitatory psalm: every other place of its volume says 565, or 515.
+  '3:1582:Psalmus invitatorius, ut in Ordinario, 568.': 'Psalmus invitatorius, ut in Ordinario, 565.',
+  '4:1568:Psalmus invitatorius, ut in Ordinario, 518.': 'Psalmus invitatorius, ut in Ordinario, 515.',
   // The fifteen others of its kind have a semicolon between the two Sundays.
   '3:1723:63, dominica X, 275.': '63; dominica X, 275.',
   '4:1197:De Communi B. Mariæ Virginis,1414, præter sequentia:': 'De Communi B. Mariæ Virginis, 1440, præter sequentia:',

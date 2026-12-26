@@ -215,7 +215,7 @@ function isSourcePageRef(text: string, offset: number): boolean {
     && !new RegExp(`\\b(?:ut|sicut|e|ex|de|festo\\b[^;:]{0,40},)\\s+die\\s+\\d{1,2}\\s+(?:${MONTHS})\\s*$`, 'i').test(text.slice(Math.max(0, offset - 80), offset))) return false;
   // A list of years («persecutionibus annorum 1839, 1846 et 1866», «persecutions of 1839, 1846 and 1866»).
   if (/\b(?:anno|annis|annorum|annos|of|in|years?)\s+(?:1[0-9]\d\d,\s*)*1[0-9]\d\d\s*$/i.test(before)) return false;
-  if (/\b(January|February|March|April|May|June|July|August|September|October|November|December)\s+\d{1,2}\s*$/.test(before)) return false;
+  if (/\b(January|February|March|April|May|June|July|August|September|October|November|December)\s+\d{1,2}(?:\s+(?:and|or|to)\s+\d{1,2})?\s*$/.test(before)) return false; // «December 9 and 10, 1294»
   // A second year («ianuarii anni 389 vel 390», Gregory Nazianzen).
   if (/\b(?:anni|anno|annis|annorum|ianuarii|februarii|martii|aprilis|maii|iunii|iulii|augusti|septembris|octobris|novembris|decembris)\s+\d{3,4}\s*$/i.test(before)) return false;
   // A page of a book cited after its year or volume («Torino 1959, 4, 201», «AAS 92, 2000, 849», «(I, 226)»).
@@ -226,7 +226,9 @@ function isSourcePageRef(text: string, offset: number): boolean {
 }
 
 // A page or a run of pages («, 575», «, 329-331»), never a verse range («Ps 118, 105-112», kept by isSourcePageRef).
-const SOURCE_PAGE_REF = /(,|\svel)\s*(\d{3,4})(?:\s*[-–]\s*\d{3,4})?\b(?!\s*[-–]\s*\d)/g;
+// Of two figures only where the words before it cite a page («supra, 35», «ut in Proprio, 73», «cf. tabella, 15»), and
+// with no comma before it only in «ut indicatur 466-470, cum partibus propriis 494 ss.».
+const SOURCE_PAGE_REF = /(,|\svel|(?<=\bindicatur|\bpropriis)(?=\s))\s*(\d{3,4}|(?<=\b(?:supra|Proprio|tabella),\s*)\d{2})(?:\s*[-–]\s*\d{3,4})?\b(?!\s*[-–]\s*\d)/g;
 
 /**
  * Removes the Liturgia Horarum's page references from a rubric or cue
@@ -261,7 +263,7 @@ export function markSourcePageRefs(text: string, tome: number): { text: string; 
   const marked = text.replace(SOURCE_PAGE_REF, (match, lead: string, n: string, offset: number) => {
     if (!isSourcePageRef(text, offset)) return match;
     pages.push(Number(n));
-    return `${lead === ',' ? ',' : ' vel'} p.\u00a0${sourcePageMarker(tome, Number(n))}`;
+    return `${lead.trim() === 'vel' ? ' vel' : lead} p.\u00a0${sourcePageMarker(tome, Number(n))}`;
   });
   return { text: marked, pages };
 }
