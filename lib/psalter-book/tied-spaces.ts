@@ -17,6 +17,8 @@ export function tieSpaces(text: string): string {
     .replace(/(?<=(?<!\d)\d{1,2}) (?=(?:ianu[aá]rii|febru[aá]rii|m[aá]rtii|apr[ií]lis|maii|i[uú]nii|i[uú]lii|aug[uú]sti|sept[eé]mbris|oct[oó]bris|nov[eé]mbris|dec[eé]mbris)(?!\p{L}))/giu, '\u00a0')
     // …as a day's title has them («17 / December»).
     .replace(/(?<=(?<!\d)\d{1,2}) (?=(?:January|February|March|April|May|June|July|August|September|October|November|December)(?!\p{L}))/gu, '\u00a0')
+    // The place of a name: «et Epíscopo nostro / N.,» (the petition for the Pope and the bishop).
+    .replace(/(?<=[\p{L})]) (?=N\.(?![\p{L}\d]))/gu, '\u00a0')
     // Nor a number from the word that counts it («Sacrosanctum Concilium, no. / 116», «Opere, pp. / 200»), nor, out of brackets
     // too, a book from its chapter («in the shorter form: Mt / 1, 18-25»).
     .replace(/(?<=(?<!\p{L})(?:[Nn]os?|nn?|pp?|[Cc]ol|[Vv]ol|[Cc]h|[Cc]ap)\.) (?=\d)/gu, '\u00a0')
