@@ -8,7 +8,7 @@ import { applyChantOptions, withoutGloria } from './chant-options';
 import { starsWithNotes } from './gabc-layout';
 import { firstStanzaScore, setHymnEnglish } from './hymn-options';
 import { scoreLabelsInEnglish } from './liturgy/score-labels';
-import { officePage } from './office-page';
+import { isReadingTitle, officePage } from './office-page';
 import { normalizeOfficeSettings, paperOf } from './office-settings';
 import { pairSecondLanguage, secondUnderChant } from './second-language';
 import type { Block, OfficeSettings } from './types';
@@ -105,6 +105,16 @@ test('whom a stanza is for is told in English among the notes, and the words sta
 test('a star among the notes is kept on the screen, whether it has notes or none', () => {
   assert.equal(starsWithNotes('mé(g)us(h) * fí(ji)li(h)'), 'mé(g)us(h) *() fí(ji)li(h)');
   assert.equal(starsWithNotes('mé(g*)us(h) *(,) fí(ji)'), 'mé(g*)us(h) *(,) fí(ji)');
+});
+
+test('a reading\'s title is told from the reading, in either language', () => {
+  const reading = (textLa: string, textEn: string) => isReadingTitle({ type: 'reading', textLa, textEn });
+  assert.ok(reading('', 'From the writings of Saint John of Avila, priest'));
+  assert.ok(reading('Ex Epístolis sancti Ioánnis de Avila presbýteri', ''));
+  assert.ok(!reading('', '<i>Bear one another’s burdens.</i>'));
+  assert.ok(!reading('', 'He said: “Follow me.”'));
+  assert.ok(!reading('', 'and '.repeat(100)));
+  assert.ok(!isReadingTitle({ type: 'collect', textLa: '', textEn: 'Let us pray' }));
 });
 
 test('settings that cannot be are put right', () => {

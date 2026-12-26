@@ -4,7 +4,7 @@
  * One of the book's blocks on the screen, as the PDF prints it: englishPsalter's
  * own web page (LiturgicalBlockView in its app/page.tsx), without its editing.
  * scripts/sync-from-psalter.sh says when that has changed since this was taken:
- * carried from englishPsalter: LiturgicalBlockView aa5144f28a
+ * carried from englishPsalter: LiturgicalBlockView 551257dc02
  */
 import React from 'react';
 import type { AreaLanguageMode, PsalterBlock, PsalterBlockType, PsalterBookSettings } from '@/lib/psalter-book/types';
@@ -14,7 +14,7 @@ import { hymnInColumns, isolateDoxology, strophesLikeLatin, strophesMatch } from
 import { textIsSung } from '@/lib/psalter-book/sung-text';
 import { hymnTextAfterScore } from '@/lib/liturgy/hymn-text';
 import { scoreLabelsInEnglish } from '@/lib/liturgy/score-labels';
-import { fillsTwoColumns } from '@/lib/office-page';
+import { fillsTwoColumns, isReadingTitle } from '@/lib/office-page';
 import { officeSection } from '@/lib/office-to-book';
 import { headingHtml, labelledText, precesText, proseHtml, verseHtml } from '@/lib/printed-text';
 import { GabcRenderer } from './GabcRenderer';
@@ -45,6 +45,7 @@ const SPACE: Partial<Record<PsalterBlockType, string>> = {
 export function bookStyle(block: PsalterBlock, settings: PsalterBookSettings): React.CSSProperties {
   const style = settings.elementStyles[blockStyleKey(block)];
   // Two narrow columns are set ragged, as in the PDF: justified, they had gaps between the words.
+  // So had a reading's title on a phone.
   const inColumns = textDisplayLanguage(block, blockLanguageMode(block, SECTION, settings)) === 'bilingual-side-by-side';
   return {
     fontSize: `${style.fontSizeScale}em`,
@@ -53,7 +54,7 @@ export function bookStyle(block: PsalterBlock, settings: PsalterBookSettings): R
     textTransform: style.shape === 'uppercase' ? 'uppercase' : 'none',
     fontWeight: style.weight === 'bold' ? 700 : 400,
     color: style.color === 'rubric' ? settings.rubricColorHex : undefined,
-    textAlign: style.align === 'center' ? 'center' : style.align === 'justify' && !inColumns ? 'justify' : 'left',
+    textAlign: style.align === 'center' ? 'center' : style.align === 'justify' && !inColumns && !isReadingTitle(block) ? 'justify' : 'left',
   };
 }
 

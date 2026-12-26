@@ -13,6 +13,16 @@ export function fillsTwoColumns(psalm: string): boolean {
   return strophes.length > 1 || (strophes[0] ?? '').split('\n').filter(line => line.trim()).length > 10;
 }
 
+/**
+ * A reading's title («From the writings of Saint John of Avila, priest»): short, with no stop at its end.
+ * Justified on a phone it had gaps between its words. englishPsalter asks this of its Latin, which it always has;
+ * a block here may have English alone.
+ */
+export function isReadingTitle({ type, textLa, textEn }: Pick<PsalterBlock, 'type' | 'textLa' | 'textEn'>): boolean {
+  const text = (textLa.trim() ? textLa : textEn).replace(/<[^>]*>/g, '').trim();
+  return type === 'reading' && text.length <= 250 && !/[.?!»][”’"'\s]*$/.test(text);
+}
+
 export interface PageGroup {
   /** Index in the office of the editor's block shown here. */
   index: number;
