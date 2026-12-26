@@ -122,6 +122,7 @@ export function fixPsalmLines(text: string): string {
 export function fixTeDeumScore(gabc: string): string {
   return gabc.replace(/^All kneel while this verse is sung\.\s*\n/m, '')
     .replace(/(tu\(f\)um)(\(f\) Dó)/, '$1,$2')
+    .replace(/(Tu)(\(gj\) ad\(j\) li)/, '$1,$2')
     .replace(/(Di\(h\)gná\(h\)re)(\(h\) Dó\(h\)mi\(h\)ne)(\(h\))/, '$1,$2,$3')
     .replace(/(no\(h'\)stri)(\(g\) Dó)/, '$1,$2')
     .replace(/(tu\(h\)a)(\(h\.\) Dó\(h\)mi\(h'\)ne)(\(g\))/, '$1,$2,$3')
