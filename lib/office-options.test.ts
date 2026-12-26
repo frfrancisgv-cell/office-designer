@@ -11,7 +11,7 @@ import { scoreLabelsInEnglish } from './liturgy/score-labels';
 import { isReadingTitle, officePage } from './office-page';
 import { normalizeOfficeSettings, paperOf } from './office-settings';
 import { toBookBlocks } from './office-to-book';
-import { antiphonPlace } from './psalter-book/antiphon-label';
+import { antiphonPlace, antiphonYear } from './psalter-book/antiphon-label';
 import { pairSecondLanguage, secondUnderChant } from './second-language';
 import type { Block, OfficeSettings } from './types';
 import { DEFAULT_USER_PREFERENCES, normalizeUserPreferences } from './user-preferences';
@@ -128,6 +128,14 @@ test('an antiphon is headed by its canticle or Hour only where its block tells i
   ], normalizeOfficeSettings({}), {});
   assert.equal(blocks.filter(b => b.type.endsWith('antiphon')).length, 1);
   assert.ok(blocks.every(b => !antiphonPlace(b)));
+});
+
+test('an antiphon is headed by its year only where its block tells it, which no office here does', () => {
+  assert.equal(antiphonYear({ type: 'gospel-canticle-antiphon', ocoYear: 'a' })?.en, 'Year A');
+  assert.equal(antiphonYear({ type: 'gospel-canticle-antiphon', ocoYear: 'a', ocoYears: ['a', 'b'] })?.la, 'Anno A et B');
+  const { blocks } = toBookBlocks([{ id: 'a', type: 'antiphon', content: 'Ant. My soul', gabcScore: '(c4) A(g)' }], normalizeOfficeSettings({}), {});
+  assert.equal(blocks.length, 1);
+  assert.equal(antiphonYear(blocks[0]), undefined);
 });
 
 test('settings that cannot be are put right', () => {
