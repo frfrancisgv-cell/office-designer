@@ -103,13 +103,52 @@ const ORDINARY_HYMNS: { incipit: string; hour: HourKey; la: string; en: string }
   { incipit: 'Christe qui splendor', hour: 'compline', la: 'Ad Completorium (hebd. II et IV)', en: 'Compline (Weeks II and IV)' },
 ];
 
-/** The invitatory antiphons sung with a mode's Venite, as the index names them. */
-function antiphonsInMode(mode: string): string[] {
+/**
+ * The invitatory antiphons as the books print them: the index has them without accents or commas («Christum natum qui
+ * beatum hodie coronavit Stephanum venite adoremus»), and the list before each Venite was so (25 December 2026).
+ */
+const INVITATORIES = new Map(`
+  Adorémus Dóminum qui fecit nos|Agnum Dei quem Ioánnes in passióne præcéssit, veníte, adorémus|Agnum Dei, quem lætus monstrávit Ioánnes, veníte, adorémus
+  Allelúia, Christum Dóminum, ascendéntem in cælum, veníte, adorémus|Allelúia, Christum Dóminum, qui putári dignátus est fabri fílius, veníte, adorémus
+  Allelúia, Spíritus Dómini replévit orbem terrárum|Christum, Dei Fílium, Maríæ et Ioseph súbditum, veníte, adorémus|Christum, Dei Fílium, qui suo nos redémit sánguine, veníte, adorémus
+  Christum Dóminum pro nobis passum et sepúltum, veníte, adorémus|Christum Dóminum pro nobis tentátum et passum, veníte, adorémus
+  Christum Dóminum, qui Sanctum nobis promísit Spíritum, veníte, adorémus|Christum Dóminum qui diléxit Ecclésiam, veníte, adorémus
+  Christum, Fílium diléctum, in quo Pater sibi complácuit, veníte, adorémus|Christum Maríæ fílium, veníte, adorémus
+  Christum natum, qui Innocéntes coronávit mártyres, veníte, adorémus|Christum natum qui beátum hódie coronávit Stéphanum, veníte, adorémus
+  Christum, pastórum príncipem, veníte, adorémus|Christum regem pro nobis in cruce exaltátum, veníte, adorémus|Christum regem, qui suam coronávit Matrem, veníte, adorémus
+  Christus appáruit nobis|Christus natus est nobis|Cor Iesu, amóre nostri vulnerátum, veníte, adorémus|Deum, qui glorificátur in concílio sanctórum, veníte, adorémus
+  Deum verum, unum in Trinitáte et Trinitátem in Unitáte, veníte, adorémus|Dóminum Deum nostrum, veníte, adorémus|Dóminum loquéntem in evangélio, veníte, adorémus
+  Dóminum qui fecit nos, veníte, adorémus|Domum Dei decet sanctitúdo|Ecce venit ad templum sanctum suum dominátor Dóminus|Exsúltent in Dómino sancti
+  Festivitátem Vírginis Maríæ celebrémus|Fontem sapiéntiæ, Dóminum, veníte, adorémus|Hódie sciétis quia véniet Dóminus, et mane vidébitis glóriam eius
+  Hódie, si vocem Dómini audiéritis, nolíte obduráre corda vestra|Iesum Christum, regem regum, veníte, adorémus|Immaculátam Conceptiónem Vírginis Maríæ celebrémus
+  Iubilémus Deo salutári nostro|Laudémus Deum nostrum in confessióne beáti Martíni|Laudémus Deum nostrum in conversióne Doctóris géntium
+  Laudémus Deum nostrum in sollemnitáte beáti Ioseph|Maternitátem Vírginis Maríæ celebrémus|Mirábilem in sanctis suis Dóminum, veníte, adorémus
+  Nativitátem Vírginis Maríæ celebrémus|Panem vitæ, Christum Dóminum, veníte, adorémus|Pópulus Dómini et oves páscuæ eius, veníte, adorémus eum
+  Prope est iam Dóminus|Regem angelórum Dóminum, veníte, adorémus|Regem Apostolórum Dóminum, veníte, adorémus|Regem, cui ómnia vivunt, veníte, adorémus
+  Regem magnum Dóminum, veníte, adorémus|Regem mártyrum Dóminum, veníte, adorémus|Regem ventúrum Dóminum, veníte, adorémus|Regem vírginum Dóminum, veníte, adorémus
+  Salvatórem mundi qui passióni suæ sociávit Matrem, veníte, adorémus|Summum Regem glóriæ, veníte, adorémus|Surréxit Dóminus vere
+  Veníte, adorémus Regem regum, cuius hódie ad æthéreum Virgo Mater assúmpta est cælum|Veníte, exsultémus Dómino|Verbum caro factum est
+  Visitatiónem Vírginis Maríæ celebrémus
+`.trim().split(/\s*[|\n]\s*/).map((text): [string, string] => [indexWords(text), text]));
+
+function indexWords(text: string): string {
+  return text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^a-zæœ]+/g, ' ').trim();
+}
+
+/** An antiphon of the index as the books print it, with the Alleluias it ends with as one; as it is, if none is known. */
+export function printedInvitatory(name: string): string {
+  const [, words, alleluia] = indexWords(name).match(/^(.+?)((?: alleluia)*)$/)!;
+  const printed = INVITATORIES.get(words);
+  return printed ? `${printed}${alleluia ? ', allelúia' : ''}` : name;
+}
+
+/** The invitatory antiphons sung with a mode's Venite. */
+export function antiphonsInMode(mode: string): string[] {
   const seen = new Set<string>();
   for (const inv of getInvs()) {
     if (inv.mode !== mode) continue;
     const name = (inv.text || inv.incipit).split(/[,:;.]/)[0].trim();
-    if (name) seen.add(name);
+    if (name) seen.add(printedInvitatory(name));
   }
   return [...seen];
 }
