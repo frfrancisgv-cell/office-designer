@@ -262,6 +262,8 @@ export function isolateDoxology(content: string): { html: string; hasDoxology: b
 
 /** A strophe of more lines than this may part between two columns, after a verse. */
 export const LONG_STROPHE = 12;
+/** So may a psalm's of more lines than this: kept whole, Isaiah 2's of eight left three lines beside thirteen. */
+export const LONG_PSALM_STROPHE = 6;
 
 /** Whether a hymn's text, in one language and without notes, goes in two columns. */
 export const hymnInColumns = (text: string) => {

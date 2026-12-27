@@ -154,6 +154,8 @@ export function cleanScoreBody(raw: string, english = false): string {
   body = body.replace(/\(([,;:]{1,2})z[-+]?\)/g, '($1)');
   // A syllable cut from its notes by a line's end or a space lost its hyphen («adiutó ri-um», «Dó mino»).
   body = body.replace(/(\p{L})\s+\((?=[a-m])/gu, '$1(');
+  // Nor is «Dómino» two words where the space follows the notes («Dó(h) mi(g)no», Benedicámus Dómino).
+  if (!english) body = body.replace(/(?<!\p{L})(D[oó]\([^()]*\))\s+(?=mi\([^()]*\)n(?:e|us|um|o|i)(?!\p{L}))/gu, '$1');
   // The ℣ and ℟ under the notes have no full stop; a few scores gave them one.
   body = body.replace(/(<sp>[VR]\/<\/sp>)\./g, '$1');
   if (!english) {
