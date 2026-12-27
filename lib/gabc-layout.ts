@@ -1,4 +1,4 @@
-import { extractGabcBodyAndHeaders } from './liturgy/score-cleanup';
+import { extractGabcBodyAndHeaders, SCORE_DIRECTION } from './liturgy/score-cleanup';
 
 interface PositionedText {
   bounds: {
@@ -30,6 +30,9 @@ export function scoreForScreen(gabc: string, asSpelled = false): string {
   // Nothing red before the first syllable: its first letter is the initial.
   return extractGabcBodyAndHeaders(score).body.replace(/^(\s*\([cfCF]b?[1-4]b?\)\s*)(?:\^[^^()]*\^\s*)+/, '$1');
 }
+
+/** Words under the notes, parted at what is not sung («T.P.», «In Lent», a dagger): every second part is such a direction. */
+export const partedAtDirections = (words: string): string[] => words.split(new RegExp(`(${SCORE_DIRECTION.source})`));
 
 /**
  * A star needs notes, if only none: alone before a syllable, «* fí(ji)», Exsurge takes it

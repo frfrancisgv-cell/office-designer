@@ -6,11 +6,11 @@
  * Renders a GABC notation string as an SVG score using the Exsurge library
  * (loaded via a global script tag in the page layout).
  * How the book's page dresses a score is englishPsalter's components/GabcScorePreview.tsx:
- * carried from englishPsalter: GabcScorePreview f721f1c782
+ * carried from englishPsalter: GabcScorePreview 47c968fa0c
  */
 
 import React from 'react';
-import { positionGabcAnnotation, scoreForScreen } from '@/lib/gabc-layout';
+import { partedAtDirections, positionGabcAnnotation, scoreForScreen } from '@/lib/gabc-layout';
 
 /**
  * Exsurge's drop cap leaves a stray hyphen under one-letter words.
@@ -204,6 +204,19 @@ export function GabcRenderer({ gabc, baseFontSize = 12, printBaseFontSize, book 
                 if (!el.childElementCount || el.classList.contains('annotation')) el.textContent = (el.textContent ?? '').replace(/∗/g, '*');
                 el.style.fontFamily = face;
                 el.style.fontSize = `${el.classList.contains('dropCap') ? ctxt.dropCapTextSize : ctxt.annotationTextSize}px`;
+              });
+              // The directions among the words are not sung («T.P. †»): in red, as the PDF prints them.
+              if (rubricColor) container.querySelectorAll<SVGTSpanElement>('text.lyric > tspan').forEach(span => {
+                const parts = partedAtDirections(span.textContent ?? '');
+                if (parts.length < 2) return;
+                parts.forEach((part, i) => {
+                  if (!part) return;
+                  const piece = span.cloneNode(false) as SVGTSpanElement;
+                  piece.textContent = part;
+                  if (i % 2) piece.setAttribute('fill', rubricColor);
+                  span.before(piece);
+                });
+                span.remove();
               });
               const mode = below && container.querySelector<SVGTextElement>('text.annotation');
               if (mode) {

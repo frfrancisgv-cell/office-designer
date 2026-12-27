@@ -5,7 +5,7 @@ import { hymnByCodes } from '@/app/api/ibreviary/gabc-lookup';
 import { firstHymnStanza } from '@/lib/chant-tools/hymn-edition';
 import { buildLatexDocument } from '@/lib/latex/renderer';
 import { applyChantOptions, withoutGloria } from './chant-options';
-import { scoreForScreen, starsWithNotes } from './gabc-layout';
+import { partedAtDirections, scoreForScreen, starsWithNotes } from './gabc-layout';
 import { firstStanzaScore, setHymnEnglish } from './hymn-options';
 import { notDrawnOnWeb } from './liturgy/score-cleanup';
 import { scoreLabelsInEnglish } from './liturgy/score-labels';
@@ -114,6 +114,15 @@ test('a score is put right for the screen as for the PDF, and keeps its red', ()
   assert.equal(scoreForScreen("name: x;\n%%\n(c4)IE(g|vi)su(h[oh:h]) s'ae(g)cu(z)la(h) <v>\\greheightstar</v>() ju(g)bi(h)"), '(c4)Ie(g)su(h) sǽ(g)cu la(h) *() iu(g)bi(h)');
   assert.equal(scoreForScreen('%%\n(c4) A(f) (::) [alt:For a pope:] <c>2.</c> B(f) (::)'), '(c4) A(f) (::) ^For a pope:^ ^2.^ B(f) (::)');
   assert.equal(scoreForScreen('%%\n(c4) <c>1.</c> A(f) (::)'), '(c4) A(f) (::)');
+});
+
+test('what is not sung under the notes is told from the words, for its red on the screen', () => {
+  const words = (gabc: string) => scoreForScreen(gabc).replace(/^\([^()]*\)\s*/, '').split(/\([^()]*\)\s*/).filter(Boolean);
+  const parted = words('%%\n(c4) Ma(f)rí(g)a.(f) (::) <i>T.P.</i><v>\\ \\GreDagger</v>(::) Al(f)le(g)').map(partedAtDirections);
+  assert.deepEqual(parted.slice(0, 3), [['Ma'], ['rí'], ['a.']]);
+  assert.deepEqual(parted[3], ['', 'T.P.', '\u00a0', '†', '']);
+  assert.deepEqual(parted.slice(4), [['Al'], ['le']]);
+  assert.deepEqual(partedAtDirections('In Lent'), ['', 'In Lent', '']);
 });
 
 test('a psalm tone being tried keeps the letters of its psalm', () => {
