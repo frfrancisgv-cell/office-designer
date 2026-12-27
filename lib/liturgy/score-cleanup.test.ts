@@ -60,3 +60,9 @@ test('the dagger of a chant goes with the word it marks', () => {
   assert.equal(cleanScoreBody(`pér(h)ma(g)nes(f) ${d} Vir(d)go.(d) <i>T.P.</i>(::) Vir(d)go,(e)`),
     `pér(h)ma(g)nes(f) <nlba>${d} Vir(d)go.(d) <i>T.P.</i>(::) Vir</nlba>(d)go,(e)`);
 });
+
+test('a space typed before a word’s last note goes after it, so that two words are not sung as one', () => {
+  assert.match(cleanScoreBody('(c4) sol(f)vá(f)mus (g)om(h)nes(f) (::)'), /mus\(g\) om\(h\)nes/);
+  assert.match(cleanScoreBody('(c4) Quæ (h)ca(g)ri(f)tá(g)tis(g) (::)'), /Quæ\(h\) ca\(g\)/);
+  assert.match(cleanScoreBody('(c4) nos(g) (,) et(h) (;) in(g) (::)'), /nos\(g\) \(,\) et\(h\) \(;\) in/);
+});
