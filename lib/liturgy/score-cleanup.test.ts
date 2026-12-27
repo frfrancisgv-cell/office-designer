@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { cleanScoreBody, extractGabcBodyAndHeaders, notDrawnOnWeb } from './score-cleanup';
+import { cleanScoreBody, extractGabcBodyAndHeaders, notDrawnOnWeb, directionsInRed } from './score-cleanup';
 
 const web = (gabc: string) => extractGabcBodyAndHeaders(gabc).body;
 
@@ -34,4 +34,13 @@ test('a score the web page cannot draw is told', () => {
 test('an English hymn keeps its own spelling', () => {
   assert.equal(cleanScoreBody('(c4)Je(g)sus(h) does(g)', true), '(c4)Je(g)sus(h) does(g)');
   assert.equal(cleanScoreBody('(c4)Je(g)sus(h)'), '(c4)Ie(g)sus(h)');
+});
+
+test('what is not sung among the words is red: «T.P.», «In Lent», the daggers; not an elided vowel', () => {
+  assert.equal(directionsInRed('vo(g)bis.(g) <v>\\GreDagger</v>() (::) <nlba><i>T.P.</i><v>\\ \\GreDagger</v>() al</nlba>(f)le(g)'),
+    'vo(g)bis.(g) <c><v>\\GreDagger</v></c>() (::) <nlba><c><i>T.P.</i></c><c><v>\\ \\GreDagger</v></c>() al</nlba>(f)le(g)');
+  assert.equal(directionsInRed('(::) In Lent <c>†</c>() sæ(h) <i>e</i>(h) <c><i>T.Q.</i></c>()'), '(::) <c><i>In Lent</i></c> <c>†</c>() sæ(h) <i>e</i>(h) <c><i>T.Q.</i></c>()');
+  assert.equal(directionsInRed(cleanScoreBody('cto.(d) Extra <i>T.P.</i>(::) <c>†</c>() In(f) quem(g)')),
+    'cto.(d) <nlba><c><i>Extra T.P.</i></c>(::) <c>†</c>() In</nlba>(f) quem(g)');
+  assert.equal(directionsInRed('<i>For a man:</i>() Tu(f)'), '<c><i>For a man:</i></c>() Tu(f)');
 });
