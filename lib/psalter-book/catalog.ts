@@ -520,6 +520,47 @@ function repairOfficeBoundaries(sections: BookSection[], pages: RawLiturgiaPage[
 }
 
 /**
+ * Each saint of a day that keeps two or three is a section of his own. The source's bookmarks, from
+ * which the sections are made, never name the second in volume III, and give the two of 25 May in
+ * volume II one name: under «Eodem die 3 februarii / S. ANSGARII» the sections ran on, and Saint
+ * Ansgar, Saint Sebastian, Saint Mary Magdalene de' Pazzi and Saints John Fisher and Thomas More had
+ * no line in the contents, and no title, life or collect in the books without the Office of Readings,
+ * while four that volumes II or IV also print stood twice in the companion (26 December 2026).
+ */
+function cutSaintsOfOneDay(sections: BookSection[], crumbs: Map<string, string[]>, allPages: RawLiturgiaPage[]): void {
+  const byPdf = new Map(allPages.map((p) => [p.pdf, p]));
+  for (let index = 0; index < sections.length; index++) {
+    const section = sections[index];
+    let begun = false;
+    let cut: { page: RawLiturgiaPage; line: RawLiturgiaPage['lines'][number]; first: boolean } | undefined;
+    for (let pdf = section.pdfStart; pdf <= section.pdfEnd && !cut; pdf++) {
+      const page = byPdf.get(pdf);
+      if (!page || page.tome !== section.tome) continue;
+      for (const line of page.lines) {
+        if (pdf === section.pdfStart && section.startTop !== undefined && line.top < section.startTop) continue;
+        if (pdf === section.pdfEnd && section.endTop !== undefined && line.top >= section.endTop) break;
+        if (begun && /^Eodem die \d+ \p{L}+$/u.test(line.text.trim())) { cut = { page, line, first: line === page.lines[0] }; break; }
+        begun = true;
+      }
+    }
+    if (!cut) continue;
+    const { page, line, first } = cut;
+    const [, base, n] = /^(sanctis-tome-\d+-\d+)(?:-(\d+))?$/.exec(section.id)!;
+    const crumb = crumbs.get(section.id)!;
+    const next: BookSection = {
+      ...section, id: `${base}-${Number(n ?? 1) + 1}`, titleLa: [line.text.trim(), crumb.at(-1)].join(' — '),
+      pdfStart: page.pdf, pageStart: page.page, startTop: first ? undefined : line.top,
+    };
+    // (The name after the date tells the two of 25 May apart.)
+    crumbs.set(next.id, [crumb[0], `${line.text.trim()} ${page.lines[page.lines.indexOf(line) + 1]?.text ?? ''}`.trim(), crumb.at(-1)!]);
+    section.pdfEnd = first ? page.pdf - 1 : page.pdf;
+    section.pageEnd = byPdf.get(section.pdfEnd)?.page ?? section.pageEnd;
+    section.endTop = first ? undefined : line.top;
+    sections.splice(index + 1, 0, next);
+  }
+}
+
+/**
  * The movable solemnities of the Lord (Ascension and Pentecost in Easter Time;
  * Trinity, Corpus Christi, the Sacred Heart and Christ the King per annum), whose
  * pages the source heads «Sollemnitates»; not the part's title page.
@@ -762,6 +803,7 @@ function buildDynamicSanctoralChapters(allPages: RawLiturgiaPage[]): BookChapter
       }
     }
     repairOfficeBoundaries(sections, allPages);
+    cutSaintsOfOneDay(sections, originalCrumbs, allPages);
     const logicalPages = sections.flatMap(section => pages.filter(page => page.pdf >= section.pdfStart && page.pdf <= section.pdfEnd).map(page => ({
       ...page, crumb: originalCrumbs.get(section.id)!, lines: page.lines.filter(line =>
         (page.pdf !== section.pdfStart || section.startTop === undefined || line.top >= section.startTop)
