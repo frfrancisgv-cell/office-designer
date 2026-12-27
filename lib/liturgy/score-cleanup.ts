@@ -150,6 +150,16 @@ export function cleanScoreBody(raw: string, english = false): string {
   // A «z» after a syllable's notes ends the line there, within the word («tu(fez)i», Beáta, quæ credidísti) or the
   // Euouae («u(hz) a(i)», Véniet fórtior, whose last two vowels had a staff to themselves). A «Z» leaves the staff unfilled.
   body = body.replace(/(\p{L}\([a-m][^():;,]*)[zZ]\)/gu, '$1)');
+  // Nor does a bar with a «z» end it: «Allelúia.(::z-) In Lent † sæculórum» spread the ferial tone over five staves.
+  body = body.replace(/\(([,;:]{1,2})z[-+]?\)/g, '($1)');
+  // A syllable cut from its notes by a line's end or a space lost its hyphen («adiutó ri-um», «Dó mino»).
+  body = body.replace(/(\p{L})\s+\((?=[a-m])/gu, '$1(');
+  // The ℣ and ℟ under the notes have no full stop; a few scores gave them one.
+  body = body.replace(/(<sp>[VR]\/<\/sp>)\./g, '$1');
+  if (!english) {
+    body = body.replace(/(?<!\p{L})sæ(?=\([^()]*\)cu\([^()]*\)l(?:a|i|o|um)(?!\p{L}))/gu, 'sǽ')
+      .replace(/(?<![\p{L}])Do(?=\([^()]*\)mi\([^()]*\)n(?:e|us|um|o|i)(?!\p{L}))/gu, 'Dó');
+  }
   // The differentia (E u o u a e) is one cue and is never parted at a line's end.
   body = body.replace(
     /(?<![\p{L}>])(E\([^)]*\)\s*u\([^)]*\)\s*o\([^)]*\)\s*(?:\([^)]*\)\s*)?u\([^)]*\)\s*a\([^)]*\)\s*e)([.,]?)(\([^)]*\))/giu,
