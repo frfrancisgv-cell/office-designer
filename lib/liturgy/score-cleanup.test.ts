@@ -44,3 +44,19 @@ test('what is not sung among the words is red: «T.P.», «In Lent», the dagger
     'cto.(d) <nlba><c><i>Extra T.P.</i></c>(::) <c>†</c>() In</nlba>(f) quem(g)');
   assert.equal(directionsInRed('<i>For a man:</i>() Tu(f)'), '<c><i>For a man:</i></c>() Tu(f)');
 });
+
+test('the ferial tone: no forced staff, no syllable cut from its notes, no stop after ℟, and «sǽcula» with its accent', () => {
+  assert.equal(cleanScoreBody('(c3)ad(h)iu(h)tó\n(hi)ri(h)um.(h) (::)<sp>R/</sp>. Dó(h)mi(h)ne(h) in(h) sæ(h)cu(h)la(h) sæ(h)cu(h)ló(h)rum.(h) (::z-) A(h)'),
+    '(c3)ad(h)iu(h)tó(hi)ri(h)um.(h) (::)<sp>R/</sp> Dó(h)mi(h)ne(h) in(h) sǽ(h)cu(h)la(h) sæ(h)cu(h)ló(h)rum.(h) (::) A(h)');
+});
+
+test('«Dómino» is one word where a space follows its first notes', () => {
+  assert.equal(cleanScoreBody('(c4)cá(h)mus(d) (,) Dó(ixf!gh) mi(cd)no.(d) (::)'), '(c4)cá(h)mus(d) (,) Dó(ixf!gh)mi(cd)no.(d) (::)');
+});
+
+test('the dagger of a chant goes with the word it marks', () => {
+  const d = '<v>\\GreDagger</v>()';
+  assert.equal(cleanScoreBody(`pér(h)ma(g)nes(f) ${d} be(d)ne(e)dí(f)cta.(d) (::)`), `pér(h)ma(g)nes(f) <nlba>${d} be</nlba>(d)ne(e)dí(f)cta.(d) (::)`);
+  assert.equal(cleanScoreBody(`pér(h)ma(g)nes(f) ${d} Vir(d)go.(d) <i>T.P.</i>(::) Vir(d)go,(e)`),
+    `pér(h)ma(g)nes(f) <nlba>${d} Vir(d)go.(d) <i>T.P.</i>(::) Vir</nlba>(d)go,(e)`);
+});
