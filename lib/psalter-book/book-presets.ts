@@ -351,7 +351,7 @@ export function buildBookEditionPresets(catalog: BookPart[]): BookEditionPreset[
       category: 'complete',
       titleEn: 'Lauds, Vespers & Compline — Complete',
       titleLa: 'Laudes, Vesperæ & Completorium per totum annum',
-      description: 'The whole year in one book, in the Mundelein order: Ordinary, Proper of Seasons, Psalter, Compline, Saints, Commons & Office for the Dead',
+      description: 'The whole year in one book, in the Mundelein order: Ordinary, Proper of Time, Psalter, Compline, Saints, Commons & Office for the Dead',
       bookTitle: 'The Divine Office: Lauds, Vespers & Compline',
       bookSubtitle: 'Lauds, Vespers & Compline for the Whole Year (Liturgia Horarum)',
       sectionIds: [
@@ -442,7 +442,7 @@ export function buildBookEditionPresets(catalog: BookPart[]): BookEditionPreset[
       category: 'psalter',
       titleEn: 'Psalter for choir — psalms and canticles',
       titleLa: 'Psalterium chori — psalmi et cantica',
-      description: 'Four-week psalter and Proper of Seasons antiphons, limited to psalmody',
+      description: 'Four-week psalter and Proper of Time antiphons, limited to psalmody',
       bookTitle: 'Psalter for Choir',
       bookSubtitle: 'Psalms and Canticles',
       sectionIds: ['praenotanda-frontispiece', 'ordinarium-all', 'psalterium-intro-norma', ...psalterFullDayIds, ...allTemporeIds, 'completorium-all', 'complementaris-all', 'appendix-tonorum-all'],
