@@ -50,6 +50,10 @@ const FIXES: [text: string, right: string, score: RegExp, scoreRight: string][] 
   ['obtínuit et, virginálem', 'obtínuit et virginálem', /et,\(dgFE\)/, 'et(dgFE)'],
   // The index's row has the alleluia under one note, its notes given to «E u o», and nothing for «u a e»: the ending of tone 7a.
   ['portántes múnera sua, allelúia', 'portántes múnera sua, allelúia', /allelúia\(d\)\s*E\(fhfg\) u\(e\) o\(e\) \(::\) u\(\) a\(\) e\.\(\)/, 'al(d)le(fhfg)lú(e)ia.(e) (::) E(i) u(i) o(j) u(i) a(h) e.(gf) (::)'],
+  // A stray «r» made two notes hollow; the Dominican books' copy of the melody has «su(deDC)um».
+  ['exspectántibus dóminum suum', 'exspectántibus dóminum suum', /su\(derDC\)um/, 'su(deDC)um'],
+  // A bracket left out ran the star into the notes.
+  ['Lætétur cor quæréntium', 'Lætétur cor quæréntium', /tur\(f\\greheightstar\(\)/, 'tur(f) \\greheightstar()'],
   ['super eum, allelúia allelúia', 'super eum, allelúia, allelúia', /(?!)/, ''],
 ];
 
