@@ -33,6 +33,9 @@ export function cleanScoreBody(raw: string, english = false): string {
   // What is Latin spelling only (i for j, the ligatures) is left alone in an English hymn.
   if (!english) body = gabcWordsWithI(body);
   body = body.replace(/\(\s*z\s*\)/g, ' ');
+  // A word's space typed before its last note instead of after it («vá(f)mus (g)om(h)nes», Horis peráctis; «Quæ (h)ca»):
+  // the two words printed as one, «solvámusomnes».
+  body = body.replace(/([\p{L},.;:!?])[ \t]+(\([a-mA-M][^()]*\))(?=\p{L})/gu, '$1$2 ');
   // A verse's full stop left beside the next sign («e(g)ius(h::) .<sp>V/</sp>()»): back to its word.
   body = body.replace(/(\([^()]*\))\s+\.(?=<sp>[VR]\/)/g, '.$1 ');
   // What stands before a responsory's verse closes with a stop («Allelúia, allelúia ℣ Die ac nocte»).
