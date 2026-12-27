@@ -164,7 +164,8 @@ export function cleanScoreBody(raw: string, english = false): string {
   );
   // «T.P.» and its double bar go with the word they direct: one antiphon in ten that has them ended a staff there, and
   // «Allelúia» began the next (Saint Joseph, Second Vespers, 25 December 2026).
-  body = body.replace(/(<i>T\. ?[PQ]\.<\/i>(?:<v>[^<]*<\/v>)?\s*\([^()]*\)\s*)([^\s()<>]+)(?=\([a-m])/gu, '<nlba>$1$2</nlba>');
+  body = body.replace(/\bExtra <i>(T\. ?P\.<\/i>)/g, '<i>Extra $1');
+  body = body.replace(/(<i>(?:Extra )?T\. ?[PQ]\.<\/i>(?:<v>[^<]*<\/v>)?\s*\([^()]*\)\s*(?:<c>†<\/c>\(\)\s*)?)([^\s()<>]+)(?=\([a-m])/gu, '<nlba>$1$2</nlba>');
   // And the ℣ of a short responsory with its verse («á-spero. ℣» ended a staff, and «Glória Patri» began the next).
   body = body.replace(/(<sp>[VR]\/<\/sp>\s*\((?:::?)?\)\s*)([^\s()<>]+)(?=\([a-m])/gu, '<nlba>$1$2</nlba>');
   // «the Church-’s rock», two syllables sung, is not parted at a line's end.
@@ -172,6 +173,17 @@ export function cleanScoreBody(raw: string, english = false): string {
   // «Deo grátias» without its stop, in the Daytime Prayer's score.
   body = body.replace(/(ti-?\([^)]*\)as)(\([^)]*\)\s*\(::\)\s*)$/, '$1.$2');
   return body;
+}
+
+/** What stands among a score's words but is not sung: «T.P.», «In Lent», «For a man:», «as far as», and the daggers. */
+export const SCORE_DIRECTION = /(?:Extra )?T\. ?[PQ]\.|In Lent|In Quadr\.|(?:For|Pro) [^<>()]*:|as far as|usque ad|[†‡]/;
+
+/** Those directions in red for GregorioTeX, as the star, the ℣ and the stanza numbers beside them are. */
+export function directionsInRed(body: string): string {
+  return body
+    .replace(/<c>[^<]*<\/c>|\([^()]*\)|(In Lent|In Quadr\.)(?= )/g, (m, lent?: string) => (lent ? `<c><i>${lent}</i></c>` : m))
+    .replace(new RegExp(`(?<!<c>)<i>(${SCORE_DIRECTION.source})</i>`, 'g'), '<c><i>$1</i></c>')
+    .replace(/(?<!<c>)<v>((?:\\ )?\\GreDagger)<\/v>/g, '<c><v>$1</v></c>');
 }
 
 /**
