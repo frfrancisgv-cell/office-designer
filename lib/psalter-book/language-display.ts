@@ -48,6 +48,9 @@ function isSeasonalProper(section: BookSection): boolean {
     && /^tempore-(adventus|nativitatis|quadragesimae|paschali)$/.test(section.chapterId);
 }
 
+/** One of the Commons' antiphons for the Benedictus and the Magnificat, or Our Lady's on Saturday: printed in a list, as prose. */
+export const isListedAntiphon = (block: Pick<PsalterBlock, 'area' | 'type'>): boolean => block.area === 'antiphons' && block.type === 'prose';
+
 /** The effective language policy for a block, including selectively bilingual editions. */
 export function blockLanguageMode(
   block: Pick<PsalterBlock, 'area' | 'type' | 'hourKey' | 'canticleRef'>,
@@ -61,7 +64,7 @@ export function blockLanguageMode(
   if (!selective.intercessions && block.area === 'preces') return base;
   if (block.area === 'front-matter') return selective.frontMatter ? selective.mode : base;
   const wholeOffice = wholeOfficeInBoth(section, settings);
-  const antiphon = selective.antiphons && block.type.endsWith('antiphon');
+  const antiphon = selective.antiphons && (block.type.endsWith('antiphon') || isListedAntiphon(block));
   // Psalm 95 is the Ordinary's too, though its area is the invitatory's: it stood in one language
   // with its Gloria Patri in both (the owner, 21 December 2026). Not in the Appendix, which sings it once in each tone.
   const ordinary = selective.ordinary && (block.area === 'ordinarium' || (block.area === 'invitatory' && block.type === 'psalm' && section.partId !== 'appendix-tonorum'));
