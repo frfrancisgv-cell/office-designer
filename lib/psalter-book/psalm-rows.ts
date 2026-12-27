@@ -141,6 +141,7 @@ const ANSWERS: [en: RegExp, la: RegExp][] = [
   [/^They forgot the great number/i, /^non fuerunt memores/], // Ps 106, 7
   [/^They should arise and declare/i, /^Exsurgent et narrabunt/], // Ps 78, 6
   [/^All were created through him/i, /^Omnia per ipsum/], // Col 1, 16
+  [/^he will rest on her and not fall/i, /^et firmabitur in illa/], // Sir 15, 4
 ];
 
 const strophesText = (lines: VerseLine[]) => lines
