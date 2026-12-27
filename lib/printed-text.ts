@@ -50,11 +50,12 @@ export function headingHtml(text: string): string {
 
 /**
  * Intercessions, the people's response in italics and «Vel:» in red, marked as lib/latex/book-renderer.ts
- * marks them; `proseHtml` then sets them. «Vel:» goes to the next line with the response it offers.
+ * marks them; `proseHtml` then sets them. «Vel:» goes to the next line with the response it offers. So does
+ * «(vel:» before a petition offered for another.
  */
 export const precesText = (text: string): string => precesRuns(text)
   .map(run => (run.response ? `<i>${run.text}</i>` : run.text)).join('')
-  .replace(/(?<![\p{L}(\[>])((?:Vel|Or):)( ?)/gu, (_, or: string, space: string) => `<i class="red-sign">${or}</i>${space && '\u00a0'}`);
+  .replace(/((?<![\p{L}(\[>])(?:Vel|Or):|(?<=\()(?:vel|or):)( ?)/gu, (_, or: string, space: string) => `<i class="red-sign">${or}</i>${space && '\u00a0'}`);
 
 /** An antiphon with its label run into it («Pro virgine: Veniénte Sponso…»), the label in red italics; `proseHtml` then sets it. */
 export const labelledText = (...of: Parameters<typeof runInLabel>): string | undefined => {

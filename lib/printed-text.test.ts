@@ -30,6 +30,14 @@ test('the people’s response in the intercessions is in italics, and «Vel:» i
   assert.equal(precesText('No response here.'), 'No response here.');
 });
 
+test('the bracketed «vel:» before a petition offered for another is in red, its bracket not', () => {
+  assert.equal(proseHtml(precesText('Orémus: Exáudi nos.\n\nPópulum tuum custódi.\n(vel: Gentem nostram defénde.)')),
+    'Orémus: <i>Exáudi nos.</i>\n\nPópulum tuum custódi.\n(<i class="red-sign">vel:</i>\u00a0Gentem nostram defénde.)');
+  assert.equal(proseHtml(precesText('Let us pray: Hear us.\n\nGuard your people.\n(or: Kindly defend our nation.)')),
+    'Let us pray: <i>Hear us.</i>\n\nGuard your people.\n(<i class="red-sign">or:</i>\u00a0Kindly defend our nation.)');
+  assert.doesNotMatch(precesText('We pray (for: all).'), /red-sign/, 'the end of a word is not «or:»');
+});
+
 test('a label run into an antiphon is in red, in the language of the directions', () => {
   const block = { type: 'prose' as const, textLa: 'Pro presbytero: Omnibus ómnia factus sum.', textEn: 'For a priest: I have become all things to all.' };
   assert.equal(proseHtml(labelledText(block, 'la', true)!), '<i class="red-sign">For a priest:</i> Omnibus ómnia factus sum.');
