@@ -160,6 +160,17 @@ const RESPONSORY_POINTS: [RegExp, string][] = [
   [/(\* In sánguine tuo\. Redemísti)(?=\s*℣)/g, '$1.'],
   [/\* Glóriam[.,] Dómini\./g, '* Glóriam Dómini.'],
   [/(℟\. Elégit eam Deus) \*/g, '$1, *'],
+  // Its chant for Easter Time, as at every other season, has «Deus» and «facit».
+  [/(℟\. Elégit eam) Dóminus,? (?=et præelégit eam, \* Allelúia)/g, '$1 Deus, '],
+  [/(eam, \* Allelúia, allelúia\. Elégit\.\s*℣\. In tabernáculo suo habitáre) fecit/g, '$1 facit'],
+  // The cue in one form on every day: the source has «Ego», «Iusti» and «Elégit» each time, «Benedíctus es» twice in four.
+  [/((?:\* Miserére mei|Glória Patri)\. Ego) dixi\./g, '$1.'],
+  [/((?:\* In perpétuum vivent|Glória Patri)\. Iusti) autem\./g, '$1.'],
+  [/((?:\* Et præelégit eam|Glória Patri)\. Elégit) eam\./g, '$1.'],
+  [/(\* In firmaménto cæli\.\s+(?:Glória Patri\. )?Benedíctus)\./g, '$1 es.'],
+  [/(℟\. Sancti et iusti) (?=in Dómino)/g, '$1, '],
+  [/(℟\. Fulgébunt iusti), (?=sicut sol)/g, '$1 '],
+  [/(℣\. Et lætabúntur omnes recti corde), \*/g, '$1. *'],
   [/\bAve María(?=[,.])/g, 'Ave, María'],
   [/\bTénui eum, nec, dimíttam/g, 'Ténui eum nec dimíttam'],
 ];
