@@ -104,7 +104,7 @@ const BARS: [text: string, score: RegExp, right: string][] = [
 ];
 
 export function fixHymnBars(gabc: string, textLa: string): string {
-  return withAmen(BARS.reduce((g, [text, score, right]) => (textLa.includes(text) ? g.replace(score, right) : g), gabc), textLa);
+  return withAmen(BARS.reduce((g, [text, score, right]) => (textLa.includes(text) ? g.replace(score, right) : g), unnoteElided(gabc)), textLa);
 }
 
 /** Compline's antiphons of Our Lady, filed with the hymns, have no Amen. */
@@ -173,6 +173,16 @@ function partElided(gabc: string): string {
     const parts = splitLatinWord(word);
     return parts.length === 2 && !/^cui$/i.test(word) ? `${parts[0]}(${notes})${parts[1]}${point}()` : m;
   });
+}
+
+/**
+ * Five hymns gave the elided vowel a hollow note («Chris(hi)tí(g)que(hr) a(h)mó»), which no other hymn has. One had
+ * the next vowel's first note beside it («be(ed)á(g)te(ghr) A(h)pós»): that goes to the vowel that is sung. It goes
+ * before the English is fitted, which filled it with a syllable too many («refusing the love»).
+ */
+function unnoteElided(gabc: string): string {
+  return gabc.replace(/([aeiouæœ]m?(?:<\/i>)?[,;:.]?) ?\(([a-m]?)([a-m])r\)(\s*)([aeiouáéíóúæœǽh]\p{L}*)\(([^()]*)\)/giu,
+    (_, vowel: string, first: string, _hollow: string, space: string, next: string, notes: string) => `${vowel}()${space}${next}(${first}${notes})`);
 }
 
 /**
