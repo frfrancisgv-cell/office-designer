@@ -58,6 +58,11 @@ export function fixAntiphonText(text: string): string {
   return FIXES.reduce((t, [wrong, right]) => t.replace(wrong, right), text).replace(/(?<=\p{L}) \/(\p{L}+)/gu, ' ($1)');
 }
 
+/** «Spirítui sancto» under the doxology's notes, in the Dedication's responsories. */
+export function fixResponsoryScore(gabc: string): string {
+  return gabc.replace(/(Sp[ií]\([^)]*\)r[ií]\([^)]*\)tu\([^)]*\)i\([^)]*\)\s+)s(?=an)/g, '$1S');
+}
+
 /** A score is mended only where its text has the fault. */
 export function fixAntiphonScore(gabc: string, textLa: string): string {
   // A score with the endings of two tones («In cýmbalis», IV Sunday of Lent) keeps the first, whose tone it is given.
