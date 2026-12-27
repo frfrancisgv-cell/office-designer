@@ -60,7 +60,9 @@ export function fixAntiphonText(text: string): string {
 
 /** A score is mended only where its text has the fault. */
 export function fixAntiphonScore(gabc: string, textLa: string): string {
-  return FIXES.reduce((g, [wrong, , score, right]) => (textLa.includes(wrong) ? g.replace(score, right) : g), gabc);
+  // A score with the endings of two tones («In cýmbalis», IV Sunday of Lent) keeps the first, whose tone it is given.
+  const oneEnding = gabc.replace(/(\(::\)\s*E\([^)]*\)\s*u\([^:]*\(::\))\s*E\([^)]*\)\s*u\([^:]*\(::\)\s*$/, '$1');
+  return FIXES.reduce((g, [wrong, , score, right]) => (textLa.includes(wrong) ? g.replace(score, right) : g), oneEnding);
 }
 
 /**

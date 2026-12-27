@@ -166,6 +166,8 @@ export function cleanScoreBody(raw: string, english = false): string {
   // «Allelúia» began the next (Saint Joseph, Second Vespers, 25 December 2026).
   body = body.replace(/\bExtra <i>(T\. ?P\.<\/i>)/g, '<i>Extra $1');
   body = body.replace(/(<i>(?:Extra )?T\. ?[PQ]\.<\/i>(?:<v>[^<]*<\/v>)?\s*\([^()]*\)\s*(?:<c>†<\/c>\(\)\s*)?)([^\s()<>]+)(?=\([a-m])/gu, '<nlba>$1$2</nlba>');
+  // Nor does the word before it leave its last syllable to begin the staff («tu- / is. T.P. † tuis», 27 December 2026).
+  body = body.replace(/([^\s()<>]+\([^()]*\)[^\s()<>]+\([^()]*\)\s*(?:\(::\)\s*)?)<nlba>(?=<i>(?:Extra )?T\. ?[PQ]\.)/gu, '<nlba>$1');
   // And the ℣ of a short responsory with its verse («á-spero. ℣» ended a staff, and «Glória Patri» began the next).
   body = body.replace(/(<sp>[VR]\/<\/sp>\s*\((?:::?)?\)\s*)([^\s()<>]+)(?=\([a-m])/gu, '<nlba>$1$2</nlba>');
   // «the Church-’s rock», two syllables sung, is not parted at a line's end.
