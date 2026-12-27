@@ -17,6 +17,9 @@ export function tieSpaces(text: string): string {
     .replace(/(?<=(?<!\d)\d{1,2}) (?=(?:ianu[aá]rii|febru[aá]rii|m[aá]rtii|apr[ií]lis|maii|i[uú]nii|i[uú]lii|aug[uú]sti|sept[eé]mbris|oct[oó]bris|nov[eé]mbris|dec[eé]mbris)(?!\p{L}))/giu, '\u00a0')
     // …as a day's title has them («17 / December»).
     .replace(/(?<=(?<!\d)\d{1,2}) (?=(?:January|February|March|April|May|June|July|August|September|October|November|December)(?!\p{L}))/gu, '\u00a0')
+    // …and of two days joined, the second goes with its «and» («between December 9 and / 10, 1294»).
+    .replace(/(?<=(?:January|February|March|April|May|June|July|August|September|October|November|December)[ \u00a0]\d{1,2} (?:and|or|to)) (?=\d{1,2}(?!\d))/gu, '\u00a0')
+    .replace(/(?<=(?<!\d)\d{1,2} (?:and|or|to|et|vel|ad)) (?=\d{1,2}[ \u00a0](?:January|February|March|April|May|June|July|August|September|October|November|December|\p{Ll}+(?:arii|árii|bris|ílis|ilis|ii|ptis|ústi|usti)\b))/gu, '\u00a0')
     // The place of a name: «et Epíscopo nostro / N.,» (the petition for the Pope and the bishop).
     .replace(/(?<=[\p{L})]) (?=N\.(?![\p{L}\d]))/gu, '\u00a0')
     // Nor a number from the word that counts it («Sacrosanctum Concilium, no. / 116», «Opere, pp. / 200»), nor, out of brackets
