@@ -178,6 +178,11 @@ export function cleanScoreBody(raw: string, english = false): string {
   body = body.replace(/(<i>(?:Extra )?T\. ?[PQ]\.<\/i>(?:<v>[^<]*<\/v>)?\s*\([^()]*\)\s*(?:<c>†<\/c>\(\)\s*)?)([^\s()<>]+)(?=\([a-m])/gu, '<nlba>$1$2</nlba>');
   // Nor does the word before it leave its last syllable to begin the staff («tu- / is. T.P. † tuis», 27 December 2026).
   body = body.replace(/([^\s()<>]+\([^()]*\)[^\s()<>]+\([^()]*\)\s*(?:\(::\)\s*)?)<nlba>(?=<i>(?:Extra )?T\. ?[PQ]\.)/gu, '<nlba>$1');
+  // The dagger to which «T.P. †» sends the singer goes with the word it marks: it ended a staff («pérmanes † / Virgo.»).
+  body = body.split(/(<nlba>[^]*?<\/nlba>)/u).map((part, i, all) => i % 2 ? part : part
+    .replace(/((?:<v>\\GreDagger<\/v>|<c>†<\/c>)\(\)\s*)([^\s()<>]+)(?=\([a-m])/gu, '<nlba>$1$2</nlba>')
+    .replace(/((?:<v>\\GreDagger<\/v>|<c>†<\/c>)\(\)\s*)$/u, (dagger) => (all[i + 1] ? `\u0000${dagger}` : dagger)))
+    .join('').replace(/\u0000([^\u0000]*?)<nlba>/gu, '<nlba>$1');
   // And the ℣ of a short responsory with its verse («á-spero. ℣» ended a staff, and «Glória Patri» began the next).
   body = body.replace(/(<sp>[VR]\/<\/sp>\s*\((?:::?)?\)\s*)([^\s()<>]+)(?=\([a-m])/gu, '<nlba>$1$2</nlba>');
   // «the Church-’s rock», two syllables sung, is not parted at a line's end.
