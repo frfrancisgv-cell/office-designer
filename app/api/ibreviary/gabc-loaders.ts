@@ -142,7 +142,7 @@ function loadAntCsv(): AntEntry[] {
     const incipit  = c[0] || '';
     const gabc     = fixGabcLatinAccents(c[7] || '');
     const gbId     = parseInt(c[8] || '0', 10) || 0;
-    const mode     = c[3] || '';
+    const mode     = (c[3] || '').split('/')[0]; // «E/4*e», a choice of two tones (In cýmbalis): the first is sung
     const occasion = c[9] || '';
     const office   = c[10] || '';
     const place    = c[11] || '';
