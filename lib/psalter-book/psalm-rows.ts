@@ -129,19 +129,19 @@ function linesWithVerses(content: string, nums: (number | null)[]): { lines: Ver
  * line, and the Latin line that answers it.
  */
 const ANSWERS: [en: RegExp, la: RegExp][] = [
-  [/^He leads down to the depths/i, /^deducit usque ad inferos/], // Tb 13, 2
+  [/^He leads down to the depths/i, /^deduci[ts] (?:usque )?ad inferos/i], // Tb 13, 2
   [/^Was it not I, the Lord/i, /^Numquid non ego Dominus/], // Is 45, 21
   [/^For Israel.s witness/i, /^testimonium Israel/], // Ps 122, 4
-  [/^I hate the deeds of the crooked/i, /^facientem praevaricationes|^facientem prævaricationes/], // Ps 101, 3
+  [/^I hate the deeds of the crooked/i, /^faciente[ms] pr(?:ae|æ)varicationes/i], // Ps 101, 3
   [/^When he was made to suffer/i, /^cum pateretur/], // 1 Pt 2, 23
   [/^Or shed innocent blood/i, /^nec sanguinem innocentem/], // Jer 7, 6
-  [/^You who are to remind the Lord/i, /^Qui commonetis Dominum/], // Is 62, 6
-  [/^To pour out on them my fury/i, /^ut effundam super eas/], // Zep 3, 8
-  [/^Those who see me in the street/i, /^qui videbant me foras/], // Ps 31, 12
+  [/^You who are to remind the Lord/i, /^Qui (?:commonetis|reminiscimini) Domin/i], // Is 62, 6
+  [/^To pour out on them my fury/i, /^(?:ut|et) effundam super e[ao]s/i], // Zep 3, 8
+  [/^Those who see me in the street/i, /^qui videbant me,? foras/i], // Ps 31, 12
   [/^They forgot the great number/i, /^non fuerunt memores/], // Ps 106, 7
-  [/^They should arise and declare/i, /^Exsurgent et narrabunt/], // Ps 78, 6
+  [/^They should arise and declare/i, /^(?:et )?exsurgent,? et narrabunt/i], // Ps 78, 6
   [/^All were created through him/i, /^Omnia per ipsum/], // Col 1, 16
-  [/^he will rest on her and not fall/i, /^et firmabitur in illa/], // Sir 15, 4
+  [/^he will rest on her and not fall/i, /^et firmabitur in ill[ao]/i], // Sir 15, 4
 ];
 
 const strophesText = (lines: VerseLine[]) => lines
@@ -229,7 +229,7 @@ export function rowsByVerse(
     // the row above (it stood beside «Flúminis rivi», the next verse, and set «The waters of a river» a strophe late).
     if (j >= end && !answer) return [];
     // Ps 22, 30c: the English says «Ánima autem mea illi vivet» in the line it numbers 31.
-    if (j > 0 && /^anima autem mea illi vivet/i.test(plainPsalmLine(other.lines[j - 1].text))) j -= 1;
+    if (j > 0 && /^(?:anima autem mea|et anima mea) illi vivet/i.test(plainPsalmLine(other.lines[j - 1].text))) j -= 1;
     return j > 0 && j < other.lines.length ? [(swap ? [j, i] : [i, j]) as [number, number]] : [];
   });
   const candidates = [...starts(l, e, true), ...starts(e, l, false)].sort((a, b) => a[0] - b[0] || a[1] - b[1]);

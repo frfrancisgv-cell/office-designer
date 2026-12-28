@@ -464,6 +464,8 @@ export interface PsalterBookSettings {
 
   // 5. Per-Area Language Selection
   bilingualColumnOrder: 'en-la' | 'la-en';
+  /** The Latin of the psalms and canticles: the traditional Vulgate of the Roman Breviary, or the Nova Vulgata that Liturgia Horarum prints. */
+  latinPsalter: 'vulgate' | 'nova-vulgata';
   areaLanguages: Record<LiturgicalArea, AreaLanguageMode>;
   selectiveBilingual: SelectiveBilingualSettings;
 }
@@ -591,6 +593,7 @@ export const STYLE_ELEMENT_META: {
 
 export const DEFAULT_PSALTER_SETTINGS: PsalterBookSettings = {
   bilingualColumnOrder: 'en-la',
+  latinPsalter: 'vulgate',
   contentScope: 'full',
   includeResponsories: true,
   oneEndingPerMode: false,
