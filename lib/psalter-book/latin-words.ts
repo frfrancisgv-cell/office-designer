@@ -244,6 +244,33 @@ export function stripSourcePageRefs(text: string): string {
 // A hymn's page («HYMNUS Verbum salútis, 192») is marked «h»: it is cited as the
 // page that prints the hymn, which may be after the one where its source page begins.
 export const sourcePageMarker = (tome: number, page: number, hymn = false) => `⟦lh:${tome}:${page}${hymn ? 'h' : ''}⟧`;
+/**
+ * The part of a page a direction cites: «INTERCESSIONS from the Common of Holy Women (p. …)» is to name the page where the
+ * intercessions are, not the one before it, where the Latin book's page begins. Marked i (intercessions), a (the psalms) or
+ * c (the collect), each with an anchor of its own in the book.
+ */
+export const SOURCE_PARTS: [RegExp, string][] = [
+  [/^(?:INTERCESSIONS|PRECES)\b/i, 'i'],
+  [/^(?:Psalms|Psalmi|Psalmody|Psalmodia|Antiphons|Antiphonæ)(?!\p{L})/iu, 'a'],
+  [/^(?:Collect|Oratio)\b/i, 'c'],
+];
+export function citeParts(text: string): string {
+  let clause = 0;
+  let lastClause = 0;
+  return text.replace(/((?<=[)⟧\p{Ll}])\.\s+(?=\p{Lu}\p{Ll}|(?![IVXL]+(?!\p{L}))\p{Lu}{3}))|⟦(lh:\d:\d+)h?⟧/gu, (match, stop: string | undefined, key: string, offset: number) => {
+    if (stop) {
+      clause = offset + match.length;
+      // «p. ⟦…⟧», «pp. …» and «no. 5» end no sentence.
+      if (/(?:^|[^\p{L}])(?:pp?|nos?|cf|n)\.\s+$/iu.test(text.slice(0, clause))) clause = lastClause;
+      lastClause = clause;
+      return match;
+    }
+    const opening = text.slice(clause).replace(/<[^>]*>/g, '').trimStart();
+    const part = SOURCE_PARTS.find(([words]) => words.test(opening))?.[1] ?? '';
+    // (All of «HYMN Te Deum (p. …). Collect, as in the Proper (p. …)» was marked as a hymn's.)
+    return part ? `⟦${key}${part}⟧` : match;
+  });
+}
 /** A marker in a text (not global: for testing). */
 export const SOURCE_PAGE_MARKER = /⟦lh:(\d):(\d+)(?:h(?::[a-z]+)?)?⟧/;
 /**
@@ -275,9 +302,12 @@ export function markSourcePageRefs(text: string, tome: number): { text: string; 
  */
 export function resolveSourcePages(text: string, sourcePages?: { pages: Record<string, number>; printed: Set<string>; keepRepeats?: boolean }): string {
   const DROP = '\u0000';
-  const resolved = text.replace(/⟦(lh:\d:\d+)(h?)(?::([a-z]+))?⟧/g, (_, key: string, hymn: string, slug?: string) => {
-    const page = (slug ? sourcePages?.pages[`${key}h:${slug}`] : undefined)
-      ?? (hymn ? sourcePages?.pages[`${key}h`] : undefined) ?? sourcePages?.pages[key];
+  const resolved = text.replace(/⟦(lh:\d:)(\d+)([hiac]?)(?::([a-z]+))?⟧/g, (_, tome: string, n: string, part: string, slug?: string) => {
+    const key = `${tome}${n}`;
+    // The Latin books are at times a page out themselves («HYMNUS Gáudium mundi, 1137», of a hymn on 1136): a hymn cited
+    // by its words is looked for on the pages next to it too.
+    const byWords = slug ? [0, -1, 1].map((d) => sourcePages?.pages[`${tome}${Number(n) + d}h:${slug}`]).find((p) => p !== undefined) : undefined;
+    const page = byWords ?? (part ? sourcePages?.pages[`${key}${part}`] : undefined) ?? sourcePages?.pages[key];
     if (page !== undefined) return String(page);
     return sourcePages?.printed.has(key) ? '?' : DROP;
   });
