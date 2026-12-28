@@ -4,6 +4,7 @@ import { generateCanonicalOffice } from '@/lib/liturgy/office-engine';
 import { antiphonOccasionCodes, getCommonOccasionCode, getLiturgicalContext, hymnOccasionCodes, invitatoryOccasionCodes, responsoryOccasionCodes, sundayGospelAntiphonWeek } from '@/lib/liturgy/calendar-context';
 import type { OfficeHour } from '@/lib/liturgy/calendar-context';
 import { hasOcoProper } from '@/app/api/ibreviary/gabc-lookup';
+import { latinPsalterOf } from '@/lib/liturgy/traditional-latin';
 import { mendChant } from '@/lib/liturgy/mend-chant';
 import { propagateTones } from '@/lib/psalm-tones/propagate';
 import { textFromChant, chantTextCoverage } from '@/lib/liturgy/latin-propers';
@@ -18,6 +19,7 @@ import type { Block } from '@/lib/types';
  *   hour        — lauds | vespers | compline | terce | sext | none | readings
  *   lang        — en | la (default: en)
  *   collection  — grail | abbey (default: grail)
+ *   latinPsalter — nova-vulgata | vulgate: the Latin of the psalms and canticles (default: nova-vulgata)
  *   psalterWeek — 1 | 2 | 3 | 4 (default: 1)
  *   daytimePsalmody — psalter | complementary (default: psalter)
  *   includeInvitatory — true when this is the first office of the day;
@@ -65,6 +67,7 @@ export async function GET(request: NextRequest) {
       hour,
       lang,
       collection,
+      latinPsalter: latinPsalterOf(searchParams.get('latinPsalter')),
       psalterWeek,
       daytimePsalmody,
       includeInvitatory,

@@ -4,6 +4,7 @@
 data/english-word-divisions.json
 data/hymn-completions.json
 data/hymns-metrical.en.json
+data/vulgate-psalter.json
 lib/liturgy/antiphon-fixes.ts
 lib/liturgy/antiphon-fixes.test.ts
 lib/liturgy/hymn-fixes.ts

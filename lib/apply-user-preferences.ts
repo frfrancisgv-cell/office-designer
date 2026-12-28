@@ -5,7 +5,7 @@ import type { CreatedTone } from './psalm-tones/creator';
 import { autoPointPsalm } from '@/components/psalm-utils';
 import { getVariants } from './psalm-tones/tone-data';
 import {
-  applyStructureTemplate, filterIBreviarySections, filterOfficeBlocks, isGospelCanticle,
+  applyStructureTemplate, filterIBreviarySections, filterOfficeBlocks, isGospelCanticle, latinPsalterQuery,
   psalmToneOverrideFor, sectionForHeading,
 } from './user-preferences';
 import { nameSource } from './blocks';
@@ -233,13 +233,15 @@ function preferredLanguage(profile: PsalmPointingPreference, officeLanguage: Use
   return officeLanguage === 'en' || officeLanguage === 'la' ? officeLanguage : null;
 }
 
-async function loadPreferredText(block: Block, profile: PsalmPointingPreference, officeLanguage: UserPreferences['defaultLanguage']): Promise<Block> {
+async function loadPreferredText(
+  block: Block, profile: PsalmPointingPreference, officeLanguage: UserPreferences['defaultLanguage'], latinPsalter: UserPreferences['latinPsalter'],
+): Promise<Block> {
   const lang = preferredLanguage(profile, officeLanguage);
   if (!lang) throw new Error('Choose English or Latin for automatic pointing when the office language is not English or Latin.');
   const needsReplacement = profile.language !== 'office' && lang !== officeLanguage;
   if (!needsReplacement && (!block.lang || block.lang === lang)) return { ...block, lang };
   if (!block.psalmNumber) throw new Error('This block has no psalm or canticle reference for loading its preferred language.');
-  const query = new URLSearchParams({ psalm: String(block.psalmNumber) });
+  const query = new URLSearchParams({ psalm: String(block.psalmNumber), ...(lang === 'la' ? latinPsalterQuery(latinPsalter) : {}) });
   if (lang === 'la') query.set('collection', 'jgabc');
   const response = await fetch(`/api/psalm-text?${query.toString()}`);
   if (!response.ok) throw new Error(await responseError(response));
@@ -337,7 +339,7 @@ async function withSecondLanguage(
   }
   const other = lang === 'en' ? 'la' : 'en';
   try {
-    const response = await fetch(`/api/liturgy?${new URLSearchParams({ date, hour, lang: other }).toString()}`);
+    const response = await fetch(`/api/liturgy?${new URLSearchParams({ date, hour, lang: other, ...latinPsalterQuery(preferences.latinPsalter) }).toString()}`);
     if (!response.ok) throw new Error(await responseError(response));
     const data = await response.json();
     const result = pairSecondLanguage(blocks, (data.blocks ?? []) as Block[], other, chosen);
@@ -446,7 +448,7 @@ export async function applyUserPreferences(
     const { engine, override } = engines.get(block.id) ?? { engine: profile.engine };
     // The language stays the profile's: an override names a tone, not a
     // psalter, and the psalm is still sung in the office's own language.
-    const localized = await loadPreferredText(block, profile, language);
+    const localized = await loadPreferredText(block, profile, language, preferences.latinPsalter);
     if (engine === 'none') return [localized];
     if (engine === 'philip-thomas' && localized.lang !== 'la') return [await pointPhilipThomasTone(localized)];
     // The marks under the syllables are an English pointing. Latin is sung to the tone's own cadences,
@@ -510,7 +512,7 @@ async function otherLanguageOf(
 ): Promise<SecondText> {
   const block = blocks.find(b => b.id === id);
   const lang = (block?.lang ?? made.lang) === 'la' ? 'en' : 'la';
-  const response = await fetch(`/api/liturgy?${new URLSearchParams({ date: made.date, hour: made.hour, lang }).toString()}`);
+  const response = await fetch(`/api/liturgy?${new URLSearchParams({ date: made.date, hour: made.hour, lang, ...latinPsalterQuery(preferences.latinPsalter) }).toString()}`);
   if (!response.ok) throw new Error(await responseError(response));
   const data = await response.json();
   const everywhere = Object.fromEntries(blocks.filter(b => b.type === 'heading')

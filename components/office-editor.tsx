@@ -14,6 +14,7 @@ import { useOfficeBlocks } from '@/hooks/useOfficeBlocks';
 import { useOfficeSettings } from '@/hooks/useOfficeSettings';
 import { useUserPreferences } from '@/hooks/useUserPreferences';
 import { applyUserPreferences, pointByPreferences, withLanguages } from '@/lib/apply-user-preferences';
+import { latinPsalterQuery } from '@/lib/user-preferences';
 
 export default function OfficeEditor() {
   const { preferences, setPreferences, resetPreferences } = useUserPreferences();
@@ -123,7 +124,7 @@ export default function OfficeEditor() {
   const fetchOfflineLiturgy = async () => {
     setIsLoading(true);
     try {
-      const queryParams = new URLSearchParams({ date: selectedDate, hour: selectedHour, lang: selectedLang });
+      const queryParams = new URLSearchParams({ date: selectedDate, hour: selectedHour, lang: selectedLang, ...latinPsalterQuery(preferences.latinPsalter) });
       const res = await fetch(`/api/liturgy?${queryParams.toString()}`);
       const data = await res.json();
       if (data.blocks && data.blocks.length > 0) {
@@ -381,7 +382,7 @@ export default function OfficeEditor() {
                       toolsTarget={toolsTarget}
                       officeDate={selectedDate} officeHour={selectedHour}
                       officeLang={made?.lang} chooseLanguage={async choice => setBlocks(await withLanguages(blocks, block.id, choice, made, preferences))}
-                      pointText={psalm => pointByPreferences(psalm, preferences)}
+                      pointText={psalm => pointByPreferences(psalm, preferences)} latinPsalter={preferences.latinPsalter}
                       onClick={() => { setActiveBlockId(block.id); scrollSidebarToBlock(block.id); setInsertAfterIdx(idx); }}
                     />
                   </React.Fragment>

@@ -112,7 +112,7 @@ function loadNovaVulgata(): Map<number, NovaVulgataVerse[]> {
 }
 
 /** Parse "1-8", "5", or a discontiguous "1-3,9-12" selection. */
-function verseFilter(verses?: string): ((num: number) => boolean) | null {
+export function verseFilter(verses?: string): ((num: number) => boolean) | null {
   if (!verses) return null;
   const ranges = verses.trim().split(/\s*[,;]\s*/).map(part => {
     const match = part.match(/^(\d+)\s*(?:[-–]\s*(\d+))?$/);

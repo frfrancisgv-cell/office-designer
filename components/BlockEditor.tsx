@@ -3,7 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { SUNG_TYPES, TRANSLATED_TYPES } from '@/lib/blocks';
-import { Block, GabcCandidate, HymnEnglishMode } from '@/lib/types';
+import { Block, GabcCandidate, HymnEnglishMode, type UserPreferences } from '@/lib/types';
 import { setHymnEnglish, stanzasAfterScore } from '@/lib/hymn-options';
 import { PsalmSyllableEditor } from './PsalmSyllableEditor';
 import { GabcRenderer, type BookScore } from './GabcRenderer';
@@ -58,6 +58,8 @@ interface BlockEditorProps {
   chooseLanguage: (choice: BlockLanguages) => Promise<void>;
   /** Points a psalm as the settings have it. */
   pointText: (block: Block) => Promise<AppliedPreferences>;
+  /** Which Latin a psalm's text is loaded in. */
+  latinPsalter?: UserPreferences['latinPsalter'];
 }
 
 export function BlockEditor({
@@ -82,6 +84,7 @@ export function BlockEditor({
   officeLang,
   chooseLanguage,
   pointText,
+  latinPsalter,
 }: BlockEditorProps) {
   const printed = prints[prints.length - 1];
   const textStyle = printed && bookStyle(printed, page);
@@ -427,7 +430,7 @@ export function BlockEditor({
     handleRestoreIbreviaryText,
     handleAutoPoint,
     handlePhilipThomas,
-  } = useBlockPointing(block, updateBlock, insertBlock, index, pointText);
+  } = useBlockPointing(block, updateBlock, insertBlock, index, pointText, latinPsalter);
 
   // The click that opens a block also puts the cursor where it fell.
   const rootRef = React.useRef<HTMLDivElement>(null);

@@ -1,5 +1,6 @@
 import { useState, useMemo, useEffect } from 'react';
-import { Block } from '@/lib/types';
+import { Block, type UserPreferences } from '@/lib/types';
+import { latinPsalterQuery } from '@/lib/user-preferences';
 import { getToneNames, getVariants, getPresetGabc, hasSolemnForm, SOLEMN_BY_DEFAULT } from '@/lib/psalm-tones/tone-data';
 import { stripPointing } from '@/lib/psalm-tones/strip';
 import { latinVerses, sungVerseInBase, sungVerseRange } from '@/lib/psalm-tones/first-verse';
@@ -12,6 +13,7 @@ export function useBlockPointing(
   insertBlock?: (index: number, newBlock: Omit<Block, 'id'>) => void,
   index?: number,
   pointText?: (block: Block) => Promise<AppliedPreferences>,
+  latinPsalter: UserPreferences['latinPsalter'] = 'nova-vulgata',
 ) {
   const [showPointEditor, setShowPointEditor] = useState(false);
   const toneNames = useMemo(() => [...getToneNames(), 'Custom'], []);
@@ -252,7 +254,8 @@ export function useBlockPointing(
     setPointingError(null);
     const name = `${lang === 'la' ? 'Latin' : 'English'} text for ${block.psalmNumber}`;
     try {
-      const res = await fetch(`/api/psalm-text?psalm=${encodeURIComponent(String(block.psalmNumber))}${lang === 'la' ? '&collection=jgabc' : ''}`);
+      const query = new URLSearchParams({ psalm: String(block.psalmNumber), ...(lang === 'la' ? { collection: 'jgabc', ...latinPsalterQuery(latinPsalter) } : {}) });
+      const res = await fetch(`/api/psalm-text?${query.toString()}`);
       if (!res.ok) { setPointingError(await errorFrom(res, `No ${name}`)); return; }
       const data = await res.json();
       if (!data.rawText) { setPointingError(`No ${name}.`); return; }

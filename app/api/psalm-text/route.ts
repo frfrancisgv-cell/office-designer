@@ -1,8 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getEntryByKey, getPsalmText, getCanticleText, listAllKeys, PsalmCollection } from '@/lib/psalm-tones/psalm-index';
 import { hebrewToVulgate } from '@/lib/liturgy/psalm-numbering';
-import { getCorpusGospelCanticle, getCorpusLatinCanticle, withLatinStrophes } from '@/lib/liturgy/horarum-corpus';
-import { getLatinPsalmText, getLatinCanticleText, getLatinGospelCanticleText } from '@/lib/liturgy/latin-texts';
+import { latinCanticle, latinGospelCanticle, latinPsalm, latinPsalterOf, type LatinPsalter } from '@/lib/liturgy/traditional-latin';
 import { getEnglishGospelCanticleText } from '@/lib/liturgy/english-canticles';
 import type { GospelCanticle } from '@/lib/liturgy/english-canticles';
 
@@ -14,6 +13,7 @@ import type { GospelCanticle } from '@/lib/liturgy/english-canticles';
  *   ot=N / nt=N      — OT or NT canticle number
  *   key=xxx          — raw normalised key (e.g. "psalm-117", "ot-3")
  *   collection=grail|abbey  — preferred collection (default: grail)
+ *   latinPsalter=nova-vulgata|vulgate — which Latin (default: nova-vulgata)
  *   list=true        — list all available keys
  *
  * Returns: { key, title, rawText, verses, source } or { error }
@@ -27,9 +27,8 @@ function cleanEntry(entry: any) {
 
 
 
-function getLocalLatinPsalm(hebrewNumStr: string) {
-  const found = getLatinPsalmText(hebrewNumStr);
-  const rawText = found && withLatinStrophes(found, hebrewNumStr);
+function getLocalLatinPsalm(hebrewNumStr: string, latinPsalter: LatinPsalter) {
+  const rawText = latinPsalm(hebrewNumStr, undefined, latinPsalter);
   if (!rawText) return null;
   return {
     key: `jgabc-psalm-${hebrewNumStr}`,
@@ -40,8 +39,8 @@ function getLocalLatinPsalm(hebrewNumStr: string) {
   };
 }
 
-async function fetchJgabcLatinPsalm(hebrewNumStr: string) {
-  const local = getLocalLatinPsalm(hebrewNumStr);
+async function fetchJgabcLatinPsalm(hebrewNumStr: string, latinPsalter: LatinPsalter) {
+  const local = getLocalLatinPsalm(hebrewNumStr, latinPsalter);
   if (local) return local;
 
   const vulgateNum = hebrewToVulgate(hebrewNumStr);
@@ -76,7 +75,16 @@ async function fetchJgabcLatinPsalm(hebrewNumStr: string) {
 
 
 export async function GET(request: NextRequest): Promise<NextResponse> {
+  try {
+    return await answer(request);
+  } catch (error) {
+    return NextResponse.json({ error: error instanceof Error ? error.message : String(error) }, { status: 500 });
+  }
+}
+
+async function answer(request: NextRequest): Promise<NextResponse> {
   const { searchParams } = new URL(request.url);
+  const latinPsalter = latinPsalterOf(searchParams.get('latinPsalter'));
 
   if (searchParams.get('list') === 'true') {
     return NextResponse.json({ keys: listAllKeys() });
@@ -98,7 +106,7 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
       if (collection === 'jgabc' || lang === 'la') {
         const type = canticleMatch[1].toLowerCase() as 'ot' | 'nt';
         const num = parseInt(canticleMatch[2], 10);
-        const rawText = getCorpusLatinCanticle(`${type.toUpperCase()} ${num}`) || getLatinCanticleText(type, num);
+        const rawText = latinCanticle(type, num, latinPsalter);
         if (!rawText) {
           return NextResponse.json({ error: `Canticle ${psalmNum} has no Latin text mapped yet` }, { status: 404 });
         }
@@ -122,7 +130,7 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
     if (gospelMatch) {
       if (collection === 'jgabc' || lang === 'la') {
         const canticleName = gospelMatch[1];
-        const rawText = getCorpusGospelCanticle(canticleName) || getLatinGospelCanticleText(canticleName);
+        const rawText = latinGospelCanticle(canticleName, latinPsalter);
         if (!rawText) {
           return NextResponse.json({ error: `No Latin text on file for ${canticleName}` }, { status: 404 });
         }
@@ -184,7 +192,7 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
 
     // Standard psalm fallback
     if (collection === 'jgabc' || lang === 'la') {
-      const latinEntry = await fetchJgabcLatinPsalm(psalmNum);
+      const latinEntry = await fetchJgabcLatinPsalm(psalmNum, latinPsalter);
       if (latinEntry) return NextResponse.json(latinEntry);
       // Do not fall through to the English index. The caller asked for Latin
       // and marks the block lang='la' on any 200, so an English psalm handed

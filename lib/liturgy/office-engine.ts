@@ -18,7 +18,7 @@ import type { Block } from '@/lib/types';
 import { COMPLEMENTARY_PSALMODY, DAYTIME_PSALTER, OFFICE_OF_READINGS_PSALTER, PSALTER_SCHEMA, COMPLINE_PSALMS, SUNDAY_FIRST_VESPERS } from './data/psalter-schema';
 import { getPsalmText, getCanticleText } from '@/lib/psalm-tones/psalm-index';
 import { getProperHymn } from './data/hymns';
-import { getLatinPsalmText, getLatinCanticleText, getLatinGospelCanticleText } from './latin-texts';
+import { latinCanticle, latinGospelCanticle, latinPsalm as latinPsalmOf, type LatinPsalter } from './traditional-latin';
 import { getEnglishGospelCanticleText } from './english-canticles';
 import type { GospelCanticle } from './english-canticles';
 import { getLiturgicalContext } from './calendar-context';
@@ -40,13 +40,15 @@ import {
 import { getLatinOfficeReadings } from './latin-office-readings';
 import { getMachineEnglishOfficeReadings } from './machine-office-readings';
 import { getLatinDaytimeText } from './latin-daytime';
-import { getCorpusGospelCanticle, getCorpusHour, getCorpusLatinCanticle, withLatinStrophes } from './horarum-corpus';
+import { getCorpusHour } from './horarum-corpus';
 
 export interface OfficeSpec {
   date: Date;
   hour: OfficeHour;
   lang?: 'en' | 'la';
   collection?: 'grail' | 'abbey';
+  /** The Latin of the psalms and canticles; the Nova Vulgata unless the other is asked for. */
+  latinPsalter?: LatinPsalter;
   psalterWeek?: 1 | 2 | 3 | 4;
   rank?: 'SOLEMNITY' | 'SUNDAY' | 'FEAST' | 'MEMORIAL' | 'FERIAL';
   saintName?: string;
@@ -217,21 +219,16 @@ function getAdvent1(year: number): Date {
   return new Date(Date.UTC(year, 11, 25 - daysBack));
 }
 
-const latinPsalm = (id: number | string, verses?: string): string | null => {
-  const text = getLatinPsalmText(id, verses);
-  return text && withLatinStrophes(text, id);
-};
-
 // ── Gospel Canticle Loader ────────────────────────────────────────────────────
 
-function getGospelCanticleText(canticleName: GospelCanticle, lang: 'en' | 'la'): string {
+function getGospelCanticleText(canticleName: GospelCanticle, lang: 'en' | 'la', latinPsalter?: LatinPsalter): string {
   // Latin and English have separate sources, and neither may stand in for the
   // other. The English branch used to look under a `lypsautierant/psautier/`
   // path left behind when the submodule was vendored, miss, and then fall
   // through to `jgabc-psalms/<name>.txt` — which is Latin. An English Vespers
   // therefore printed the Magnificat in Latin.
   const text = lang === 'la'
-    ? getCorpusGospelCanticle(canticleName) || getLatinGospelCanticleText(canticleName)
+    ? latinGospelCanticle(canticleName, latinPsalter)
     : getEnglishGospelCanticleText(canticleName);
   if (text) return text;
 
@@ -263,6 +260,7 @@ function getGospelCanticleText(canticleName: GospelCanticle, lang: 'en' | 'la'):
  */
 export async function generateCanonicalOffice(spec: OfficeSpec): Promise<Block[]> {
   const { hour, lang = 'en', collection = 'grail' } = spec;
+  const latinPsalm = (id: number | string, verses?: string) => latinPsalmOf(id, verses, spec.latinPsalter);
 
   // Resolve one authoritative calendar context. Evening precedence can move
   // Vespers and Compline to a coming Sunday or solemnity, so the hour is part
@@ -533,8 +531,7 @@ export async function generateCanonicalOffice(spec: OfficeSpec): Promise<Block[]
 
       let textContent = '';
       if (isCanticle && lang === 'la') {
-        textContent = getCorpusLatinCanticle(`${kind.toUpperCase()} ${num}`)
-          || getLatinCanticleText(kind, num)
+        textContent = latinCanticle(kind, num, spec.latinPsalter)
           || `[Canticum ${kind.toUpperCase()} ${unit.id} — ${unit.title} — nondum in fontibus latinis]`;
       } else if (isCanticle) {
         const c = getCanticleText(kind, isNaN(num) ? 1 : num);
@@ -842,7 +839,7 @@ export async function generateCanonicalOffice(spec: OfficeSpec): Promise<Block[]
       place: canticlePlace,
     });
 
-    const canticleText = getGospelCanticleText(canticleName as GospelCanticle, lang);
+    const canticleText = getGospelCanticleText(canticleName as GospelCanticle, lang, spec.latinPsalter);
     blocks.push({
       id: generateId(), type: 'psalm',
       content: canticleText,

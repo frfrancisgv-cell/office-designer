@@ -140,7 +140,8 @@ machinery. The app never reads it, so clone it only if you need those:
 3. **Set the page.** In the *Page* menu: paper (or a custom size), margins,
    typeface, text and chant size, line spacing, the color of the rubrics, page
    numbers and a running head. It is kept in the browser. *Settings* holds how
-   offices are made: English and Latin together, which chant has its notes, the
+   offices are made: English and Latin together, the Latin of the psalms (Nova
+   Vulgata or the traditional Vulgate), which chant has its notes, the
    hymn's English (plain, rhymed, or sung under the notes), the psalm tones and
    their endings, and the pointing. It applies to the next office loaded.
 4. **Edit.** Click any block to edit its text in place. The right sidebar is the

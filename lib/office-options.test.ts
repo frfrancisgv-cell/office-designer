@@ -15,7 +15,7 @@ import { toBookBlocks } from './office-to-book';
 import { antiphonPlace, antiphonYear } from './psalter-book/antiphon-label';
 import { pairSecondLanguage, secondUnderChant } from './second-language';
 import type { Block, OfficeSettings } from './types';
-import { DEFAULT_USER_PREFERENCES, normalizeUserPreferences } from './user-preferences';
+import { DEFAULT_USER_PREFERENCES, latinPsalterQuery, normalizeUserPreferences } from './user-preferences';
 
 const chant = DEFAULT_USER_PREFERENCES.chant;
 const hymn: Block = {
@@ -171,6 +171,14 @@ test('settings that cannot be are put right', () => {
   assert.ok(s.marginsIn!.top < paperOf(s).heightIn / 2);
   assert.equal(s.rubricColor, '#B91C1C');
   assert.equal(normalizeUserPreferences({ chant: { scores: 'x', fixedTone: 'nope' } }).chant.scores, 'all');
+});
+
+test('the Latin of the psalms is the Nova Vulgata until the traditional is chosen, for settings saved before it too', () => {
+  assert.equal(normalizeUserPreferences({ defaultLanguage: 'la' }).latinPsalter, 'nova-vulgata');
+  assert.equal(normalizeUserPreferences({ latinPsalter: 'septuagint' }).latinPsalter, 'nova-vulgata');
+  assert.equal(normalizeUserPreferences({ latinPsalter: 'vulgate' }).latinPsalter, 'vulgate');
+  assert.deepEqual(latinPsalterQuery('nova-vulgata'), {}); // the server is asked what it was always asked
+  assert.deepEqual(latinPsalterQuery('vulgate'), { latinPsalter: 'vulgate' });
 });
 
 test('both languages are set in columns, strophe level with strophe', () => {

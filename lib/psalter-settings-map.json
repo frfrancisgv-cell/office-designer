@@ -199,6 +199,10 @@
     "type": "'en-la' | 'la-en'",
     "here": "Settings, General: English and Latin together, At the left"
   },
+  "latinPsalter": {
+    "type": "'vulgate' | 'nova-vulgata'",
+    "here": "Settings, General: Latin of the psalms and canticles (the Nova Vulgata unless chosen)"
+  },
   "areaLanguages": {
     "type": "Record<'headings' | 'rubrics' | 'ordinarium' | 'invitatory' | 'hymns' | 'antiphons' | 'psalm-headings' | 'psalmody' | 'gospel-canticles' | 'readings' | 'responsories' | 'preces' | 'collects' | 'front-matter', 'en' | 'la' | 'bilingual-side-by-side' | 'bilingual-stacked'>",
     "here": "Settings, General: English and Latin together, by section"

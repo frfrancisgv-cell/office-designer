@@ -312,6 +312,8 @@ export interface UserPreferences {
   version: 1;
   defaultLanguage: OfficeLanguage;
   showTranslations: boolean;
+  /** The Latin of the psalms and canticles: the Liturgia Horarum's Nova Vulgata, or the traditional Vulgate of the Roman Breviary. */
+  latinPsalter: 'nova-vulgata' | 'vulgate';
   psalms: PsalmPointingPreference;
   gospelCanticles: PsalmPointingPreference;
   selectProperGospelAntiphon: boolean;

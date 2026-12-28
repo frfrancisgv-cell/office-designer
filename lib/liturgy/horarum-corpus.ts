@@ -337,13 +337,18 @@ export function getCorpusHour(context: LiturgicalContext, hour: OfficeHour, lang
   return out;
 }
 
-let canticleCache: Map<string, string> | null = null;
+let canticleCache: Map<string, { text: string; reference: string }> | null = null;
 
 /**
  * The Latin of a canticle of the psalter by its Abbey key (`OT 33`): the Nova
  * Vulgata text the book prints, with its «*» and «†», verse numbers removed.
  */
-export function getCorpusLatinCanticle(key: string): string | null {
+export const getCorpusLatinCanticle = (key: string): string | null => corpusCanticle(key)?.text ?? null;
+
+/** The book's own reference for that canticle: «Dt 32, 1-12». */
+export const getCorpusCanticleRef = (key: string): string | null => corpusCanticle(key)?.reference ?? null;
+
+function corpusCanticle(key: string): { text: string; reference: string } | null {
   const entries = index();
   if (!entries) return null;
   if (!canticleCache) {
@@ -357,7 +362,10 @@ export function getCorpusLatinCanticle(key: string): string | null {
         const abbey = resolveCanticleKey(block.canticleRef);
         if (abbey && !canticleCache.has(abbey)) {
           const text = latin.replace(/^[ \t]*\d+[a-z]?[ \t]+/gm, '').trim();
-          canticleCache.set(abbey, block.omitGloriaPatri || /Glória Patri/.test(text) ? text : `${text}\n\n${LATIN_DOXOLOGY}`);
+          canticleCache.set(abbey, {
+            text: block.omitGloriaPatri || /Glória Patri/.test(text) ? text : `${text}\n\n${LATIN_DOXOLOGY}`,
+            reference: block.canticleRef,
+          });
         }
       }
     }

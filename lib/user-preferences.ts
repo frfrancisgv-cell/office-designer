@@ -37,6 +37,7 @@ export const DEFAULT_USER_PREFERENCES: UserPreferences = {
   version: 1,
   defaultLanguage: 'en',
   showTranslations: true,
+  latinPsalter: 'nova-vulgata',
   psalms: { language: 'office', engine: 'lypsautierant', family: 'english', simplePreparations: 2, solemnTone: false },
   gospelCanticles: { language: 'office', engine: 'gregorian', family: 'auto', simplePreparations: 2, solemnTone: false },
   selectProperGospelAntiphon: true,
@@ -66,6 +67,7 @@ export function normalizeUserPreferences(value: unknown): UserPreferences {
     ...DEFAULT_USER_PREFERENCES,
     ...raw,
     version: 1,
+    latinPsalter: oneOf(raw.latinPsalter, ['nova-vulgata', 'vulgate'], DEFAULT_USER_PREFERENCES.latinPsalter),
     psalms: { ...DEFAULT_USER_PREFERENCES.psalms, ...(raw.psalms || {}) },
     gospelCanticles: { ...DEFAULT_USER_PREFERENCES.gospelCanticles, ...(raw.gospelCanticles || {}) },
     ibreviarySections: { ...DEFAULT_USER_PREFERENCES.ibreviarySections, ...(raw.ibreviarySections || {}) },
@@ -77,6 +79,10 @@ export function normalizeUserPreferences(value: unknown): UserPreferences {
     structureTemplates: normalizeStructureTemplates(raw.structureTemplates),
   };
 }
+
+/** What asks the server for the chosen Latin; nothing for the Nova Vulgata, which it gives unasked. */
+export const latinPsalterQuery = (latinPsalter: UserPreferences['latinPsalter']): Record<string, string> =>
+  latinPsalter === 'vulgate' ? { latinPsalter } : {};
 
 /** Psalm titles were rubrics until they were named: whoever hid the rubrics had them hidden. */
 function normalizeVisibility(stored: Partial<OfficeBlockVisibility> | undefined): OfficeBlockVisibility {
