@@ -852,6 +852,8 @@
 .book-prose > * + *, .book-stanzas > * + * { margin-top: 0.55em; }
 .book-stanzas > * { break-inside: avoid; }
 .book-translation { font-size: 0.8em; line-height: 1.22; }
+/* A line too long for the narrow column is hung, and not read as two of the hymn's. */
+.hung-line, .book-translation .edit-line { padding-inline-start: 0.9em; text-indent: -0.9em; }
 .book-beside { display: grid; column-gap: 1em; align-items: start; }
 /* Each section of a translation level with the staff that begins it: as high as its staves (components/BookView.tsx). */
 .book-sections > * { min-height: var(--staves, 0); break-inside: auto; }

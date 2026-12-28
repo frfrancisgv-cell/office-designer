@@ -4,7 +4,7 @@
  * One of the book's blocks on the screen, as the PDF prints it: englishPsalter's
  * own web page (LiturgicalBlockView in its app/page.tsx), without its editing.
  * scripts/sync-from-psalter.sh says when that has changed since this was taken:
- * carried from englishPsalter: LiturgicalBlockView cbcc8083ff
+ * carried from englishPsalter: LiturgicalBlockView df722c5352
  */
 import React from 'react';
 import type { AreaLanguageMode, PsalterBlock, PsalterBlockType, PsalterBookSettings } from '@/lib/psalter-book/types';
@@ -17,7 +17,7 @@ import { hymnTextAfterScore } from '@/lib/liturgy/hymn-text';
 import { scoreLabelsInEnglish } from '@/lib/liturgy/score-labels';
 import { fillsTwoColumns, isReadingTitle, translationUnder } from '@/lib/office-page';
 import { officeSection } from '@/lib/office-to-book';
-import { headingHtml, labelledText, precesText, proseHtml, verseHtml } from '@/lib/printed-text';
+import { headingHtml, hungHtml, labelledText, precesText, proseHtml, verseHtml } from '@/lib/printed-text';
 import { GabcRenderer } from './GabcRenderer';
 
 const SECTION = officeSection('');
@@ -137,9 +137,9 @@ export function BookView({ block, settings, baseFontSize, printBaseFontSize, fon
       {sections
         // Each is as high as its staves, or as its own text where that is longer.
         ? <div lang="en" className="book-stanzas book-sections book-translation">{sections.map((s, i) => (
-          <div key={i} style={tops.length === sections.length && i + 1 < tops.length ? { '--staves': `${tops[i + 1] - tops[i]}px` } as React.CSSProperties : undefined}><Html html={proseHtml(s)} /></div>
+          <div key={i} style={tops.length === sections.length && i + 1 < tops.length ? { '--staves': `${tops[i + 1] - tops[i]}px` } as React.CSSProperties : undefined}><Html html={hungHtml(s)} /></div>
         ))}</div>
-        : <div lang="en" className="book-stanzas book-translation">{parts(block.textEn).map((s, i) => <Html key={i} html={proseHtml(s)} />)}</div>}
+        : <div lang="en" className="book-stanzas book-translation">{parts(block.textEn).map((s, i) => <Html key={i} html={hungHtml(s)} />)}</div>}
     </div>;
   } else {
     const shown = mode === 'bilingual-side-by-side'

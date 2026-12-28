@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { headingHtml, labelledText, precesText, proseHtml, safeHtml, verseHtml } from './printed-text';
+import { headingHtml, hungHtml, labelledText, precesText, proseHtml, safeHtml, verseHtml } from './printed-text';
 
 test('only the tags of print come through', () => {
   assert.equal(safeHtml('<b onclick="x()">a</b><script>1</script><img src=x onerror=y> 1 < 2'), '<b>a</b>1 1 &lt; 2');
@@ -15,6 +15,17 @@ test('quotation marks and red signs as the PDF has them', () => {
 test('no line is broken between a number, a sign or a guillemet and its word', () => {
   assert.equal(proseHtml('He died on January 1, under her wings (Mt 23, 37).'), 'He died on January\u00a01, under her wings (Mt\u00a023,\u00a037).');
   assert.equal(proseHtml('In manus tuas, * Comméndo « spíritum ».'), 'In manus tuas, <span class="red-sign">*</span>\u00a0Comméndo «\u00a0spíritum\u00a0».');
+});
+
+test('whom a stanza is for is in red italics, not markup', () => {
+  assert.equal(proseHtml('[alt:For a pope:] You ruled the fold.'), '<i class="red-sign">For a pope:</i> You ruled the fold.');
+});
+
+test('each line of a translation beside its chant is a box of its own, to be hung', () => {
+  assert.equal(hungHtml('Lofty man,\nreceive *'),
+    '<div class="hung-line">Lofty man,</div><div class="hung-line">receive\u00a0<span class="red-sign">*</span></div>');
+  assert.equal(hungHtml('one <i>two\nthree</i> four'),
+    '<div class="hung-line">one <i>two</i></div><div class="hung-line"><i>three</i> four</div>', 'italics go on over the line’s end');
 });
 
 test('a heading’s Scripture reference keeps its own letters', () => {

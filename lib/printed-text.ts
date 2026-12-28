@@ -30,15 +30,29 @@ function quoted(part: string, before: string): string {
   });
 }
 
-/** Prose: ℣, ℟, the star and the flex in red, and no line broken where the PDF breaks none («Mt / 23, 37»). */
+/**
+ * Prose: ℣, ℟, the star and the flex in red, and no line broken where the PDF breaks none («Mt / 23, 37»).
+ * Whom a stanza is for («[alt:For a pope:] You ruled…») is in red italics.
+ */
 export function proseHtml(text: string): string {
   let plain = '';
-  return safeHtml(text).split(/(<[^>]*>)/).map((part) => {
+  return safeHtml(text.replace(/\[alt:([^\]]*)\]/g, '<i class="red-sign">$1</i>')).split(/(<[^>]*>)/).map((part) => {
     if (part.startsWith('<')) return part;
     part = quoted(part, plain);
     plain += part;
     return tiedForWeb(part.replace(/^([VR])\. /gm, (_, l: string) => (l === 'V' ? '℣. ' : '℟. ')))
       .replace(/[℣℟]\.?|[*†]/g, '<span class="red-sign">$&</span>');
+  }).join('');
+}
+
+/** Prose whose lines are each a box of its own, to be hung where one is too long for a narrow column; a tag open over a line's end is opened again on the next. */
+export function hungHtml(text: string): string {
+  let open: string[] = [];
+  return proseHtml(text).split('\n').map((line) => {
+    const before = open.join('');
+    for (const [tag, close] of line.matchAll(/<(\/?)[^>]*>/g)) open = close ? open.slice(0, -1) : [...open, tag];
+    const after = open.map(tag => `</${/\w+/.exec(tag)![0]}>`).reverse().join('');
+    return `<div class="hung-line">${before}${line.trim() ? line : '\u00a0'}${after}</div>`;
   }).join('');
 }
 
