@@ -114,8 +114,9 @@ export function scoreStanzas(gabc: string): number {
 }
 
 /** A translation that numbers its stanzas («2. My prayers are not worthy…») has them parted instead, as every other does. */
-export const unnumberedStanzas = (text: string): string => (!/\[alt:/.test(text) && /\n2\. /.test(text)
-  ? text.trim().replace(/\n+\d{1,2}\. /g, '\n\n') : text);
+export const unnumberedStanzas = (text: string): string => (/\n2\. /.test(text)
+  // A stanza for one or another keeps whom it is for: «[alt:For a pope:] You ruled Peter's fold».
+  ? text.trim().replace(/\n+(\[alt:[^\]]*\] *)?\d{1,2}\. */g, (_, whom?: string) => `\n\n${whom ? `${whom.trim()} ` : ''}`) : text);
 
 /** Stanzas for one or another («6. Pro uno defuncto: …», «[alt:Pro papa:] 4. …») share a number. */
 const ALTERNATIVE_STANZAS = /\[alt:|<alt>|Pro\s+(?:uno|una|pluribus|papa)\b/;
