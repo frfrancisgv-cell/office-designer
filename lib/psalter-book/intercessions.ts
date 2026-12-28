@@ -46,3 +46,12 @@ export function precesRuns(text: string): PrecesRun[] {
   }
   return runs;
 }
+
+/**
+ * The appendix's shorter intercessions, a few words each («Guard the Church.»), a dozen to a day: they go in two
+ * columns under their introduction and response, which one long column spread over four pages mostly blank.
+ */
+export function areBriefPetitions(text: string): boolean {
+  const petitions = text.trim().split(/\n\s*\n/).slice(2);
+  return petitions.length >= 8 && petitions.every((p) => p.length <= 60 && !/\n|—/.test(p));
+}
