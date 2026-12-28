@@ -35,13 +35,14 @@ export function scoreForScreen(gabc: string, asSpelled = false): string {
 export const partedAtDirections = (words: string): string[] => words.split(new RegExp(`(${SCORE_DIRECTION.source})`));
 
 /**
- * How far down a score each of its sections begins (a ℣, a hymn's stanza), the first at 0: for the text beside it.
+ * How far down a score each of its sections begins (a ℣, a hymn's stanza, a part `markedScore` has marked), the first at 0:
+ * for the text beside it.
  * `words` are those under the notes, with the staff each is on and how far along it, from 0 to 1.
  * One begun near a staff's end is sung on the next, as in the printed book.
  */
 export function sectionTops(words: { text: string; staff: number; along: number }[], staffHeights: number[]): number[] {
   return [0, ...words.flatMap(({ text, staff, along }, i) => {
-    if (!i || !/^\s*(?:℣|V\/|\d+\.)/.test(text)) return [];
+    if (!i || !/^\s*(?:℣|V\/|\d+\.|\u2060)/.test(text)) return [];
     const from = Math.min(staff + (along > 0.62 ? 1 : 0), staffHeights.length - 1);
     return [staffHeights.slice(0, from).reduce((sum, height) => sum + height, 0)];
   })];

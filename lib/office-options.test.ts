@@ -13,7 +13,7 @@ import { isReadingTitle, officePage, translationUnder } from './office-page';
 import { normalizeOfficeSettings, paperOf } from './office-settings';
 import { officeSection, toBookBlocks } from './office-to-book';
 import { antiphonHeading, antiphonPlace, antiphonYear } from './psalter-book/antiphon-label';
-import { blockLanguageMode, sectionsBeside, translationBeside } from './psalter-book/language-display';
+import { blockLanguageMode, markedScore, sectionsBeside, translationBeside } from './psalter-book/language-display';
 import { precesParts } from './printed-text';
 import { pairSecondLanguage, secondUnderChant } from './second-language';
 import type { Block, OfficeSettings } from './types';
@@ -213,6 +213,21 @@ test('a section begins with its staff, or with the next where it is begun near a
   assert.deepEqual(sectionTops([word('℣. Sa', 0, 0), word('na', 0, 0.3)], heights), [0]);
   assert.deepEqual(sectionTops([word('Sa', 0, 0), word('℣. E', 1, 0.2), word('℣. Gló', 1, 0.9)], heights), [0, 60, 110]);
   assert.deepEqual(sectionTops([word('La', 0, 0), word('2. Se', 2, 0.9)], heights), [0, 110]);
+});
+
+test('an antiphon of Our Lady, whose notes number no parts, has its English part by part on the screen', () => {
+  const salve: Block = {
+    id: 's', type: 'hymn', content: 'Regina caeli, rejoice,\nfor he whom you bore\nhas risen as he said;\npray for us to God.',
+    gabcScore: '%%\n(c4) Re(g)gí(g)na(g) cae(g)li(g) lae(g)tá(g)re(g) (:) Qui(g)a(g) quem(g) (:) Re(g)sur(g)ré(g)xit(g) (:) O(g)ra(g) pro(g) no(g)bis(g) (::)',
+  };
+  const [block] = officePage([salve], normalizeOfficeSettings({})).groups.flatMap(g => g.prints);
+  assert.equal(sectionsBeside(block, block.textEn)?.length, 4);
+  // The marks outlast the clean-up for the screen, and each is one the renderer counts as a section's beginning.
+  const words = scoreForScreen(markedScore(block, block.textEn)).replace(/^\([^()]*\)\s*/, '').split(/\([^()]*\)\s*/).filter(Boolean);
+  assert.deepEqual(words.filter(w => w.startsWith('\u2060')), ['\u2060Qui', '\u2060Re', '\u2060O']);
+  assert.equal(sectionTops(words.map((text, i) => ({ text, staff: i, along: 0 })), words.map(() => 10)).length, 4);
+  // English that is not divided so leaves the score as it is.
+  assert.equal(markedScore(block, 'Queen of heaven, be glad.'), block.gabcScore);
 });
 
 test('only a long hymn has its translation under its notes in two columns', () => {

@@ -4,13 +4,13 @@
  * One of the book's blocks on the screen, as the PDF prints it: englishPsalter's
  * own web page (LiturgicalBlockView in its app/page.tsx), without its editing.
  * scripts/sync-from-psalter.sh says when that has changed since this was taken:
- * carried from englishPsalter: LiturgicalBlockView d9af563374
+ * carried from englishPsalter: LiturgicalBlockView e7379e347f
  */
 import React from 'react';
 import type { AreaLanguageMode, PsalterBlock, PsalterBlockType, PsalterBookSettings } from '@/lib/psalter-book/types';
 import { antiphonHeading } from '@/lib/psalter-book/antiphon-label';
 import { blockStyleKey } from '@/lib/psalter-book/block-style';
-import { blockLanguageMode, sectionsBeside, textDisplayLanguage, translationBeside } from '@/lib/psalter-book/language-display';
+import { blockLanguageMode, markedScore, sectionsBeside, textDisplayLanguage, translationBeside } from '@/lib/psalter-book/language-display';
 import { hymnInColumns, isolateDoxology, strophesLikeLatin, strophesMatch } from '@/lib/psalter-book/psalm-rows';
 import { textIsSung } from '@/lib/psalter-book/sung-text';
 import { hymnTextAfterScore } from '@/lib/liturgy/hymn-text';
@@ -88,8 +88,10 @@ export function BookView({ block, settings, baseFontSize, printBaseFontSize, fon
   const languages = settings.bilingualColumnOrder === 'la-en' ? ['la', 'en'] as const : ['en', 'la'] as const;
   const textOf = (lang: 'en' | 'la') => (lang === 'en' ? block.textEn || block.textLa : block.textLa || block.textEn);
 
-  const score = gabcScore && <GabcRenderer
-    gabc={settings.areaLanguages.rubrics === 'la' ? gabcScore : scoreLabelsInEnglish(gabcScore)} baseFontSize={baseFontSize} printBaseFontSize={printBaseFontSize}
+  // Our Lady's antiphons and the Te Deum number no parts: each is marked at the Latin words that begin it.
+  const notes = gabcScore && sections ? markedScore(block, block.textEn) : gabcScore;
+  const score = notes && <GabcRenderer
+    gabc={settings.areaLanguages.rubrics === 'la' ? notes : scoreLabelsInEnglish(notes)} baseFontSize={baseFontSize} printBaseFontSize={printBaseFontSize}
     book={{
       rubricColor: settings.rubricColorHex, fontFamily, staffSize: settings.gabcStaffSize,
       label: type === 'psalm-antiphon' && block.antiphonNum ? `Ant. ${block.antiphonNum}` : undefined, showMode: settings.gabcAnnotateMode,

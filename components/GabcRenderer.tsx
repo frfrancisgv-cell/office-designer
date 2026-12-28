@@ -6,7 +6,7 @@
  * Renders a GABC notation string as an SVG score using the Exsurge library
  * (loaded via a global script tag in the page layout).
  * How the book's page dresses a score is englishPsalter's components/GabcScorePreview.tsx:
- * carried from englishPsalter: GabcScorePreview 487488f693
+ * carried from englishPsalter: GabcScorePreview 896be72740
  */
 
 import React from 'react';
