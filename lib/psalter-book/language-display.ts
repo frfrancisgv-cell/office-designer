@@ -118,18 +118,22 @@ export function translationBeside(
 }
 
 /** Where the sections of a score begin, after its first: a responsory's ℣, a hymn's stanza numbers. */
-const SECTION_SIGNS = { responsory: /<sp>V\/<\/sp>|℣/g, hymn: /<c>\d+\.<\/c>/g } as const;
+const SECTION_SIGNS = { responsory: /<sp>V\/<\/sp>|\bV\/|℣/g, hymn: /<c>\d+\.<\/c>/g } as const;
 
 /**
  * The text beside a chant in the sections the notes have, each to begin level with the staff that begins it (the owner,
  * 27 December 2026): a hymn's stanzas; a responsory's response, its verse and the Glory be, which the Latin sings as a
- * verse of its own. Null where the score marks none, or not those the text has.
+ * verse of its own. Null where the score marks none, or not those the text has. The long responsories' scores write «V/.»
+ * bare, and some sing a «Glória Patri» the book does not print, which has nothing beside it (28 December 2026).
  */
 export function sectionsBeside(block: Pick<PsalterBlock, 'type' | 'gabcScore'>, text: string): string[] | null {
   if (!block.gabcScore || (block.type !== 'responsory' && block.type !== 'hymn')) return null;
-  const signs = (block.gabcScore.match(SECTION_SIGNS[block.type]) ?? []).length;
-  if (!signs) return null;
+  const score = block.gabcScore, signs = [...score.matchAll(SECTION_SIGNS[block.type])];
+  if (!signs.length) return null;
   const parts = (block.type === 'hymn' ? text.trim().split(/\n\s*\n/) : text.trim().split(/\n+|(?<=[.!?] )(?=Glory be to the Father|Glória Patri)/))
     .map((part) => part.trim().replace(/^(?=Glory be to the Father|Glória Patri)/, block.type === 'responsory' ? '℣. ' : '')).filter(Boolean);
-  return parts.length === signs + 1 ? parts : null;
+  if (parts.length === signs.length + 1) return parts;
+  const next = parts.length > 1 && block.type === 'responsory' ? signs[parts.length - 1] : undefined;
+  const sung = next && score.slice(next.index! + next[0].length).replace(/\([^)]*\)|<[^>]*>|[{}\s.*†]/g, '');
+  return sung && /^Gl[oó]riaPatri/i.test(sung) ? parts : null;
 }
