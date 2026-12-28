@@ -26,3 +26,10 @@ export function antiphonYear(block: Pick<PsalterBlock, 'type' | 'ocoYear' | 'oco
   const years = (block.ocoYears ?? [block.ocoYear]).map((y) => y.toUpperCase());
   return { la: `Anno ${years.join(' et ')}`, en: `Year${years.length > 1 ? 's' : ''} ${years.join(' and ')}` };
 }
+
+/** What stands over an antiphon's score: its year and what it belongs to on one line («Year A — At the Magnificat»), or the one of them it has.
+ *  A line each, they took a page or more of every Sunday part (Volumes II and III, 27 December 2026). */
+export function antiphonHeading(block: Pick<PsalterBlock, 'type' | 'hourKey' | 'littleHour' | 'ocoYear' | 'ocoYears'>): { la: string; en: string } | undefined {
+  const [year, place] = [antiphonYear(block), block.type.endsWith('antiphon') ? antiphonPlace(block) : undefined];
+  return year && place ? { la: `${year.la} — ${place.la}`, en: `${year.en} — ${place.en}` } : year ?? place;
+}

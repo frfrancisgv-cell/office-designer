@@ -27,8 +27,10 @@ export function sectionPlace(section: Pick<BookSection, 'titleEn'> & Partial<Pic
 /**
  * The chapter a section is set in: the Proper of Saints of a one-volume book
  * runs by month, whatever volume of the Liturgia Horarum a feast comes from.
+ * The psalter's title and note open its first week, as in the source: they do not take a page to themselves.
  */
 export function bookChapterKey(section: Pick<BookSection, 'partId' | 'chapterId' | 'titleEn'>, byMonth: boolean): string {
+  if (section.chapterId === 'psalterium-intro') return 'psalterium-w1';
   if (!byMonth || section.partId !== 'proprium-de-sanctis') return section.chapterId;
   const date = sectionDate(section);
   return date ? `sanctis-month-${date.month}` : section.chapterId;
