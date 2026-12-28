@@ -10,6 +10,9 @@ test('a hymn written without its stanzas is parted as its score closes them', ()
   assert.equal(partStanzas('one\n\ntwo', 2), 'one\n\ntwo');
   assert.equal(partStanzas('a\nb\n\nc\nd\ne\nf\nAmen.', 3), 'a\nb\n\nc\nd\n\ne\nf\nAmen.');
   assert.equal(unnumberedStanzas('one\ntwo\n2. three\nfour\n3. five\nsix'), 'one\ntwo\n\nthree\nfour\n\nfive\nsix');
+  // «Vir celse» has one stanza for a pope, a bishop or a priest: each is parted and says whom it is for.
+  assert.equal(unnumberedStanzas('one\n2. two\n[alt:For a pope:] 3. three\n[alt:For a bishop:] 3. four\n4. five'),
+    'one\n\ntwo\n\n[alt:For a pope:] three\n\n[alt:For a bishop:] four\n\nfive');
 });
 
 test('a hymn is cited without the words that belong to its second line', async () => {
