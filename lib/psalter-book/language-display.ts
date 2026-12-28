@@ -58,7 +58,11 @@ export function blockLanguageMode(
   section: BookSection,
   settings: PsalterBookSettings,
 ): AreaLanguageMode {
-  const base = settings.areaLanguages[block.area] || 'en';
+  let base = settings.areaLanguages[block.area] || 'en';
+  // The invitatory's antiphon in both languages stands as the other antiphons do, one over the other or side by side:
+  // it alone was in columns in a book whose antiphons are stacked (27 December 2026).
+  const antiphons = settings.areaLanguages.antiphons;
+  if (block.type === 'invitatory-antiphon' && base.startsWith('bilingual') && antiphons?.startsWith('bilingual')) base = antiphons;
   const selective = settings.selectiveBilingual;
   if (!selective?.enabled) return base;
   if (!selective.headingsAndRubrics && (block.area === 'headings' || block.area === 'psalm-headings' || block.area === 'rubrics')) return base;
