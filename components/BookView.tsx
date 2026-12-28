@@ -4,7 +4,7 @@
  * One of the book's blocks on the screen, as the PDF prints it: englishPsalter's
  * own web page (LiturgicalBlockView in its app/page.tsx), without its editing.
  * scripts/sync-from-psalter.sh says when that has changed since this was taken:
- * carried from englishPsalter: LiturgicalBlockView 5e0730ed3d
+ * carried from englishPsalter: LiturgicalBlockView 3c4142f6c3
  */
 import React from 'react';
 import type { AreaLanguageMode, PsalterBlock, PsalterBlockType, PsalterBookSettings } from '@/lib/psalter-book/types';
@@ -15,18 +15,16 @@ import { hymnInColumns, isolateDoxology, strophesLikeLatin, strophesMatch } from
 import { textIsSung } from '@/lib/psalter-book/sung-text';
 import { hymnTextAfterScore } from '@/lib/liturgy/hymn-text';
 import { scoreLabelsInEnglish } from '@/lib/liturgy/score-labels';
-import { fillsTwoColumns, isReadingTitle } from '@/lib/office-page';
+import { fillsTwoColumns, isReadingTitle, translationUnder } from '@/lib/office-page';
 import { officeSection } from '@/lib/office-to-book';
 import { headingHtml, labelledText, precesText, proseHtml, verseHtml } from '@/lib/printed-text';
 import { GabcRenderer } from './GabcRenderer';
 
 const SECTION = officeSection('');
-/** book-renderer's LONG_HYMN_SYLLABLES: a longer hymn has the whole width, its translation under it in two columns. */
-const LONG_HYMN_SYLLABLES = 140;
 
-/** Where a hymn's translation goes: beside its notes, given the share of the width they have, or under a long hymn. */
-export const translationPlace = (score: string, share: number): { className: string; style?: React.CSSProperties } =>
-  (score.match(/[^\s()]\(/g) ?? []).length > LONG_HYMN_SYLLABLES ? { className: 'book-under' }
+/** Where a chant's translation goes: beside its notes, given the share of the width they have, or under a long hymn. */
+export const translationPlace = (block: PsalterBlock, share: number): { className: string; style?: React.CSSProperties } =>
+  translationUnder(block) ? { className: 'book-under' }
     : { className: 'book-beside', style: { gridTemplateColumns: `minmax(0, ${share}fr) minmax(0, ${(1 - share).toFixed(2)}fr)` } };
 
 /** The share of a block's width its notes have beside a translation; none where it has none beside it. */
@@ -128,9 +126,10 @@ export function BookView({ block, settings, baseFontSize, printBaseFontSize, fon
   if (rows) {
     body = <div className="both-languages book-rows">{rows.flatMap((row, r) => languages.map(l => <div key={`${r}${l}`} lang={l}><Strophes text={row[l]} /></div>))}</div>;
   } else if (share) {
-    // A hymn's translation in a narrow column beside its notes, or under a long one.
-    body = <div {...translationPlace(gabcScore!, share)}>
-      <div lang="la">{score}{hymnTextAfterScore(block.textLa, gabcScore!) && <div className="book-stanzas">{parts(hymnTextAfterScore(block.textLa, gabcScore!)).map((s, i) => <Html key={i} html={proseHtml(s)} />)}</div>}</div>
+    // A hymn's or a responsory's translation in a narrow column beside its notes, or under a long hymn.
+    const rest = type === 'hymn' ? hymnTextAfterScore(block.textLa, gabcScore!) : '';
+    body = <div {...translationPlace(block, share)}>
+      <div lang="la">{score}{rest && <div className="book-stanzas">{parts(rest).map((s, i) => <Html key={i} html={proseHtml(s)} />)}</div>}</div>
       <div lang="en" className="book-stanzas book-translation">{parts(block.textEn).map((s, i) => <Html key={i} html={proseHtml(s)} />)}</div>
     </div>;
   } else {

@@ -23,6 +23,14 @@ export function isReadingTitle({ type, textLa, textEn }: Pick<PsalterBlock, 'typ
   return type === 'reading' && text.length <= 250 && !/[.?!»][”’"'\s]*$/.test(text);
 }
 
+/** book-renderer's LONG_HYMN_SYLLABLES. */
+const LONG_HYMN_SYLLABLES = 140;
+
+/** Whether a translation that would stand beside its notes goes under them in two columns: a long hymn's, as in the PDF. */
+export function translationUnder({ type, gabcScore }: Pick<PsalterBlock, 'type' | 'gabcScore'>): boolean {
+  return type === 'hymn' && (gabcScore?.match(/[^\s()]\(/g) ?? []).length > LONG_HYMN_SYLLABLES;
+}
+
 export interface PageGroup {
   /** Index in the office of the editor's block shown here. */
   index: number;

@@ -6,7 +6,7 @@
  * Renders a GABC notation string as an SVG score using the Exsurge library
  * (loaded via a global script tag in the page layout).
  * How the book's page dresses a score is englishPsalter's components/GabcScorePreview.tsx:
- * carried from englishPsalter: GabcScorePreview 47c968fa0c
+ * carried from englishPsalter: GabcScorePreview 268ba6c726
  */
 
 import React from 'react';
@@ -40,7 +40,7 @@ function patchExsurgeDropCap(exsurge: any) {
 }
 
 /** Exsurge's notes at the size GregorioTeX sets them for each point of `staffSize`, and the initial for that staff. */
-const BOOK_STAFF = 0.0523;
+const BOOK_STAFF = 0.95 / 15;
 /** The initial's size in px on a staff of that size: 28 pt at 15. */
 const BOOK_INITIAL = 28 * 4 / 3 / (15 * BOOK_STAFF);
 
@@ -170,6 +170,14 @@ export function GabcRenderer({ gabc, baseFontSize = 12, printBaseFontSize, book 
           ctxt.neumeLineWeight *= chantScale;
           ctxt.dividerLineWeight *= chantScale;
           ctxt.episemaLineWeight *= chantScale;
+          if (staffSize) {
+            // The PDF's proportions: a note fills most of the space between two staff lines, and the lines are thin.
+            // Exsurge's own staff is a quarter taller for the same notes.
+            const noteWidth = ctxt.glyphPunctumWidth * ctxt.glyphScaling;
+            ctxt.staffInterval = 0.8 * noteWidth;
+            ctxt.intraNeumeSpacing = noteWidth / 2;
+            ctxt.staffLineWeight = ctxt.neumeLineWeight = ctxt.dividerLineWeight = ctxt.episemaLineWeight = Math.max(0.7, noteWidth / 10);
+          }
 
           let width = container.clientWidth || 600;
           if (width < 200) width = 600;

@@ -9,10 +9,11 @@ import { partedAtDirections, scoreForScreen, starsWithNotes } from './gabc-layou
 import { firstStanzaScore, setHymnEnglish } from './hymn-options';
 import { notDrawnOnWeb } from './liturgy/score-cleanup';
 import { scoreLabelsInEnglish } from './liturgy/score-labels';
-import { isReadingTitle, officePage } from './office-page';
+import { isReadingTitle, officePage, translationUnder } from './office-page';
 import { normalizeOfficeSettings, paperOf } from './office-settings';
-import { toBookBlocks } from './office-to-book';
+import { officeSection, toBookBlocks } from './office-to-book';
 import { antiphonPlace, antiphonYear } from './psalter-book/antiphon-label';
+import { blockLanguageMode, translationBeside } from './psalter-book/language-display';
 import { pairSecondLanguage, secondUnderChant } from './second-language';
 import type { Block, OfficeSettings } from './types';
 import { DEFAULT_USER_PREFERENCES, latinPsalterQuery, normalizeUserPreferences } from './user-preferences';
@@ -162,6 +163,26 @@ test('an antiphon is headed by its year only where its block tells it, which no 
   const { blocks } = toBookBlocks([{ id: 'a', type: 'antiphon', content: 'Ant. My soul', gabcScore: '(c4) A(g)' }], normalizeOfficeSettings({}), {});
   assert.equal(blocks.length, 1);
   assert.equal(antiphonYear(blocks[0]), undefined);
+});
+
+test('a responsory has its translation beside its notes, on the page and in the PDF; an antiphon has it under them', () => {
+  const office: Block[] = [
+    { id: 'r', type: 'responsory', content: 'Heal my soul', gabcScore: '%%\n(c4) Sa(g)na(g) (::)' },
+    { id: 'a', type: 'antiphon', content: 'Ant. Peace', gabcScore: '%%\n(c4) Pax(g) (::)' },
+  ];
+  const settings = normalizeOfficeSettings({});
+  const { groups, book } = officePage(office, settings);
+  const shares = groups.flatMap(g => g.prints).map(b => translationBeside(b, blockLanguageMode(b, officeSection(''), book), book));
+  assert.deepEqual(shares, [0.7, 0]);
+  const { texContent } = buildLatexDocument(office, settings);
+  assert.match(texContent, /\\columnratio\{0\.7\}\\begin\{paracol\}\{2\}[^]*?\\switchcolumn[^]*?Heal my soul[^]*?\\end\{paracol\}/);
+});
+
+test('only a long hymn has its translation under its notes in two columns', () => {
+  const gabcScore = `(c4) ${'la(g)'.repeat(141)}`;
+  assert.ok(translationUnder({ type: 'hymn', gabcScore }));
+  assert.ok(!translationUnder({ type: 'responsory', gabcScore }));
+  assert.ok(!translationUnder({ type: 'hymn', gabcScore: hymn.gabcScore }));
 });
 
 test('settings that cannot be are put right', () => {

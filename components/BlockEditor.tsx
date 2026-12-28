@@ -771,7 +771,7 @@ export function BlockEditor({
             if (printed?.type === 'versicle' && !printed.textEn && !printed.textLa) return notes;
             const share = printed && block.gabcScore ? notesShare(printed, page) : undefined;
             const translation = editable(block.content, content => updateBlock(block.id, { content }), 'Enter translation…');
-            return share ? <div {...translationPlace(block.gabcScore!, share)}><div>{notes}</div><div className="book-translation">{translation}</div></div>
+            return share ? <div {...translationPlace(printed!, share)}><div>{notes}</div><div className="book-translation">{translation}</div></div>
               : <>{notes}{translation}</>;
           })()}
         </div>
