@@ -3537,7 +3537,7 @@ return /******/ (function(modules) { // webpackBootstrap
 	    key: 'performLayout',
 	    value: function performLayout(ctxt) {
 	
-	      if (this.trailingSpace < 0) this.trailingSpace = ctxt.intraNeumeSpacing * 4;
+	      if (this.trailingSpace < 0) this.trailingSpace = ctxt.intraNeumeSpacing * (ctxt.syllableSpacing || 4); // englishPsalter: may be set closer
 	
 	      // reset the bounds and the staff notations before doing a layout
 	      this.visualizers = [];
@@ -4256,17 +4256,22 @@ return /******/ (function(modules) { // webpackBootstrap
 	      } while (currIndex < this.notations.length);
 	
 	      // englishPsalter: a last line of a few syllables or notes is filled, as in the printed book (lib/latex/book-renderer.ts,
-	      // psalter.staff): the lines before it break a little sooner, and are spread to the same margin.
+	      // psalter.staff): the lines before it break a little sooner, and are spread to the same margin. How far they are
+	      // spread is weighed against how short the last one is: filled at any price, the first staff was all gaps.
 	      var filled = function (score) {
 	        return score.notations[score.notations.length - 1].bounds.right() / width;
 	      };
+	      var cost = function (score) {
+	        var spread = score.lines.reduce(function (most, line) { return Math.max(most, line.spread || 0); }, 0);
+	        return spread * spread / 8 + 12 * Math.max(0, 0.36 - filled(score)) + (filled(score) * width < 100 ? 3 : 0);
+	      };
 	      if (width > 0 && this.breakSooner === undefined && this.lines.length > 1 && filled(this) < 0.35) {
-	        var count = this.lines.length, best = 0, most = filled(this);
-	        for (var step = 0.03; step < 0.42 && most < 0.36; step += 0.03) {
+	        var count = this.lines.length, best = 0, least = cost(this);
+	        for (var step = 0.03; step < 0.42; step += 0.03) {
 	          this.breakSooner = step * width;
 	          this.layoutChantLines(ctxt, width);
 	          if (this.lines.length > count) break;
-	          if (filled(this) > most) { most = filled(this); best = this.breakSooner; }
+	          if (cost(this) < least) { least = cost(this); best = this.breakSooner; }
 	        }
 	        this.breakSooner = best;
 	        this.layoutChantLines(ctxt, width);
@@ -5022,6 +5027,7 @@ return /******/ (function(modules) { // webpackBootstrap
 	
 	      var offset = 0;
 	      var increment = extraSpace / toJustify.length;
+	      this.spread = increment; // englishPsalter: weighed against a short last line
 	      var toJustifyIndex = 0;
 	      for (i = this.notationsStartIndex; i < lastIndex; i++) {
 	
