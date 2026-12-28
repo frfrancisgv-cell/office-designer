@@ -548,7 +548,7 @@ export function chantMarkedStrophes(verses: PsalmVerse[], latin?: string): strin
   // verses were set aside for the unmarked strophes (2026-12-09).
   const divider = (text: string) => /^\s*\*(?:\s*\*)+\s*$/.test(text);
   const lines = all.filter((l) => !divider(l.text));
-  const sung = (latin ? rolesFromLatin(lines, latin) : null) ?? rolesByVerse(lines);
+  const sung = withinStrophes(lines, (latin ? rolesFromLatin(lines, latin) : null) ?? rolesByVerse(lines));
   let k = 0;
   const roles = all.map((l) => (divider(l.text) ? undefined : sung[k++]));
   const strophes: string[][] = [];
@@ -673,6 +673,66 @@ function rolesFromLatin(lines: ChantLine[], latin: string): ChantRole[] | null {
     idx.forEach((i, k) => { roles[i] = own[k]; });
   }
   return roles;
+}
+
+/**
+ * No verse of three lines runs over the English's own strophe break where the strophes can be sung
+ * apart: Ps 139 joined «you know all my ways through and through. †» to «Before ever a word is on my
+ * tongue, * you know it, O Lord, through and through», as the Nova Vulgata joins them, and cut the
+ * sentence it ends (the owner, 27 December 2026). The strophes so joined are divided each by itself, into
+ * couplets and, where its lines are odd, one verse with a flex: at the ends of sentences first, then
+ * where the Latin ends a verse. A couplet over a break stays (Ps 6, 4: «But you, O Lord, how long?»),
+ * and so does a division whose verses end better in the sense (Ps 141, 5: «If a good man strikes me it is
+ * kindness; † but let the oil of the wicked not anoint my head.»).
+ */
+function withinStrophes(lines: ChantLine[], roles: ChantRole[]): ChantRole[] {
+  const out = [...roles];
+  const spans: [number, number][] = [];
+  lines.forEach((l, i) => {
+    if (i && l.strophe === lines[i - 1].strophe) spans[spans.length - 1][1] = i + 1;
+    else spans.push([i, i + 1]);
+  });
+  const joined = (s: number) => s + 1 < spans.length && roles[spans[s][1] - 1] !== 'termination';
+  const withFlex = (s: number) => {
+    const at = spans[s][1];
+    let from = at - 1;
+    while (from > 0 && roles[from - 1] !== 'termination') from -= 1;
+    return roles[from] === 'flex';
+  };
+  for (let s = 0; s < spans.length; s++) {
+    let e = s;
+    while (joined(e)) e += 1;
+    const run = spans.slice(s, e + 1);
+    if (e > s && run.some((_, k) => k < run.length - 1 && withFlex(s + k)) && run.every(([a, b]) => b - a > 1)) {
+      // What the verses' ends cost: nothing at a sentence's, 1 at a semicolon, 2 within a clause, and 1 for each break sung over.
+      const cost = (by: ChantRole[]) => {
+        let sum = 0;
+        for (let i = run[0][0]; i < run[run.length - 1][1]; i++) {
+          if (by[i] === 'termination') sum += CHANT_SENTENCE_END.test(lines[i].text.trim()) ? 0 : /[;:]$/.test(lines[i].text.trim()) ? 1 : 2;
+          else if (run.some(([, b]) => b === i + 1)) sum += 1;
+        }
+        return sum;
+      };
+      for (const [a, b] of run) {
+        const count = b - a;
+        const ends = (i: number) => (CHANT_SENTENCE_END.test(lines[i].text.trim()) ? 3 : /[;:]$/.test(lines[i].text.trim()) ? 1.5 : 0)
+          + (roles[i] === 'termination' ? 1 : 0);
+        let flexAt = -1;
+        let best = -1;
+        for (let f = 0; count % 2 && f <= count - 3; f += 2) {
+          let score = 0;
+          for (let i = 1; i < f; i += 2) score += ends(a + i);
+          for (let i = f + 2; i < count - 1; i += 2) score += ends(a + i);
+          if (score > best) { best = score; flexAt = f; }
+        }
+        let half = 0;
+        for (let i = 0; i < count; i++) out[a + i] = i === flexAt ? 'flex' : half++ % 2 === 0 ? 'first' : 'termination';
+      }
+      if (cost(out) >= cost(roles)) for (let i = run[0][0]; i < run[run.length - 1][1]; i++) out[i] = roles[i];
+    }
+    s = e;
+  }
+  return out;
 }
 
 /** The lines paired within each numbered verse, which may cross a strophe. */

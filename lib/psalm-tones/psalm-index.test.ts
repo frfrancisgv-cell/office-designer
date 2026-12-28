@@ -282,3 +282,14 @@ test('no line of a psalm or canticle begins a sentence with a small letter', () 
     assert.doesNotMatch(getEntryByKey(key)!.rawText, /\.\n+(?:\d+\p{Ll}?\s+)?\p{Ll}/u, key);
   }
 });
+
+test('a verse with a flex does not run over the English strophe break (Ps 139, 3-4)', async () => {
+  const { chantMarkedStrophes: marked, getPsalmText: psalm } = await import('./psalm-index');
+  // The Nova Vulgata's verses, «Et omnes vias meas perspexísti, † quia nondum…, * et ecce…».
+  const latin = '1 a, *\n2 b.\nc, *\n3 d.\nE, †\n4 f, *\ng.\n5 H, *\ni.';
+  const strophes = marked(psalm(139, 'grail', '1-6')!.verses, latin);
+  assert.match(strophes[0], /through and thr[oó]ugh\.$/);
+  assert.match(strophes[1], /^Before [eé]ver a w[oó]rd is on my t[oó]ngue, \*\n/);
+  // A couplet over the break stays one verse (Ps 6, 4).
+  assert.match(marked(psalm(6, 'grail', undefined)!.verses).join('\n\n'), /sh[aá]ken[.,;]? \*\n\nBut y?/);
+});
