@@ -4,11 +4,11 @@
  * One of the book's blocks on the screen, as the PDF prints it: englishPsalter's
  * own web page (LiturgicalBlockView in its app/page.tsx), without its editing.
  * scripts/sync-from-psalter.sh says when that has changed since this was taken:
- * carried from englishPsalter: LiturgicalBlockView 64e56f1193
+ * carried from englishPsalter: LiturgicalBlockView d9af563374
  */
 import React from 'react';
 import type { AreaLanguageMode, PsalterBlock, PsalterBlockType, PsalterBookSettings } from '@/lib/psalter-book/types';
-import { antiphonPlace, antiphonYear } from '@/lib/psalter-book/antiphon-label';
+import { antiphonHeading } from '@/lib/psalter-book/antiphon-label';
 import { blockStyleKey } from '@/lib/psalter-book/block-style';
 import { blockLanguageMode, sectionsBeside, textDisplayLanguage, translationBeside } from '@/lib/psalter-book/language-display';
 import { hymnInColumns, isolateDoxology, strophesLikeLatin, strophesMatch } from '@/lib/psalter-book/psalm-rows';
@@ -157,14 +157,14 @@ export function BookView({ block, settings, baseFontSize, printBaseFontSize, fon
     body = <>{score}{heading ? <p className="book-heading" dangerouslySetInnerHTML={{ __html: headingHtml(textOf('en')) }} />
       : mode === 'la' ? <div lang="la">{shown}</div> : shown}</>;
   }
-  // An antiphon's year («Year A») and what it is for («At the Magnificat»), over its score as the PDF sets it, where its
-  // block tells them: those of lib/office-to-book.ts do not, an office has its own year's antiphon and a heading over it.
-  const labels = [antiphonYear(block), type.endsWith('antiphon') ? antiphonPlace(block) : undefined].filter(label => label !== undefined);
+  // An antiphon's year and what it is for on one line («Year A — At the Magnificat»), over its score as the PDF sets it, where
+  // its block tells them: those of lib/office-to-book.ts do not, an office has its own year's antiphon and a heading over it.
+  const label = antiphonHeading(block);
   return <div {...blockFrame(type, settings)}>
     <div style={bookStyle(block, settings)}>
-      {labels.map(label => <div key={label.en} style={{ color: settings.rubricColorHex, fontStyle: 'italic', textAlign: 'left', marginBottom: '0.25em', fontSize: `${settings.elementStyles.rubric.fontSizeScale}em` }}>
+      {label && <div style={{ color: settings.rubricColorHex, fontStyle: 'italic', textAlign: 'left', marginBottom: '0.25em', fontSize: `${settings.elementStyles.rubric.fontSizeScale}em` }}>
         {settings.areaLanguages.rubrics === 'la' ? label.la : label.en}
-      </div>)}
+      </div>}
       {body}
     </div>
   </div>;

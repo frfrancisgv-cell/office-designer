@@ -12,7 +12,7 @@ import { scoreLabelsInEnglish } from './liturgy/score-labels';
 import { isReadingTitle, officePage, translationUnder } from './office-page';
 import { normalizeOfficeSettings, paperOf } from './office-settings';
 import { officeSection, toBookBlocks } from './office-to-book';
-import { antiphonPlace, antiphonYear } from './psalter-book/antiphon-label';
+import { antiphonHeading, antiphonPlace, antiphonYear } from './psalter-book/antiphon-label';
 import { blockLanguageMode, sectionsBeside, translationBeside } from './psalter-book/language-display';
 import { precesParts } from './printed-text';
 import { pairSecondLanguage, secondUnderChant } from './second-language';
@@ -175,6 +175,13 @@ test('an antiphon is headed by its year only where its block tells it, which no 
   const { blocks } = toBookBlocks([{ id: 'a', type: 'antiphon', content: 'Ant. My soul', gabcScore: '(c4) A(g)' }], normalizeOfficeSettings({}), {});
   assert.equal(blocks.length, 1);
   assert.equal(antiphonYear(blocks[0]), undefined);
+});
+
+test('an antiphon’s year and what it is for share one line, which no office here has', () => {
+  assert.equal(antiphonHeading({ type: 'gospel-canticle-antiphon', hourKey: 'vespers', ocoYear: 'a' })?.en, 'Year A — At the Magnificat');
+  const { blocks } = toBookBlocks([{ id: 'a', type: 'antiphon', content: 'Ant. My soul', gabcScore: '(c4) A(g)' }], normalizeOfficeSettings({}), {});
+  assert.equal(blocks.length, 1);
+  assert.equal(antiphonHeading(blocks[0]), undefined);
 });
 
 test('a responsory has its translation beside its notes, on the page and in the PDF; an antiphon has it under them', () => {
