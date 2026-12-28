@@ -230,17 +230,28 @@ export function rowsByVerse(
     let end = j0 + 1;
     while (end < other.lines.length && (other.lines[end].num === null || other.lines[end].num === line.num)) end += 1;
     let j = j0 + i - firstOfVerse(side, i);
+    const soulLives = (k: number) => k >= 0 && k < other.lines.length && /^(?:anima autem mea|et anima mea) illi vivet/i.test(plainPsalmLine(other.lines[k].text));
     const answer = swap ? undefined : ANSWERS.find(([first]) => first.test(plainPsalmLine(line.text).replace(/^\d+\s*/, '')))?.[1];
     const at = answer ? other.lines.findIndex((x, k) => Math.abs(k - j) <= 4 && answer.test(plainPsalmLine(x.text).replace(/^\d+\s*/, ''))) : -1;
     if (at > 0) j = at;
     // A row never begins within a sung verse of the other language, parting its halves (Ps 98, 9: «et pópulos in æquitáte» alone
     // beside «He will judge the world»; 27 December 2026); the pairs above, chosen one by one, may.
-    else if (ends(side.lines[i - 1])) while (j > 0 && j < end && !ends(other.lines[j - 1])) j -= 1;
+    else if (ends(side.lines[i - 1])) {
+      const within = j;
+      while (j > 0 && j < end && !ends(other.lines[j - 1])) j -= 1;
+      // Where that sung verse began in the verse before, the row begins with the next one if it is still of this verse
+      // (Ps 2, 7: «Ego autem constitútus sum Rex … prǽdicans præcéptum eius» stood a strophe below «It is I who have
+      // appointed my king»; 28 December 2026).
+      if (!swap && j < within && other.lines[j].num !== line.num && !soulLives(j) && !soulLives(j - 1)) {
+        const next = other.lines.findIndex((_, k) => k > within && k < end && ends(other.lines[k - 1]));
+        if (next > 0) j = next;
+      }
+    }
     // A strophe past the other's verse starts no row: Ps 46's refrain, which only the English has after v. 4, ends
     // the row above (it stood beside «Flúminis rivi», the next verse, and set «The waters of a river» a strophe late).
     if (j >= end && !answer) return [];
     // Ps 22, 30c: the English says «Ánima autem mea illi vivet» in the line it numbers 31.
-    if (j > 0 && /^(?:anima autem mea|et anima mea) illi vivet/i.test(plainPsalmLine(other.lines[j - 1].text))) j -= 1;
+    if (soulLives(j - 1)) j -= 1;
     return j > 0 && j < other.lines.length ? [(swap ? [j, i] : [i, j]) as [number, number]] : [];
   });
   const candidates = [...starts(l, e, true), ...starts(e, l, false)].sort((a, b) => a[0] - b[0] || a[1] - b[1]);
