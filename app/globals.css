@@ -853,6 +853,10 @@
 .book-stanzas > * { break-inside: avoid; }
 .book-translation { font-size: 0.8em; line-height: 1.22; }
 .book-beside { display: grid; column-gap: 1em; align-items: start; }
+/* Each section of a translation level with the staff that begins it: as high as its staves (components/BookView.tsx). */
+.book-sections > * { min-height: var(--staves, 0); break-inside: auto; }
+.book-sections > * + * { margin-top: 0; }
+.book-sections > :not(:last-child) { padding-bottom: 0.55em; }
 .book-under .book-translation { columns: 2; column-gap: 1em; }
 .book-under .book-translation > * { break-inside: avoid; }
 .book-label { color: var(--rubric-color); font-style: italic; margin-inline-end: 0.5em; }
@@ -877,7 +881,10 @@
 .both-languages { display: grid; grid-template-columns: 1fr 1fr; column-gap: 1.25em; }
 .both-languages.book-rows { row-gap: 0.65em; }
 .both-languages > * { min-width: 0; }
-@media screen and (max-width: 480px) { .both-languages, .book-beside { grid-template-columns: 1fr !important; } }
+@media screen and (max-width: 480px) {
+  .both-languages, .book-beside { grid-template-columns: 1fr !important; }
+  .book-sections > * { min-height: 0; } /* under its notes, not beside them */
+}
 
 /* The same while a block is edited (lib/edit-layout.ts). */
 .edit-sign { color: var(--rubric-color); }

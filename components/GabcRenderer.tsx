@@ -6,11 +6,11 @@
  * Renders a GABC notation string as an SVG score using the Exsurge library
  * (loaded via a global script tag in the page layout).
  * How the book's page dresses a score is englishPsalter's components/GabcScorePreview.tsx:
- * carried from englishPsalter: GabcScorePreview 268ba6c726
+ * carried from englishPsalter: GabcScorePreview 487488f693
  */
 
 import React from 'react';
-import { partedAtDirections, positionGabcAnnotation, scoreForScreen } from '@/lib/gabc-layout';
+import { partedAtDirections, positionGabcAnnotation, scoreForScreen, sectionTops } from '@/lib/gabc-layout';
 
 /**
  * Exsurge's drop cap leaves a stray hyphen under one-letter words.
@@ -67,12 +67,16 @@ export async function prepareGabcForPrint() {
 /** As the psalter book prints a score: red initial and mode, its own staff size, «Ant. 1» over the mode. */
 export interface BookScore { rubricColor: string; fontFamily?: string; staffSize: number; label?: string; showMode: boolean }
 
-export function GabcRenderer({ gabc, baseFontSize = 12, printBaseFontSize, book }: {
+export function GabcRenderer({ gabc, baseFontSize = 12, printBaseFontSize, book, onSections }: {
   gabc: string;
   baseFontSize?: number;
   printBaseFontSize?: number;
   book?: BookScore;
+  /** Told, once the score is drawn, how far down each of its sections begins (a ℣, a hymn's stanza), the first at 0. */
+  onSections?: (tops: number[]) => void;
 }) {
+  const onSectionsRef = React.useRef(onSections);
+  React.useEffect(() => { onSectionsRef.current = onSections; });
   const { rubricColor, fontFamily, staffSize, label, showMode } = book ?? {} as Partial<BookScore>;
   const asSpelled = !book;
   const containerRef = React.useRef<HTMLDivElement>(null);
@@ -183,16 +187,27 @@ export function GabcRenderer({ gabc, baseFontSize = 12, printBaseFontSize, book 
           if (width < 200) width = 600;
           const layoutWidth = width;
 
-          const mappings = exsurge.Gabc.createMappingsFromSource(ctxt, safeGabc);
-          const score = new exsurge.ChantScore(ctxt, mappings, true);
-
-          // Set annotation on the score object (not ctxt) — this is the correct exsurge API.
-          // The annotation (e.g. "8." or "Ant. 1") renders above the first staff line.
-          if (annotation) score.annotation = new exsurge.Annotation(ctxt, annotation);
+          const newScore = () => {
+            const made = new exsurge.ChantScore(ctxt, exsurge.Gabc.createMappingsFromSource(ctxt, safeGabc), true);
+            // Set annotation on the score object (not ctxt) — this is the correct exsurge API.
+            // The annotation (e.g. "8." or "Ant. 1") renders above the first staff line.
+            if (annotation) made.annotation = new exsurge.Annotation(ctxt, annotation);
+            return made;
+          };
+          let score = newScore();
 
           const finish = () => {
             score.layoutChantLines(ctxt, layoutWidth, function () {
               if (!active || version !== renderVersion) { resolve(); return; }
+              // The syllables stand closer where that saves a staff, as in the printed book.
+              if (staffSize && score.lines.length > 1 && score.notations[score.notations.length - 1].bounds.right() < 0.4 * layoutWidth) {
+                const roomy = score;
+                ctxt.syllableSpacing = 2.4;
+                score = newScore();
+                score.performLayout(ctxt);
+                score.layoutChantLines(ctxt, layoutWidth);
+                if (score.lines.length >= roomy.lines.length) score = roomy;
+              }
               positionGabcAnnotation(score, ctxt);
               const defs = Object.keys(ctxt.defs).map(key => ctxt.defs[key]).join('');
               const gap = ctxt.staffInterval * 1.5;
@@ -242,6 +257,15 @@ export function GabcRenderer({ gabc, baseFontSize = 12, printBaseFontSize, book 
                 const height = Number(first.getAttribute('height')) - over;
                 first.setAttribute('height', String(height));
                 first.setAttribute('viewBox', `0 ${over} ${layoutWidth} ${height}`);
+              }
+              if (onSectionsRef.current) {
+                const staves = [...container.querySelectorAll<SVGSVGElement>('svg.gabc-line')];
+                const words = staves.flatMap((svg, staff) => {
+                  const { left, width: wide } = svg.getBoundingClientRect();
+                  return [...svg.querySelectorAll('text.lyric')].map(el => (
+                    { text: el.textContent ?? '', staff, along: wide ? (el.getBoundingClientRect().left - left) / wide : 0 }));
+                });
+                onSectionsRef.current(sectionTops(words, staves.map(svg => Number(svg.getAttribute('height')))));
               }
               container.dataset.gabcReady = 'true';
               resolve();

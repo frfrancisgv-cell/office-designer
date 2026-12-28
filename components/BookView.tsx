@@ -4,13 +4,13 @@
  * One of the book's blocks on the screen, as the PDF prints it: englishPsalter's
  * own web page (LiturgicalBlockView in its app/page.tsx), without its editing.
  * scripts/sync-from-psalter.sh says when that has changed since this was taken:
- * carried from englishPsalter: LiturgicalBlockView 3c4142f6c3
+ * carried from englishPsalter: LiturgicalBlockView cbcc8083ff
  */
 import React from 'react';
 import type { AreaLanguageMode, PsalterBlock, PsalterBlockType, PsalterBookSettings } from '@/lib/psalter-book/types';
 import { antiphonPlace, antiphonYear } from '@/lib/psalter-book/antiphon-label';
 import { blockStyleKey } from '@/lib/psalter-book/block-style';
-import { blockLanguageMode, textDisplayLanguage, translationBeside } from '@/lib/psalter-book/language-display';
+import { blockLanguageMode, sectionsBeside, textDisplayLanguage, translationBeside } from '@/lib/psalter-book/language-display';
 import { hymnInColumns, isolateDoxology, strophesLikeLatin, strophesMatch } from '@/lib/psalter-book/psalm-rows';
 import { textIsSung } from '@/lib/psalter-book/sung-text';
 import { hymnTextAfterScore } from '@/lib/liturgy/hymn-text';
@@ -82,6 +82,9 @@ export function BookView({ block, settings, baseFontSize, printBaseFontSize, fon
   const { type, gabcScore } = block;
   const antiphon = type === 'psalm-antiphon' || type === 'invitatory-antiphon';
   const share = translationBeside(block, mode, settings);
+  // The translation in the sections its notes have, each to stand level with the staff that begins it.
+  const sections = share && !translationUnder(block) ? sectionsBeside(block, block.textEn) : null;
+  const [tops, setTops] = React.useState<number[]>([]);
   const languages = settings.bilingualColumnOrder === 'la-en' ? ['la', 'en'] as const : ['en', 'la'] as const;
   const textOf = (lang: 'en' | 'la') => (lang === 'en' ? block.textEn || block.textLa : block.textLa || block.textEn);
 
@@ -90,7 +93,8 @@ export function BookView({ block, settings, baseFontSize, printBaseFontSize, fon
     book={{
       rubricColor: settings.rubricColorHex, fontFamily, staffSize: settings.gabcStaffSize,
       label: type === 'psalm-antiphon' && block.antiphonNum ? `Ant. ${block.antiphonNum}` : undefined, showMode: settings.gabcAnnotateMode,
-    }} />;
+    }}
+    onSections={sections ? next => setTops(was => (was.join() === next.join() ? was : next)) : undefined} />;
 
   const text = (lang: 'en' | 'la', alone: boolean) => {
     let raw = textOf(lang);
@@ -130,7 +134,12 @@ export function BookView({ block, settings, baseFontSize, printBaseFontSize, fon
     const rest = type === 'hymn' ? hymnTextAfterScore(block.textLa, gabcScore!) : '';
     body = <div {...translationPlace(block, share)}>
       <div lang="la">{score}{rest && <div className="book-stanzas">{parts(rest).map((s, i) => <Html key={i} html={proseHtml(s)} />)}</div>}</div>
-      <div lang="en" className="book-stanzas book-translation">{parts(block.textEn).map((s, i) => <Html key={i} html={proseHtml(s)} />)}</div>
+      {sections
+        // Each is as high as its staves, or as its own text where that is longer.
+        ? <div lang="en" className="book-stanzas book-sections book-translation">{sections.map((s, i) => (
+          <div key={i} style={tops.length === sections.length && i + 1 < tops.length ? { '--staves': `${tops[i + 1] - tops[i]}px` } as React.CSSProperties : undefined}><Html html={proseHtml(s)} /></div>
+        ))}</div>
+        : <div lang="en" className="book-stanzas book-translation">{parts(block.textEn).map((s, i) => <Html key={i} html={proseHtml(s)} />)}</div>}
     </div>;
   } else {
     const shown = mode === 'bilingual-side-by-side'

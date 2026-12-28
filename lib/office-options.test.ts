@@ -5,7 +5,7 @@ import { hymnByCodes } from '@/app/api/ibreviary/gabc-lookup';
 import { firstHymnStanza } from '@/lib/chant-tools/hymn-edition';
 import { buildLatexDocument } from '@/lib/latex/renderer';
 import { applyChantOptions, withoutGloria } from './chant-options';
-import { partedAtDirections, scoreForScreen, starsWithNotes } from './gabc-layout';
+import { partedAtDirections, scoreForScreen, sectionTops, starsWithNotes } from './gabc-layout';
 import { firstStanzaScore, setHymnEnglish } from './hymn-options';
 import { notDrawnOnWeb } from './liturgy/score-cleanup';
 import { scoreLabelsInEnglish } from './liturgy/score-labels';
@@ -13,7 +13,7 @@ import { isReadingTitle, officePage, translationUnder } from './office-page';
 import { normalizeOfficeSettings, paperOf } from './office-settings';
 import { officeSection, toBookBlocks } from './office-to-book';
 import { antiphonPlace, antiphonYear } from './psalter-book/antiphon-label';
-import { blockLanguageMode, translationBeside } from './psalter-book/language-display';
+import { blockLanguageMode, sectionsBeside, translationBeside } from './psalter-book/language-display';
 import { pairSecondLanguage, secondUnderChant } from './second-language';
 import type { Block, OfficeSettings } from './types';
 import { DEFAULT_USER_PREFERENCES, latinPsalterQuery, normalizeUserPreferences } from './user-preferences';
@@ -176,6 +176,24 @@ test('a responsory has its translation beside its notes, on the page and in the 
   assert.deepEqual(shares, [0.7, 0]);
   const { texContent } = buildLatexDocument(office, settings);
   assert.match(texContent, /\\columnratio\{0\.7\}\\begin\{paracol\}\{2\}[^]*?\\switchcolumn[^]*?Heal my soul[^]*?\\end\{paracol\}/);
+});
+
+test('each section of a responsory\'s translation or a hymn\'s is told apart, to stand level with its staff', () => {
+  const office: Block[] = [
+    { id: 'r', type: 'responsory', content: 'Heal my soul.\n℣. I have sinned. Glory be to the Father.', gabcScore: '%%\n(c4) Sa(g)na(g) (::) <sp>V/</sp> E(g)go(g) (::) <sp>V/</sp> Gló(g)ri(g)a(g) (::)' },
+    { ...hymn, content: 'First\n\nSecond', gabcScore: '%%\n(c4) La(g)tin(g) (::) <c>2.</c> Se(g)cond(g) (::)' },
+    { id: 's', type: 'responsory', content: 'Heal my soul.', gabcScore: '%%\n(c4) Sa(g)na(g) (::) <sp>V/</sp> E(g)go(g) (::)' },
+  ];
+  const prints = officePage(office, normalizeOfficeSettings({})).groups.flatMap(g => g.prints);
+  assert.deepEqual(prints.map(b => sectionsBeside(b, b.textEn)?.length), [3, 2, undefined]);
+});
+
+test('a section begins with its staff, or with the next where it is begun near a staff\'s end', () => {
+  const word = (text: string, staff: number, along: number) => ({ text, staff, along });
+  const heights = [60, 50, 40];
+  assert.deepEqual(sectionTops([word('℣. Sa', 0, 0), word('na', 0, 0.3)], heights), [0]);
+  assert.deepEqual(sectionTops([word('Sa', 0, 0), word('℣. E', 1, 0.2), word('℣. Gló', 1, 0.9)], heights), [0, 60, 110]);
+  assert.deepEqual(sectionTops([word('La', 0, 0), word('2. Se', 2, 0.9)], heights), [0, 110]);
 });
 
 test('only a long hymn has its translation under its notes in two columns', () => {
