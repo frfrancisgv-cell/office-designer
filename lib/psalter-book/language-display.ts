@@ -1,4 +1,5 @@
 import { resolveCanticleKey } from '../liturgy/canticle-refs';
+import { textIsSung } from './sung-text';
 import type { AreaLanguageMode, BookSection, EnglishSourceTag, PsalterBlock, PsalterBookSettings } from './types';
 
 function comparable(text: string): string {
@@ -92,16 +93,22 @@ export function canticleGivesEnglish(
 }
 
 /**
- * Whether a score has its translation in a narrow column beside it, not beneath: a hymn in both
- * languages side by side, and the invitatory psalm, whose notes are the Latin's, wherever its
- * English is printed (the owner, 21 December 2026). The share of the width the score takes, or 0.
+ * Whether a score has its translation in a narrow column beside it, not beneath: wherever the English
+ * is printed of a hymn, a final antiphon of Our Lady, the Te Deum, the Our Father, a responsory (the
+ * owner, 27 December 2026) and the invitatory psalm (21 December 2026). An antiphon's one line stays
+ * under its notes, which the whole width keeps on fewer staves. The share of the width the score takes, or 0.
  */
 export function translationBeside(
-  block: Pick<PsalterBlock, 'type' | 'textLa' | 'textEn' | 'gabcScore'>,
+  block: Pick<PsalterBlock, 'type' | 'textLa' | 'textEn' | 'gabcScore' | 'englishScore'>,
   mode: AreaLanguageMode,
   settings: Pick<PsalterBookSettings, 'reprintSungText'>,
 ): number {
   if (!block.gabcScore || settings.reprintSungText || !block.textEn || block.textEn === block.textLa) return 0;
-  if (block.type === 'hymn') return mode === 'bilingual-side-by-side' ? 0.7 : 0;
-  return block.type === 'psalm' && (mode === 'bilingual-side-by-side' || mode === 'en') ? 0.66 : 0;
+  if (mode !== 'bilingual-side-by-side' && mode !== 'en') return 0;
+  if (block.type === 'psalm') return 0.66;
+  // Sung in English, a hymn needs no translation where the book prints no Latin.
+  if (block.type === 'hymn') return mode === 'en' && block.englishScore ? 0 : 0.7;
+  // Latin the notes do not carry is still printed under them, in both languages.
+  return (block.type === 'te-deum' || block.type === 'pater-noster' || block.type === 'responsory')
+    && (mode === 'en' || textIsSung(block.textLa, block.gabcScore)) ? 0.7 : 0;
 }
