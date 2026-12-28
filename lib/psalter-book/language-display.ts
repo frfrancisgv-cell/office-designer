@@ -131,7 +131,9 @@ export function sectionsBeside(block: Pick<PsalterBlock, 'type' | 'gabcScore'>, 
   const score = block.gabcScore, signs = [...score.matchAll(SECTION_SIGNS[block.type])];
   if (!signs.length) return null;
   const parts = (block.type === 'hymn' ? text.trim().split(/\n\s*\n/) : text.trim().split(/\n+|(?<=[.!?] )(?=Glory be to the Father|Glória Patri)/))
-    .map((part) => part.trim().replace(/^(?=Glory be to the Father|Glória Patri)/, block.type === 'responsory' ? '℣. ' : '')).filter(Boolean);
+    .map((part) => part.trim().replace(/^(?=Glory be to the Father|Glória Patri)/, block.type === 'responsory' ? '℣. ' : '')).filter(Boolean)
+    // The response said again at the end («℟. Aspíciens … usque ad») has no sign in the notes: it stays with the last verse.
+    .reduce<string[]>((all, part) => all.length && block.type === 'responsory' && /^℟/.test(part) ? [...all.slice(0, -1), `${all[all.length - 1]}\n${part}`] : [...all, part], []);
   if (parts.length === signs.length + 1) return parts;
   const next = parts.length > 1 && block.type === 'responsory' ? signs[parts.length - 1] : undefined;
   const sung = next && score.slice(next.index! + next[0].length).replace(/\([^)]*\)|<[^>]*>|[{}\s.*†]/g, '');
