@@ -56,6 +56,11 @@ let cachedSectionMap: Map<string, BookSection> | null = null;
  * and the second is the misprint).
  */
 const SOURCE_LINE_MISPRINTS: Record<string, string> = {
+  // A psalm named by one number alone, or without its «Ps» (the same responsory has «88 (89)» in another place), and a title with the æ undone.
+  '1:1042:RESPONSORIUM\tCf. Ps 5, 12; 88, 16b-17a': 'RESPONSORIUM\tCf. Ps 5, 12; 88 (89), 16b-17a',
+  '3:1134:RESPONSORIUM\tCf. Ps 5, 12; 88, 16b-17a': 'RESPONSORIUM\tCf. Ps 5, 12; 88 (89), 16b-17a',
+  '3:403:cf. 40 (41), 10b; 2 Sam 19, 1': 'cf. Ps 40 (41), 10b; 2 Sam 19, 1',
+  '3:1200:S. IOSEPHINAE BAKHITA, VIRGINIS': 'S. IOSEPHINÆ BAKHITA, VIRGINIS',
   // Responsories that cite a verse they do not quote (another book, a chapter or verse that does not exist), each compared
   // with the words sung; and four whose verses are run together or parted by the wrong stop.
   '1:247:RESPONSORIUM\tDt 18, 18; Lc 20, 9; cf. Io 6, 14': 'RESPONSORIUM\tDt 18, 18; Lc 20, 13; cf. Io 6, 14',
