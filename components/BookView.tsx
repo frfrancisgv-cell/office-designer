@@ -4,7 +4,7 @@
  * One of the book's blocks on the screen, as the PDF prints it: englishPsalter's
  * own web page (LiturgicalBlockView in its app/page.tsx), without its editing.
  * scripts/sync-from-psalter.sh says when that has changed since this was taken:
- * carried from englishPsalter: LiturgicalBlockView 193948031a
+ * carried from englishPsalter: LiturgicalBlockView 64e56f1193
  */
 import React from 'react';
 import type { AreaLanguageMode, PsalterBlock, PsalterBlockType, PsalterBookSettings } from '@/lib/psalter-book/types';
