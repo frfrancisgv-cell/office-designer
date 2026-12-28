@@ -121,12 +121,74 @@ export function translationBeside(
 const SECTION_SIGNS = { responsory: /<sp>V\/<\/sp>|\bV\/|℣/g, hymn: /<c>\d+\.<\/c>/g } as const;
 
 /**
+ * Chants whose notes number no parts, each of its parts by the Latin words that begin it and the line of English that says
+ * them: the final antiphons of Our Lady and the Te Deum («Turn then, most gracious advocate» stood two staves over «Eia
+ * ergo», 28 December 2026). The Latin is in plain letters, as `plainScore` reads the notes.
+ */
+const PARTS_BY_WORDS: [first: string, parts: [la: string, en: string][]][] = [
+  ['alma redemptoris', [['succurre', 'assist your'], ['tu quae', 'To the wonderment'], ['virgo prius', 'yet remained'], ['gabri', 'You who received']]],
+  ['ave regina', [['salve radix', 'hail, O Root'], ['gaude', 'Rejoice'], ['vale', 'hail, O Lady']]],
+  ['salve regina', [['ad te clama', 'To you do we cry'], ['ad te suspira', 'to you do we send'], ['eia', 'Turn then'], ['et iesum', 'and after this'], ['o cle', 'O clement']]],
+  ['sub tuum', [['nostras', 'despise not'], ['sed a', 'but deliver'], ['virgo', 'O glorious']]],
+  ['regina caeli', [['quia', 'for he whom'], ['resurrexit', 'has risen'], ['ora', 'pray for us']]],
+  ['te deum', [['tibi omnes', 'To you all'], ['te gloriosus', 'The glorious'], ['te per orbem', 'Throughout'], ['tu rex', 'You, Christ'],
+    ['tu ad liberandum', 'When you became'], ['tu devicto', 'You overcame'], ['tu ad dexteram', 'You are seated'], ['te ergo', 'Come then'],
+    ['salvum fac', '℣. Save'], ['per singulos', '℣. Day by day'], ['dignare', '℣. Keep us'], ['fiat', '℣. Lord, show'], ['in te domine', '℣. In you']]],
+];
+
+/** Stands before the word that begins a part named by its words: unseen, and read by the printed book and the web page alike. */
+export const PART_MARK = '\u2060';
+
+/** The letters sung, plain and run together, and where in the score each stands. */
+function plainScore(score: string): { letters: string; at: number[] } {
+  const from = score.indexOf('%%') + 1 && score.indexOf('%%') + 2;
+  let letters = '';
+  const at: number[] = [];
+  for (const m of score.slice(from).matchAll(/\([^)]*\)|<(\w+)>[^<]*<\/\1>|<[^>]*>|(\p{L})\p{M}*/gu)) {
+    if (!m[2]) continue;
+    const plain = m[2].normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace('æ', 'ae').replace('œ', 'oe').replace('j', 'i');
+    for (const letter of plain) { letters += letter; at.push(from + m.index!); }
+  }
+  return { letters, at };
+}
+
+/** Where each part named by its words begins in the score, with its English line; null where one is not found. */
+function partsByWords(score: string): { at: number; en: string }[] | null {
+  const { letters, at } = plainScore(score);
+  const parts = PARTS_BY_WORDS.find(([first]) => letters.startsWith(first.replace(/ /g, '')))?.[1];
+  if (!parts) return null;
+  let from = 1;
+  const found = parts.map(([la, en]) => {
+    let i = letters.indexOf(la.replace(/ /g, ''), from);
+    while (i >= 0 && !/\s/.test(score[at[i] - 1] ?? ' ')) i = letters.indexOf(la.replace(/ /g, ''), i + 1);
+    if (i >= 0) from = i + 1;
+    return { at: i < 0 ? -1 : at[i], en };
+  });
+  return found.every((part) => part.at >= 0) ? found : null;
+}
+
+/** The score with a mark at each part named by its words, where the text beside it has them all. */
+export function markedScore(block: Pick<PsalterBlock, 'type' | 'gabcScore'>, text: string): string {
+  const score = block.gabcScore!;
+  const parts = (block.type === 'hymn' || block.type === 'te-deum') && sectionsBeside(block, text) ? partsByWords(score) : null;
+  return (parts ?? []).reduceRight((marked, { at }) => marked.slice(0, at) + PART_MARK + marked.slice(at), score);
+}
+
+/**
  * The text beside a chant in the sections the notes have, each to begin level with the staff that begins it (the owner,
  * 27 December 2026): a hymn's stanzas; a responsory's response, its verse and the Glory be, which the Latin sings as a
  * verse of its own. Null where the score marks none, or not those the text has. The long responsories' scores write «V/.»
  * bare, and some sing a «Glória Patri» the book does not print, which has nothing beside it (28 December 2026).
  */
 export function sectionsBeside(block: Pick<PsalterBlock, 'type' | 'gabcScore'>, text: string): string[] | null {
+  if (block.gabcScore && (block.type === 'hymn' || block.type === 'te-deum')) {
+    const words = partsByWords(block.gabcScore);
+    if (words) {
+      const lines = text.trim().split('\n'), begins = words.map(({ en }) => lines.findIndex((line) => line.trim().startsWith(en)));
+      return begins.every((line, i) => line > (begins[i - 1] ?? 0))
+        ? [0, ...begins].map((line, i) => lines.slice(line, begins[i]).join('\n').trim()) : null;
+    }
+  }
   if (!block.gabcScore || (block.type !== 'responsory' && block.type !== 'hymn')) return null;
   const score = block.gabcScore, signs = [...score.matchAll(SECTION_SIGNS[block.type])];
   if (!signs.length) return null;
