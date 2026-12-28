@@ -253,6 +253,7 @@ export const SOURCE_PARTS: [RegExp, string][] = [
   [/^(?:INTERCESSIONS|PRECES)\b/i, 'i'],
   [/^(?:Psalms|Psalmi|Psalmody|Psalmodia|Antiphons|Antiphonæ)(?!\p{L})/iu, 'a'],
   [/^(?:Collect|Oratio)\b/i, 'c'],
+  [/^(?:Short reading|Lectio brevis)\b/i, 'l'],
 ];
 export function citeParts(text: string): string {
   let clause = 0;
@@ -302,7 +303,7 @@ export function markSourcePageRefs(text: string, tome: number): { text: string; 
  */
 export function resolveSourcePages(text: string, sourcePages?: { pages: Record<string, number>; printed: Set<string>; keepRepeats?: boolean }): string {
   const DROP = '\u0000';
-  const resolved = text.replace(/⟦(lh:\d:)(\d+)([hiac]?)(?::([a-z]+))?⟧/g, (_, tome: string, n: string, part: string, slug?: string) => {
+  const resolved = text.replace(/⟦(lh:\d:)(\d+)([hiacl]?)(?::([a-z]+))?⟧/g, (_, tome: string, n: string, part: string, slug?: string) => {
     const key = `${tome}${n}`;
     // The Latin books are at times a page out themselves («HYMNUS Gáudium mundi, 1137», of a hymn on 1136): a hymn cited
     // by its words is looked for on the pages next to it too.
