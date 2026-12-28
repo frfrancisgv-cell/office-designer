@@ -4,7 +4,7 @@
  * One of the book's blocks on the screen, as the PDF prints it: englishPsalter's
  * own web page (LiturgicalBlockView in its app/page.tsx), without its editing.
  * scripts/sync-from-psalter.sh says when that has changed since this was taken:
- * carried from englishPsalter: LiturgicalBlockView df722c5352
+ * carried from englishPsalter: LiturgicalBlockView 193948031a
  */
 import React from 'react';
 import type { AreaLanguageMode, PsalterBlock, PsalterBlockType, PsalterBookSettings } from '@/lib/psalter-book/types';
@@ -17,7 +17,7 @@ import { hymnTextAfterScore } from '@/lib/liturgy/hymn-text';
 import { scoreLabelsInEnglish } from '@/lib/liturgy/score-labels';
 import { fillsTwoColumns, isReadingTitle, translationUnder } from '@/lib/office-page';
 import { officeSection } from '@/lib/office-to-book';
-import { headingHtml, hungHtml, labelledText, precesText, proseHtml, verseHtml } from '@/lib/printed-text';
+import { headingHtml, hungHtml, labelledText, precesParts, proseHtml, verseHtml } from '@/lib/printed-text';
 import { GabcRenderer } from './GabcRenderer';
 
 const SECTION = officeSection('');
@@ -110,8 +110,17 @@ export function BookView({ block, settings, baseFontSize, printBaseFontSize, fon
       // Without its notes and in one language, a hymn of short lines has two columns, as a psalm has.
       return <div className={alone && !gabcScore && hymnInColumns(raw) ? 'book-stanzas psalm-columns' : 'book-stanzas'}>{parts(raw).map((stanza, s) => <Html key={s} html={proseHtml(stanza)} />)}</div>;
     }
+    if (type === 'preces') {
+      // The shortest go in two columns under their response; beside another language they stay in one, as in the book's PDF.
+      const { lead, petitions } = precesParts(raw);
+      const set = (p: string, i: number) => <Html key={i} html={proseHtml(p)} />;
+      return <div className="book-prose">
+        {lead.map(set)}
+        {petitions.length > 0 && (alone ? <div className="psalm-columns book-petitions">{petitions.map(set)}</div> : petitions.map(set))}
+      </div>;
+    }
     raw = labelledText(block, lang, mode === 'la' && settings.areaLanguages.rubrics !== 'la') ?? raw;
-    return <div className="book-prose">{parts(type === 'preces' ? precesText(raw) : raw).map((p, i) => <Html key={i} html={proseHtml(p)} />)}</div>;
+    return <div className="book-prose">{parts(raw).map((p, i) => <Html key={i} html={proseHtml(p)} />)}</div>;
   };
 
   // A psalm's strophes side by side where the translations divide alike, the Gloria Patri level.

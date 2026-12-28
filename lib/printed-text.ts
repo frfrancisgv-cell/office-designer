@@ -3,7 +3,7 @@
  * that mean something in print, TeX's quotation marks, and the red signs.
  */
 import { headingReference } from '@/lib/psalter-book/heading-reference';
-import { precesRuns } from '@/lib/psalter-book/intercessions';
+import { areBriefPetitions, precesRuns } from '@/lib/psalter-book/intercessions';
 import { runInLabel } from '@/lib/psalter-book/run-in-label';
 import { tiedForWeb } from '@/lib/psalter-book/tied-spaces';
 
@@ -71,7 +71,17 @@ export const precesText = (text: string): string => precesRuns(text)
   .map(run => (run.response ? `<i>${run.text}</i>` : run.text)).join('')
   .replace(/((?<![\p{L}(\[>])(?:Vel|Or):|(?<=\()(?:vel|or):)( ?)/gu, (_, or: string, space: string) => `<i class="red-sign">${or}</i>${space && '\u00a0'}`);
 
-/** An antiphon with its label run into it («Pro virgine: Veniénte Sponso…»), the label in red italics; `proseHtml` then sets it. */
+/**
+ * Intercessions as `precesText` marks them, each its own. The shorter ones, a few words each («Guard the
+ * Church.»), are `petitions`, for two columns under their introduction and response; of others all is `lead`.
+ */
+export function precesParts(text: string): { lead: string[]; petitions: string[] } {
+  const all = precesText(text).split(/\n\s*\n/).map(part => part.trim()).filter(Boolean);
+  const lead = areBriefPetitions(text) ? 2 : all.length;
+  return { lead: all.slice(0, lead), petitions: all.slice(lead) };
+}
+
+/** An antiphon with its label run into it(«Pro virgine: Veniénte Sponso…»), the label in red italics; `proseHtml` then sets it. */
 export const labelledText = (...of: Parameters<typeof runInLabel>): string | undefined => {
   const run = runInLabel(...of);
   return run && `<i class="red-sign">${run.label}</i> ${run.text}`;

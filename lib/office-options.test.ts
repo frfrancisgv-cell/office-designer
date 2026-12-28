@@ -14,6 +14,7 @@ import { normalizeOfficeSettings, paperOf } from './office-settings';
 import { officeSection, toBookBlocks } from './office-to-book';
 import { antiphonPlace, antiphonYear } from './psalter-book/antiphon-label';
 import { blockLanguageMode, sectionsBeside, translationBeside } from './psalter-book/language-display';
+import { precesParts } from './printed-text';
 import { pairSecondLanguage, secondUnderChant } from './second-language';
 import type { Block, OfficeSettings } from './types';
 import { DEFAULT_USER_PREFERENCES, latinPsalterQuery, normalizeUserPreferences } from './user-preferences';
@@ -104,6 +105,17 @@ test('whom a stanza is for is told in English among the notes, and the words sta
   assert.equal(scoreLabelsInEnglish('[alt:Pro papa:] 4.Tu(f) Pe(fe)tri(d)'), '[alt:For a pope:] 4.Tu(f) Pe(fe)tri(d)');
   assert.equal(scoreLabelsInEnglish('<c><i>Pro una defuncta:</i></c> S<i>e</i>d(e)'), '<c><i>For a woman:</i></c> S<i>e</i>d(e)');
   assert.equal(scoreLabelsInEnglish(hymn.gabcScore!), hymn.gabcScore);
+});
+
+test('the shorter intercessions are parted from their response, for two columns, and others are not', () => {
+  const brief = Array.from({ length: 9 }, (_, i) => `Guard the Church ${i}.`);
+  const said = (petitions: string[]) => precesParts(['Let us pray to God:', 'Hear us, Lord.', ...petitions].join('\n\n'));
+  assert.equal(said(brief).lead.length, 2);
+  assert.deepEqual(said(brief).petitions, brief);
+  for (const others of [brief.slice(0, 7), [...brief, 'You who made us,\n— save us.']]) {
+    assert.equal(said(others).lead.length, others.length + 2);
+    assert.deepEqual(said(others).petitions, []);
+  }
 });
 
 test('a star among the notes is kept on the screen, whether it has notes or none', () => {

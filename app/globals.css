@@ -872,6 +872,9 @@
 /* As in the PDF, one longer than ten lines may part, or the columns could not be level. */
 .psalm-columns .psalm-strophe:has(> .psalm-line:nth-child(11)) { break-inside: auto; orphans: 4; }
 .psalm-columns .psalm-line { break-inside: avoid; }
+/* The shorter intercessions, in the same two columns under their response. */
+.book-petitions { text-align: left; }
+.book-petitions > * { break-inside: avoid; padding-inline-start: 1em; text-indent: -1em; padding-block-end: 0.25em; }
 .psalm-line { padding-inline-start: var(--verse-indent, 1.4em); text-indent: calc(-1 * var(--verse-indent, 1.4em)); }
 .book-block .lyps-star, .book-block .lyps-flex { color: var(--rubric-color); }
 /* On the line, after its word, as in the PDF; on the page (verseHtml) a space already parts the two. */
