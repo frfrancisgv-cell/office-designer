@@ -1,4 +1,5 @@
 import { splitLatinWord } from '../psalm-tones/latin-syllabify';
+import { closeUpStops } from './antiphon-fixes';
 
 /**
  * Misprints of the hymn scores, whose words the hymn's text is taken from: a
@@ -191,4 +192,28 @@ function unnoteElided(gabc: string): string {
  */
 export function italicElisions(gabc: string): string {
   return partElided(gabc).replace(/(?<=\)\s*)(\p{L}*?)(ae|oe|[aeiouáéíóúæœ]m?)([,;:.]?)\(\)(?=\s*(?:<[^>]*>)?[aeiouáéíóúæœǽh])/giu, '$1<i>$2</i>$3()');
+}
+
+/** The stanza that closes each of the three parts of the Dies iræ, as «Quid sum miser» sings it. */
+const TU_DEUS = 'O(f) tu,(e) De(f)us(d) ma(e)ies(c)tá(d)tis,(d.) (;)\nal(f)me(fg) can(fe)dor(dc) Tri(e)ni(f)tá(e)tis,(d.) (;)\nnos(a) con(cd)iún(d)ge(dc) cum(e) be(f)á(e)tis.(d.) (::)\nA(cefvED)men.(c.d.) (::)';
+
+/**
+ * The Dies iræ as the Liturgia Horarum divides it over the Hours of Week XXXIV (IV, 489-491): six stanzas at the Office of
+ * Readings, six at Lauds, the rest at Vespers, each part closing with «O tu, Deus maiestátis». The chant's sources have
+ * the whole sequence of the Requiem Mass for the first, and Vespers without that close (the owner, 27 December 2026). The
+ * whole sequence stands in the Appendix (`appendix-tones.ts`).
+ */
+export function breviaryDiesIrae(gabc: string): string {
+  if (/^\W*Di\(f\)es\(e\) i\(f\)r/i.test(gabc.replace(/^[\s\S]*?%%/, '').replace(/^\s*\(c4\)/, ''))) {
+    return gabc.replace(/(ma\(d\)né\(f\)bit\.\(ecd\.\) \(::\))[\s\S]*$/, `$1\n${TU_DEUS}`).replace(/Quid(?=\(fe\)quid)/, 'Quic');
+  }
+  if (/Pec\(f\)ca\(e\)trí\(f\)cem/.test(gabc)) return gabc.replace(/(ce,\(f\) De\(e\)us\.\(d\.\) \(::\))\s*A\([^()]*\)men[\s\S]*$/, `$1\n8. ${TU_DEUS}`);
+  return gabc;
+}
+
+/** The whole sequence with its stanzas numbered and its words spelled as the rest of the book; its last three are couplets. */
+export function wholeDiesIrae(gabc: string): string {
+  let n = 2;
+  return closeUpStops(gabc).replace(/j(?=[^()]*\()/g, 'i').replace(/J(?=[^()]*\()/g, 'I').replace(/ae(?=[^()]*\()/g, 'æ')
+    .replace(/\(::\)\s*(?=\S)(?!A\()/g, () => `(::)\n<c>${n++}.</c> `);
 }

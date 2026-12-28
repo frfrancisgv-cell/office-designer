@@ -18,6 +18,7 @@ import { invitatoryToneByMode } from '@/app/api/ibreviary/gabc-lookup';
 import { firstHymnStanza } from '@/lib/chant-tools/hymn-edition';
 import { closeUpStops } from '@/lib/liturgy/antiphon-fixes';
 import { gabcText } from '@/lib/liturgy/gabc-text';
+import { wholeDiesIrae } from '@/lib/liturgy/hymn-fixes';
 import { splitInvitatoryTone } from '@/lib/liturgy/invitatory';
 import { getPsalmText } from '@/lib/psalm-tones/psalm-index';
 import { accentLapses } from './latin-accent-lapses';
@@ -34,6 +35,7 @@ const APPENDIX_VENITE_MODES = ['6', 'D', '2', '3', '4', '4*', '4**', '5', '6*', 
 export const veniteKey = (mode: string) => `venite:${mode}`;
 export const FERIAL_VERSICLE_KEY = 'ordinary-chant:deus-in-adiutorium:ferial';
 export const FERIAL_BENEDICAMUS_KEY = 'ordinary-chant:benedicamus:ferial';
+export const DIES_IRAE_KEY = 'sequence:dies-irae';
 export const hymnMelodiesKey = (occasion: string) => `hymns:${occasion}`;
 
 /**
@@ -62,6 +64,7 @@ export function toneAnchorHeading(key: string): string {
   }
   if (key === FERIAL_VERSICLE_KEY) return 'Deus, in adiutorium — tonus ferialis';
   if (key === FERIAL_BENEDICAMUS_KEY) return 'Benedicamus Domino — tonus ferialis';
+  if (key === DIES_IRAE_KEY) return 'Sequentia Dies iræ';
   const occasion = HYMN_OCCASIONS.find(o => hymnMelodiesKey(o.tag) === key);
   if (occasion) return `Hymni — ${occasion.la}`;
   return key;
@@ -76,6 +79,7 @@ export function toneAnchorHeadingEn(key: string): string {
   }
   if (key === FERIAL_VERSICLE_KEY) return 'O God, come to my assistance — ferial tone';
   if (key === FERIAL_BENEDICAMUS_KEY) return 'Let us bless the Lord — ferial tone';
+  if (key === DIES_IRAE_KEY) return 'The Sequence Dies Iræ';
   const occasion = HYMN_OCCASIONS.find(o => hymnMelodiesKey(o.tag) === key);
   if (occasion) return `Hymns — ${occasion.en}`;
   return key;
@@ -330,6 +334,18 @@ export function buildToneAppendixBlocks(
       const words = gabcText(gabc);
       blocks.push({ type: 'hymn', area: 'hymns', hourKey: hymn.hour, gabcScore: gabc, textLa: words, textEn: words, enSource: 'latin-fallback' });
     }
+  }
+
+  // The whole Dies iræ, which the Hours of Week XXXIV divide in three (the owner, 27 December 2026).
+  // A book of Compline alone has none of those Hours.
+  const diesIrae = withOrdinary && printsHour('general') ? hyms.find(h => /^Dies ir/.test(h.incipit)) : undefined;
+  const sequence = diesIrae && grego[diesIrae.gregobaseId]?.gabc && wholeDiesIrae(grego[diesIrae.gregobaseId].gabc);
+  if (sequence) {
+    blocks.push({ type: 'hour-heading', area: 'headings', hourKey: 'general', textLa: toneAnchorHeading(DIES_IRAE_KEY), textEn: toneAnchorHeadingEn(DIES_IRAE_KEY), enSource: 'revised-2nd-ed', toneAnchor: DIES_IRAE_KEY });
+    rubric('general', 'Integra, ut in Missa pro defunctis; in hebdomada XXXIV per annum in tres Horas dividitur.',
+      'Whole, as in the Mass for the Dead; in Week XXXIV of Ordinary Time it is divided over three Hours.');
+    const words = gabcText(sequence);
+    blocks.push({ type: 'hymn', area: 'hymns', hourKey: 'general', gabcScore: sequence, textLa: words, textEn: words, enSource: 'latin-fallback' });
   }
 
   return blocks.map((block, index) => ({
