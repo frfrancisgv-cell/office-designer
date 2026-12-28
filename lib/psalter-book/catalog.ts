@@ -60,6 +60,7 @@ const SOURCE_LINE_MISPRINTS: Record<string, string> = {
   '1:1042:RESPONSORIUM\tCf. Ps 5, 12; 88, 16b-17a': 'RESPONSORIUM\tCf. Ps 5, 12; 88 (89), 16b-17a',
   '3:1134:RESPONSORIUM\tCf. Ps 5, 12; 88, 16b-17a': 'RESPONSORIUM\tCf. Ps 5, 12; 88 (89), 16b-17a',
   '3:403:cf. 40 (41), 10b; 2 Sam 19, 1': 'cf. Ps 40 (41), 10b; 2 Sam 19, 1',
+  '3:1241:vel:': 'Vel:',
   '3:1200:S. IOSEPHINAE BAKHITA, VIRGINIS': 'S. IOSEPHINÆ BAKHITA, VIRGINIS',
   // Responsories that cite a verse they do not quote (another book, a chapter or verse that does not exist), each compared
   // with the words sung; and four whose verses are run together or parted by the wrong stop.
@@ -186,6 +187,9 @@ export function getAllLiturgiaPages(): RawLiturgiaPage[] {
         printed.set(ln.text, nth);
         const fix = SOURCE_LINE_MISPRINTS[`${parsed.tome}:${parsed.page}:${ln.text}${nth > 1 ? `#${nth}` : ''}`];
         if (fix) ln.text = fix;
+        // A direction that Volume II, which has no red, set at the size of the text (Saint Louis de Montfort's second collect
+        // ran on in the first, and had no English): a line «Vel:» is always a direction.
+        if (!ln.red && ln.size === 30.4 && /^vel(?: alia)?:$/i.test(ln.text.trim())) ln.size = 28.8;
         for (const [wrong, right] of PSALM_118_MARKS) ln.text = ln.text.replace(wrong, right);
       }
       pages.push(parsed);
