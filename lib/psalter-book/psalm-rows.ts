@@ -130,7 +130,7 @@ function linesWithVerses(content: string, nums: (number | null)[]): { lines: Ver
  */
 const ANSWERS: [en: RegExp, la: RegExp][] = [
   [/^He leads down to the depths/i, /^deduci[ts] (?:usque )?ad inferos/i], // Tb 13, 2
-  [/^Was it not I, the Lord/i, /^Numquid non ego Dominus/], // Is 45, 21
+  [/^Was it not I, the Lord/i, /^Numquid non ego Dominus/i], // Is 45, 21
   [/^For Israel.s witness/i, /^testimonium Israel/], // Ps 122, 4
   [/^I hate the deeds of the crooked/i, /^faciente[ms] pr(?:ae|æ)varicationes/i], // Ps 101, 3
   [/^When he was made to suffer/i, /^cum pateretur/], // 1 Pt 2, 23
@@ -141,8 +141,19 @@ const ANSWERS: [en: RegExp, la: RegExp][] = [
   [/^They forgot the great number/i, /^non fuerunt memores/], // Ps 106, 7
   [/^They should arise and declare/i, /^(?:et )?exsurgent,? et narrabunt/i], // Ps 78, 6
   [/^All were created through him/i, /^Omnia per ipsum/], // Col 1, 16
+  [/^You stretch out the heavens/i, /^extendens cælum/i], // Ps 104, 2
+  [/^Majestic and glorious his work/i, /^confessio et magnificentia/i], // Ps 111, 3
+  [/^No ruined wall/i, /^non est ruina/i], // Ps 144, 14
+  [/^My foes encircle me/i, /^inimici mei animam/i], // Ps 17, 9
+  [/^Foreign nations came to me/i, /^filii alieni mentiti/i], // Ps 18, 45
+  [/^They have broken down all the carvings/i, /^quasi in silva/i], // Ps 74, 6
+  [/^But with contrite soul/i, /^sed in animo contrito/i], // Dn 3, 39
+  [/^So may our sacrifice/i, /^sic fiat sacrificium/i], // Dn 3, 40
   [/^he will rest on her and not fall/i, /^et firmabitur in ill[ao]/i], // Sir 15, 4
 ];
+
+/** Whether a sung verse ends with this line: no mediant or flex at its end. */
+const ends = (line: VerseLine) => !/[*†]\s*$/.test(line.text.replace(/<[^>]*>/g, ''));
 
 const strophesText = (lines: VerseLine[]) => lines
   .map((l, i) => (i > 0 && l.strophe !== lines[i - 1].strophe ? `\n${l.text}` : l.text)).join('\n');
@@ -156,7 +167,6 @@ export interface LevelVerses { en: string; la: string; enGoesOn: boolean; laGoes
  * is a flex in the Latin), and between those, verse by verse where both sing as many.
  */
 function levelVerses(en: VerseLine[], la: VerseLine[]): LevelVerses[] {
-  const ends = (line: VerseLine) => !/[*†]\s*$/.test(line.text.replace(/<[^>]*>/g, ''));
   const sung = (lines: VerseLine[], from: number, to: number) => lines.slice(from, to).flatMap((l, k) => (ends(l) || from + k + 1 === to ? [from + k + 1] : []));
   const cuts: [number, number][] = [[0, 0]];
   en.forEach((line, i) => {
@@ -221,10 +231,11 @@ export function rowsByVerse(
     while (end < other.lines.length && (other.lines[end].num === null || other.lines[end].num === line.num)) end += 1;
     let j = j0 + i - firstOfVerse(side, i);
     const answer = swap ? undefined : ANSWERS.find(([first]) => first.test(plainPsalmLine(line.text).replace(/^\d+\s*/, '')))?.[1];
-    if (answer) {
-      const at = other.lines.findIndex((x, k) => Math.abs(k - j) <= 4 && answer.test(plainPsalmLine(x.text).replace(/^\d+\s*/, '')));
-      if (at > 0) j = at;
-    }
+    const at = answer ? other.lines.findIndex((x, k) => Math.abs(k - j) <= 4 && answer.test(plainPsalmLine(x.text).replace(/^\d+\s*/, ''))) : -1;
+    if (at > 0) j = at;
+    // A row never begins within a sung verse of the other language, parting its halves (Ps 98, 9: «et pópulos in æquitáte» alone
+    // beside «He will judge the world»; 27 December 2026); the pairs above, chosen one by one, may.
+    else if (ends(side.lines[i - 1])) while (j > 0 && j < end && !ends(other.lines[j - 1])) j -= 1;
     // A strophe past the other's verse starts no row: Ps 46's refrain, which only the English has after v. 4, ends
     // the row above (it stood beside «Flúminis rivi», the next verse, and set «The waters of a river» a strophe late).
     if (j >= end && !answer) return [];
