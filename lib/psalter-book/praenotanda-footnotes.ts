@@ -177,7 +177,7 @@ const ENGLISH_NOTES: [RegExp, string][] = [
   [/\binfra\b/g, 'below'], [/\bsupra\b/g, 'above'], [/ et (?=\d|Decr)/g, ' and '], [/\bc\. (?=19)/g, 'chap. '],
   // «n.» is «no.» in English, as in the text of the Instruction.
   [/(?<![\p{L}.])nn\.(?=\s?\d)/gu, 'nos.'], [/(?<![\p{L}.])n\.(?=\s?\d)/gu, 'no.'],
-  [/\bss\./g, 'ff.'], [/(\d) s\./g, '$1 f.'], [/\bCf\. (?=C|c|S)/g, 'Cf. '], [/; Cf\./g, '; cf.'],
+  [/(\d) ss\./g, '$1ff.'], [/\bss\./g, 'ff.'], [/(\d) s\./g, '$1f.'], [/\bCf\. (?=C|c|S)/g, 'Cf. '], [/; Cf\./g, '; cf.'],
 ];
 /** The books the notes abbreviate otherwise than the readings do. */
 const NOTE_BOOKS: [RegExp, string][] = [[/\bAp (?=\d)/g, 'Apc '], [/\b1 Th (?=\d)/g, '1 Thess ']];
