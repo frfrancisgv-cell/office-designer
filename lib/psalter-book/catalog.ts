@@ -190,6 +190,9 @@ export function getAllLiturgiaPages(): RawLiturgiaPage[] {
         // A direction that Volume II, which has no red, set at the size of the text (Saint Louis de Montfort's second collect
         // ran on in the first, and had no English): a line «Vel:» is always a direction.
         if (!ln.red && ln.size === 30.4 && /^vel(?: alia)?:$/i.test(ln.text.trim())) ln.size = 28.8;
+        // The end of a reading's title set in red (the Assumption's «De Epístula beáti Pauli apóstoli / ad Ephésios 1, 16 — 2, 10»)
+        // is still the title: as a direction it left the title without its book.
+        if (ln.red && /^ad \p{Lu}\p{L}+\s+\d/u.test(ln.text) && /^(?:De|Ex) Ep[ií]stula [^\d]*$/.test(parsed.lines[parsed.lines.indexOf(ln) - 1]?.text ?? '')) ln.red = false;
         for (const [wrong, right] of PSALM_118_MARKS) ln.text = ln.text.replace(wrong, right);
       }
       pages.push(parsed);
