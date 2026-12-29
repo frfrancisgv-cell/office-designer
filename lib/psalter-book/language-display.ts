@@ -26,6 +26,12 @@ export function textDisplayLanguage(
 /** The saints' solemnities of the General Calendar: their sections are titled by feast and Hour, without the rank. */
 const SAINTS_SOLEMNITIES = /^(?:Saint Joseph, Spouse of the Blessed Virgin Mary|The Annunciation of the Lord|The Nativity of Saint John the Baptist|Saints Peter and Paul, Apostles|The Assumption of the Blessed Virgin Mary|All Saints) — /;
 
+/**
+ * Days whose titles name no rank, though the General Calendar sets the Paschal Triduum above every solemnity and keeps
+ * the days of the Easter Octave as solemnities of the Lord: Good Friday's psalms stood in Latin alone, as a weekday's.
+ */
+const KEPT_AS_SOLEMNITIES = /\bThe (?:Sacred Paschal Triduum|Octave of Easter) — /;
+
 export function isSolemnity(section: Pick<BookSection, 'titleLa' | 'titleEn'>): boolean {
   return /(?:^|\b)Sollemnitas\b/i.test(section.titleLa) || /(?:^|\b)Solemnity\b/i.test(section.titleEn) || SAINTS_SOLEMNITIES.test(section.titleEn);
 }
@@ -41,7 +47,7 @@ export function wholeOfficeInBoth(section: BookSection, settings: PsalterBookSet
   const places = settings.selectiveBilingual;
   if (!places?.enabled) return null;
   if (places.sundays && isSunday(section)) return 'sundays';
-  return places.solemnities && isSolemnity(section) ? 'solemnities' : null;
+  return places.solemnities && (isSolemnity(section) || KEPT_AS_SOLEMNITIES.test(section.titleEn)) ? 'solemnities' : null;
 }
 
 function isSeasonalProper(section: BookSection): boolean {
