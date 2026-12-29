@@ -80,6 +80,14 @@ const FIXES: [text: string, right: string, score?: RegExp, scoreRight?: string][
   ['vestris oratiónibus\nNos ferte', 'vestris oratiónibus\nnos ferte', /Nos(?=\([^()]*\) fer)/, 'nos'],
   ['pie rex, Per ævum', 'pie rex, per ævum', /Per(?=\([^()]*\) æ)/, 'per'],
   ['résonet Per omnem', 'résonet per omnem', /Per(?=\([^()]*\) om)/, 'per'],
+  ['Proli, Et tibi compar', 'Proli, et tibi compar', /Et(?=\([^()]*\) ti\([^()]*\)bi\([^()]*\) com)/, 'et'],
+  // A word parted in two, or a common noun taken for Our Lady's name («mária», seas).
+  ['ex coléndus', 'excoléndus', /ex(\([^()]*\)) co(?=\([^()]*\)lén)/, 'ex$1co'],
+  ['de víceras', 'devíceras', /de(\([^()]*\)) ví(?=\([^()]*\)ce\([^()]*\)ras)/, 'de$1ví'],
+  // A word written twice: «sceptrum géntium» (the Liturgia Horarum has the stanza otherwise).
+  ['sceptrum témporum', 'sceptrum géntium', /(scep\([^()]*\)trum\([^()]*\)\s+)tém(\([^()]*\))po(\([^()]*\))rum/, '$1gén$2ti$3um'],
+  ['rex in signis victóriæ', 'rex insígnis victóriæ', /in(\([^()]*\))\s+s[ií]g(\([^()]*\)nis\([^()]*\)\s+vic)/, 'in$1síg$2'],
+  ['fundávit ac María', 'fundávit ac mária', /ac(\([^()]*\)) Ma(\([^()]*\))rí(\([^()]*\))a/, 'ac$1 má$2ri$3a'],
   // The clause that follows begins a line, its comma left out («Cæléstis formam glóriæ»).
   ['corda levat fidélium\nunde', 'corda levat fidélium,\nunde'],
   ['virgo mater mirífica,', 'virgo mater mirífica,', /(rí\([^()]*\)fi\([^()]*\)ca)\.(?=\([^()]*\) \(::\))/, '$1,'],
@@ -148,6 +156,22 @@ export function fixVersePoints(text: string): string {
     points.map((point, i) => `${m[4 * i + 1]}${point}${m[4 * i + 3]}${i < points.length - 1 ? m[4 * i + 4] : ''}`).join('')), text);
 }
 
+/**
+ * A small word with a capital at a line's beginning, though the sentence goes on («vestris oratiónibus / Nos ferte»,
+ * «sit glória, / Eiúsque soli Fílio»): the melody's book began its lines so. The Liturgia Horarum has none, in the
+ * text or under the notes, where a bar stands for the line's end. Names and titles keep theirs.
+ */
+const LINE_WORDS = ['Ut', 'Ac', 'Et', 'Tu', 'In', 'Sed', 'Nox', 'Dum', 'Nos', 'Unum', 'Præsta', 'Appáre', 'Eiúsque'];
+const NOTES = '(?:\\([^()]*\\))?';
+const LINE_CAPITAL = new RegExp(`(?<=[\\p{L},;][ \\r]*\\n[ \\r]*)(?:${LINE_WORDS.join('|')})(?=[ ,])`, 'gu');
+const BAR_CAPITAL = new RegExp(`(?<=[\\p{L}>,;]\\([^()]*\\)\\s*\\([,;]\\)\\s*)(?:${LINE_WORDS.map((w) => [...w].join(NOTES)).join('|')})(?=,?\\()`, 'gu');
+const smallFirst = (w: string) => w[0].toLowerCase() + w.slice(1);
+
+/** The hymn's text once its stanzas and verses are parted (enrich.ts): a stanza keeps its capital. */
+export function smallLineStarts(text: string): string {
+  return text.replace(LINE_CAPITAL, smallFirst);
+}
+
 export function fixHymnText(text: string): string {
   // …and the words the books spell one way but for a hymn or two (latin-accent-fixes.ts; under the notes, `rightDivisions`).
   return fixVersePoints(FIXES.reduce((t, [wrong, right]) => t.replace(wrong, right), text)).replace(/(?<=\p{L})[ \u00a0\u202f]+(?=[:;!?])/gu, '')
@@ -160,7 +184,7 @@ export function fixHymnText(text: string): string {
  */
 export function fixHymnScore(gabc: string, textLa: string, english = false): string {
   const mended = FIXES.reduce((g, [wrong, , score, right]) => (score && textLa.includes(wrong) ? g.replace(score, right!) : g), fixHymnBars(gabc, textLa));
-  const pointed = fixVersePoints(mended).replace(/ ~;\(;\)/g, ' (;)');
+  const pointed = fixVersePoints(mended).replace(BAR_CAPITAL, english ? (w) => w : smallFirst).replace(/ ~;\(;\)/g, ' (;)');
   return english ? pointed : italicElisions(pointed);
 }
 
