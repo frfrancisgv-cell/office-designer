@@ -4203,6 +4203,10 @@ return /******/ (function(modules) { // webpackBootstrap
 	    value: function layoutElementsAsync(ctxt, index, finishedCallback) {
 	      var _this8 = this;
 	
+	      // The page has moved on and taken the measurer away: this drawing is no longer wanted, and measuring in a
+	      // detached element throws («getSubStringLength … maximum bound (0)»).
+	      if (ctxt.svgTextMeasurer && !ctxt.svgTextMeasurer.isConnected) return;
+	
 	      if (index >= this.notations.length) {
 	        this.needsLayout = false;
 	
