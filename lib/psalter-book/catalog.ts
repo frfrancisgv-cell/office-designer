@@ -62,6 +62,13 @@ const SOURCE_LINE_MISPRINTS: Record<string, string> = {
   '3:403:cf. 40 (41), 10b; 2 Sam 19, 1': 'cf. Ps 40 (41), 10b; 2 Sam 19, 1',
   '3:1241:vel:': 'Vel:',
   '3:1200:S. IOSEPHINAE BAKHITA, VIRGINIS': 'S. IOSEPHINÆ BAKHITA, VIRGINIS',
+  // A Common cited by a page in the middle of it, or by one of another Common, where the other saints' notes have the Invitatory's.
+  '3:1143:De Communi unius martyris, 1531, vel virginum, 1595.': 'De Communi unius martyris, 1531, vel virginum, 1594.',
+  '3:1193:De Communi unius martyris, 1531, vel virginum, 1595.': 'De Communi unius martyris, 1531, vel virginum, 1594.',
+  '3:1353:De Communi unius martyris, 1531, vel virginum, 1595.': 'De Communi unius martyris, 1531, vel virginum, 1594.',
+  '3:1416:De Communi unius martyris, 1531, vel virginum, 1595.': 'De Communi unius martyris, 1531, vel virginum, 1594.',
+  '2:1460:De Communi plurimorum martyrum, 1589.': 'De Communi plurimorum martyrum, 1585.',
+  '4:1119:De Communi unius martyris, 1512, vel virginum, 1526.': 'De Communi unius martyris, 1512, vel virginum, 1576.',
   // Responsories that cite a verse they do not quote (another book, a chapter or verse that does not exist), each compared
   // with the words sung; and four whose verses are run together or parted by the wrong stop.
   '1:247:RESPONSORIUM\tDt 18, 18; Lc 20, 9; cf. Io 6, 14': 'RESPONSORIUM\tDt 18, 18; Lc 20, 13; cf. Io 6, 14',

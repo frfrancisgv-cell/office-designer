@@ -246,15 +246,28 @@ export function stripSourcePageRefs(text: string): string {
 export const sourcePageMarker = (tome: number, page: number, hymn = false) => `⟦lh:${tome}:${page}${hymn ? 'h' : ''}⟧`;
 /**
  * The part of a page a direction cites: «INTERCESSIONS from the Common of Holy Women (p. …)» is to name the page where the
- * intercessions are, not the one before it, where the Latin book's page begins. Marked i (intercessions), a (the psalms) or
- * c (the collect), each with an anchor of its own in the book.
+ * intercessions are, not the one before it, where the Latin book's page begins. Marked i (intercessions), a (the psalms),
+ * c (the collect) or b (the heading), each with an anchor of its own in the book.
  */
 export const SOURCE_PARTS: [RegExp, string][] = [
   [/^(?:INTERCESSIONS|PRECES)\b/i, 'i'],
   [/^(?:Psalms|Psalmi|Psalmody|Psalmodia|Antiphons|Antiphonæ)(?!\p{L})/iu, 'a'],
   [/^(?:Collect|Oratio)\b/i, 'c'],
+  // Compline ends, and its last antiphons stand, under the collect.
+  [/^(?:Conclusion of the Hour|Conclusio Horæ|After Compline|Post Completorium)(?!\p{L})/iu, 'c'],
   [/^(?:Short reading|Lectio brevis)\b/i, 'l'],
 ];
+/**
+ * …and the directions that send to a day, a Common or an Hour as a whole: they name its heading (b), where the Latin page
+ * may open with the end of what goes before («All as in the Ordinary», of Compline, sent to the end of Vespers, 29 December
+ * 2026). Tried on the words before the page, after the parts above.
+ */
+const PSALMS_OF_A_WEEK = /(?<!\p{L})psalm(?:s|i|is)(?!\p{L})[^⟧;]*(?<!\p{L})(?:Week|hebd\.|hebdomadæ) [IV]+[^\p{L};]{0,3}(?:p\.\u00a0)?$/iu;
+const SENDS_TO_A_HEADING = new RegExp([
+  '(?:From the Common|De Commun)', '(?:[Ee]verything|[Oo]mnia|All as in)(?!\\p{L})', '(?:The rest|Cetera|Reliqua) (?:from|de)(?!\\p{L})',
+  '(?:As on the feast|Ut in festo)', '(?:is celebrated as|ut) indica', '(?:from the memorial of|or from July|de memoria|de die \\d+ iulii)',
+  '^\\s*(?:Canticles, as|Cantica, ut)', '(?:canticles are|adduntur cantica)',
+].map((words) => `(?<!\\p{L})${words}`).join('|').replace('(?<!\\p{L})^', '^'), 'u');
 export function citeParts(text: string): string {
   let clause = 0;
   let lastClause = 0;
@@ -262,12 +275,14 @@ export function citeParts(text: string): string {
     if (stop) {
       clause = offset + match.length;
       // «p. ⟦…⟧», «pp. …» and «no. 5» end no sentence.
-      if (/(?:^|[^\p{L}])(?:pp?|nos?|cf|n)\.\s+$/iu.test(text.slice(0, clause))) clause = lastClause;
+      if (/(?:^|[^\p{L}])(?:pp?|nos?|cf|n|ss)\.\s+$/iu.test(text.slice(0, clause))) clause = lastClause;
       lastClause = clause;
       return match;
     }
     const opening = text.slice(clause).replace(/<[^>]*>/g, '').trimStart();
-    const part = SOURCE_PARTS.find(([words]) => words.test(opening))?.[1] ?? '';
+    const before = text.slice(clause, offset);
+    const part = SOURCE_PARTS.find(([words]) => words.test(opening))?.[1]
+      ?? (PSALMS_OF_A_WEEK.test(before) ? 'a' : SENDS_TO_A_HEADING.test(before) && !match.endsWith('h⟧') ? 'b' : '');
     // (All of «HYMN Te Deum (p. …). Collect, as in the Proper (p. …)» was marked as a hymn's.)
     return part ? `⟦${key}${part}⟧` : match;
   });
@@ -303,7 +318,7 @@ export function markSourcePageRefs(text: string, tome: number): { text: string; 
  */
 export function resolveSourcePages(text: string, sourcePages?: { pages: Record<string, number>; printed: Set<string>; keepRepeats?: boolean }): string {
   const DROP = '\u0000';
-  const resolved = text.replace(/⟦(lh:\d:)(\d+)([hiacl]?)(?::([a-z]+))?⟧/g, (_, tome: string, n: string, part: string, slug?: string) => {
+  const resolved = text.replace(/⟦(lh:\d:)(\d+)([hiaclb]?)(?::([a-z]+))?⟧/g, (_, tome: string, n: string, part: string, slug?: string) => {
     const key = `${tome}${n}`;
     // The Latin books are at times a page out themselves («HYMNUS Gáudium mundi, 1137», of a hymn on 1136): a hymn cited
     // by its words is looked for on the pages next to it too.
