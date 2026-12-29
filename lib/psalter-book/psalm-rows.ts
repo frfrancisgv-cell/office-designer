@@ -143,6 +143,10 @@ const ANSWERS: [en: RegExp, la: RegExp][] = [
   [/^All were created through him/i, /^Omnia per ipsum/], // Col 1, 16
   [/^You stretch out the heavens/i, /^extendens cælum/i], // Ps 104, 2
   [/^Majestic and glorious his work/i, /^confessio et magnificentia/i], // Ps 111, 3
+  [/^I give thanks to your name/i, /^super misericordia/i], // Ps 138, 2, the Vulgate's
+  [/^Give us help against the foe/i, /^da nobis auxilium/i], // Ps 60, 13, unnumbered in the Nova Vulgata's file
+  [/^With your right hand you save me/i, /^dominus (?:perficiet|retribuet) pro me/i], // Ps 138, 7-8
+  [/^Let our joy,? then,? be in him/i, /^qui dominatur in virtute/i], // Ps 66, 6-7
   [/^No ruined wall/i, /^non est ruina/i], // Ps 144, 14
   [/^My foes encircle me/i, /^inimici mei animam/i], // Ps 17, 9
   [/^Foreign nations came to me/i, /^filii alieni mentiti/i], // Ps 18, 45
