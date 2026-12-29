@@ -130,11 +130,16 @@ const PARTS_BY_WORDS: [first: string, parts: [la: string, en: string][]][] = [
   ['ave regina', [['salve radix', 'hail, O Root'], ['gaude', 'Rejoice'], ['vale', 'hail, O Lady']]],
   ['salve regina', [['ad te clama', 'To you do we cry'], ['ad te suspira', 'to you do we send'], ['eia', 'Turn then'], ['et iesum', 'and after this'], ['o cle', 'O clement']]],
   ['sub tuum', [['nostras', 'despise not'], ['sed a', 'but deliver'], ['virgo', 'O glorious']]],
+  // In place of Holy Saturday's responsory: the English stood whole on the page before «Propter quod» (Volume II, 28 December 2026).
+  ['christus factus', [['propter', 'Therefore God']]],
   ['regina caeli', [['quia', 'for he whom'], ['resurrexit', 'has risen'], ['ora', 'pray for us']]],
   ['te deum', [['tibi omnes', 'To you all'], ['te gloriosus', 'The glorious'], ['te per orbem', 'Throughout'], ['tu rex', 'You, Christ'],
     ['tu ad liberandum', 'When you became'], ['tu devicto', 'You overcame'], ['tu ad dexteram', 'You are seated'], ['te ergo', 'Come then'],
     ['salvum fac', '℣. Save'], ['per singulos', '℣. Day by day'], ['dignare', '℣. Keep us'], ['fiat', '℣. Lord, show'], ['in te domine', '℣. In you']]],
 ];
+
+/** What may have its parts named so. */
+const SUNG_WHOLE = new Set<PsalterBlock['type']>(['hymn', 'te-deum', 'responsory']);
 
 /** Stands before the word that begins a part named by its words: unseen, and read by the printed book and the web page alike. */
 export const PART_MARK = '\u2060';
@@ -170,7 +175,7 @@ function partsByWords(score: string): { at: number; en: string }[] | null {
 /** The score with a mark at each part named by its words, where the text beside it has them all. */
 export function markedScore(block: Pick<PsalterBlock, 'type' | 'gabcScore'>, text: string): string {
   const score = block.gabcScore!;
-  const parts = (block.type === 'hymn' || block.type === 'te-deum') && sectionsBeside(block, text) ? partsByWords(score) : null;
+  const parts = SUNG_WHOLE.has(block.type) && sectionsBeside(block, text) ? partsByWords(score) : null;
   return (parts ?? []).reduceRight((marked, { at }) => marked.slice(0, at) + PART_MARK + marked.slice(at), score);
 }
 
@@ -181,7 +186,7 @@ export function markedScore(block: Pick<PsalterBlock, 'type' | 'gabcScore'>, tex
  * bare, and some sing a «Glória Patri» the book does not print, which has nothing beside it (28 December 2026).
  */
 export function sectionsBeside(block: Pick<PsalterBlock, 'type' | 'gabcScore'>, text: string): string[] | null {
-  if (block.gabcScore && (block.type === 'hymn' || block.type === 'te-deum')) {
+  if (block.gabcScore && SUNG_WHOLE.has(block.type)) {
     const words = partsByWords(block.gabcScore);
     if (words) {
       const lines = text.trim().split('\n'), begins = words.map(({ en }) => lines.findIndex((line) => line.trim().startsWith(en)));
