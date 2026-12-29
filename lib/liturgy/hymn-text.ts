@@ -219,7 +219,7 @@ const LEADS_ON = /(?<!\p{L})(?:ad|ab|et|in|ut|ac|ex|hac|quæ)$/iu;
  */
 export function partVerses(text: string): string {
   const lines = joinBrokenVerses(text.split('\n'));
-  const verse = lines.filter((l) => l.trim() && !/^\s*Amen\.?\s*$/.test(l)).map((l) => verseSyllables(l.replace(/\s*Amen\.\s*$/, '')));
+  const verse = lines.filter((l) => l.trim() && !/^\s*Amen\.?\s*$/.test(l)).map((l) => verseSyllables(l.replace(/\s*Amen\.?\s*$/, '')));
   if (verse.length < 2) return text;
   text = lines.join('\n');
   // The count misses a verse by one or two (a hiatus, a diaeresis, «iu» for «ju»); most must have the measure exactly.
@@ -231,9 +231,9 @@ export function partVerses(text: string): string {
     : ((slack = 4), measure(8, 16)) ? [8, 16]
     : measure(7, 8, 15) ? [8, 15] : [0, 0];
   if (!short || !verse.some((n) => near(n, whole))) return text;
-  const rest = (half: string) => half.replace(/\s*Amen\.\s*$/, '');
+  const rest = (half: string) => half.replace(/\s*Amen\.?\s*$/, '');
   return lines.map((line) => {
-    if (!near(verseSyllables(line.replace(/\s*Amen\.\s*$/, '')), whole)) return line;
+    if (!near(verseSyllables(line.replace(/\s*Amen\.?\s*$/, '')), whole)) return line;
     // A cæsura the count misses by one (a hiatus, a diaeresis: «Iesu, auctor») is still found, at a capital or a comma first.
     // (Never between a guillemet and its words: «Hosánna David fílio / » claris».)
     const cuts = [...line.matchAll(/(?<!«) (?!»)/g)].map((m) => ({ at: m.index, off: Math.abs(verseSyllables(line.slice(0, m.index)) - short) + Math.abs(verseSyllables(rest(line.slice(m.index))) - (whole - short))

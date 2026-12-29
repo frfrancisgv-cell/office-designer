@@ -16,6 +16,9 @@ test('a hymn of long verses is left as it is', () => {
 test('a verse the source breaks over two lines is one again', () => {
   const stanza = 'Laus uni ac trino Dómino,\nqui nos eius precátibus,\nperácto vitæ término,\nconiúngat\ncæli cívibus. Amen.';
   assert.equal(partVerses(stanza), stanza.replace('coniúngat\n', 'coniúngat '));
+  // …and is not parted again where the Amen has lost its stop, as Volume III prints it.
+  const whole = stanza.replace('coniúngat\n', 'coniúngat ').replace('Amen.', 'Amen');
+  assert.equal(partVerses(whole), whole);
 });
 
 test('a verse does not end with the small word its last vowel is elided into', () => {

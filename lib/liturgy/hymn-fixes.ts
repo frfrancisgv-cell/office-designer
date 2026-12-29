@@ -10,6 +10,8 @@ import { closeUpStops } from './antiphon-fixes';
  * An elided vowel is in italics in the score and has no note of its own.
  */
 const FIXES: [text: string, right: string, score?: RegExp, scoreRight?: string][] = [
+  ['egrégie Paule', 'egrégie, Paule', /gi\(e\)e\(e'_\)/, "gi(e)e,(e'_)"],
+  ['Inclyto Paráclito', 'ínclito Paráclito', /[Ii]n(\([^()]*\))cly(\([^()]*\))to\(/, 'ín$1cli$2to('],
   ['quem mir sibi', 'quem mire sibi', /mir\(d\) si\(/, 'mir<i>e</i>(d) si('],
   ['cum Patr et', 'cum Patre et', /Patr\(ed\) et\(/, 'Patr<i>e</i>(ed) et('],
   ['germen benedíct ab', 'germen benedícta ab', /díct\(fe\) ab\(/, 'díct<i>a</i>(fe) ab('],
@@ -144,6 +146,9 @@ const VERSE_POINTS = [
   'Splendor patérnæ', 'Nunc, Sancte, nobis, Spíritus,', 'Christe, qui splendor et dies,', 'tenébras détegis,', 'beátis prǽdicans.',
   'Te lucis ante términum', 'rerum creátor, póscimus,', 'ígnibus merídiem,', 'succéssibus detérminans,', 'trinæ virtútis glóriam,',
   'veræ salútis glória,', 'beáti Agni hóstia,', 'tenébricat merídies;',
+  // The melodies' books point these otherwise than the Liturgia Horarum («infúnde amórem, córdibus», «sit æqua, Iesu glória»), 28 December 2026.
+  'infúnde amórem córdibus,', 'Iesu, tibi sit', 'Præsta, beáta', 'concéde, simplex', 'sit æqua, Iesu, glória,', 'egrégie, Paule, mores',
+  'potéstas atque', 'ex tunc et modo', 'Patris ac Nati,', 'cum Patre et almo', 'una Patri Filióque',
 ].map((verse): [RegExp, string[]] => {
   const words = verse.split(' ');
   const notes = '(?:\\([^()]*\\))*';
@@ -175,7 +180,7 @@ export function smallLineStarts(text: string): string {
 export function fixHymnText(text: string): string {
   // …and the words the books spell one way but for a hymn or two (latin-accent-fixes.ts; under the notes, `rightDivisions`).
   return fixVersePoints(FIXES.reduce((t, [wrong, right]) => t.replace(wrong, right), text)).replace(/(?<=\p{L})[ \u00a0\u202f]+(?=[:;!?])/gu, '')
-    .replace(/([IÍí])nclyt/g, '$1nclit').replace(/\bHevæ/g, 'Evæ').replace(/\bunquam/g, 'umquam').replace(/\bsolémn/g, 'sollémn').replace(/(?<!\p{L})cœnæ/gu, 'cenæ');
+    .replace(/([IÍí])nclyt/g, '$1nclit').replace(/\bHevæ/g, 'Evæ').replace(/\bunquam/g, 'umquam').replace(/(?<!\p{L})Amen\s*$/u, 'Amen.').replace(/\bsolémn/g, 'sollémn').replace(/(?<!\p{L})cœnæ/gu, 'cenæ');
 }
 
 /**
