@@ -32,6 +32,21 @@ export const ORDINARY_VENITE_MODE = 'E';
 /** The other settings, the ordinary week's first (Mon/Wed, then Saturday). */
 const APPENDIX_VENITE_MODES = ['6', 'D', '2', '3', '4', '4*', '4**', '5', '6*', '7'];
 
+/**
+ * The Ordinary's hymns have one sentence to a stanza, and some of their melodies' sources begin its lines, or «Creátor»,
+ * with a capital («íngeri, Nostro refúsus»). Only the first word and the names of God keep theirs, as in the Ordinary.
+ */
+export function sentenceCapitals(gabc: string): string {
+  const at = gabc.indexOf('%%') < 0 ? 0 : gabc.indexOf('%%') + 2;
+  let first = true;
+  return gabc.slice(0, at) + gabc.slice(at).replace(/(?<=^|[\s)])(\p{Lu})((?:\p{L}|\([^()\s]*\)|[,;:.])*)/gu, (whole, capital: string, rest: string) => {
+    if (first) { first = false; return whole; }
+    const word = capital + rest.replace(/\([^()]*\)|[^\p{L}]/gu, '');
+    return /^(?:S[aá]nct|Sp[ií]r[ií]t|Patr|F[ií]li|De(?:us|o|i|um)$|D[oó]min|Christ)/.test(word) ? whole : capital.toLowerCase() + rest;
+    // The books print no comma in «dignáre promptus íngeri nostro refúsus péctori».
+  }).replace(/([ií]n\([^()]*\)ge\([^()]*\)ri),/u, '$1');
+}
+
 export const veniteKey = (mode: string) => `venite:${mode}`;
 export const FERIAL_VERSICLE_KEY = 'ordinary-chant:deus-in-adiutorium:ferial';
 export const FERIAL_BENEDICAMUS_KEY = 'ordinary-chant:benedicamus:ferial';
@@ -324,7 +339,7 @@ export function buildToneAppendixBlocks(
         && new RegExp(`\\(${occasion.tag}\\.?\\)`).test(h.incipit));
       const gabc = row && grego[row.gregobaseId]?.gabc;
       // «tér(de)mi-(e)num»: a hyphen the score writes within a word is no part of it.
-      return gabc ? [{ hymn, gabc: closeUpStops(firstHymnStanza(gabc).replace(/(\p{L})-(?=\()/gu, '$1')) }] : [];
+      return gabc ? [{ hymn, gabc: sentenceCapitals(closeUpStops(firstHymnStanza(gabc).replace(/(\p{L})-(?=\()/gu, '$1'))) }] : [];
     });
     if (!rows.length) continue;
     const title = toneAnchorHeading(hymnMelodiesKey(occasion.tag));
