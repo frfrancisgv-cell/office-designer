@@ -17,3 +17,9 @@ test('a verse the source breaks over two lines is one again', () => {
   const stanza = 'Laus uni ac trino Dómino,\nqui nos eius precátibus,\nperácto vitæ término,\nconiúngat\ncæli cívibus. Amen.';
   assert.equal(partVerses(stanza), stanza.replace('coniúngat\n', 'coniúngat '));
 });
+
+test('a verse does not end with the small word its last vowel is elided into', () => {
+  const verses = 'confugiéntes, póscimus\nnostris ut adsis précibus.';
+  assert.equal(partVerses(`Mole graváti críminum ad te, regína cǽlitum,\n${verses}`), `Mole graváti críminum\nad te, regína cǽlitum,\n${verses}`);
+  assert.equal(partVerses('cum Spíritu Paráclito, in sempitérna sǽcula.\nDeo Patri sit glória\neiúsque soli Fílio'), 'cum Spíritu Paráclito,\nin sempitérna sǽcula.\nDeo Patri sit glória\neiúsque soli Fílio');
+});

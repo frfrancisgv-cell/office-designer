@@ -206,6 +206,13 @@ function joinBrokenVerses(lines: string[]): string[] {
 }
 
 /**
+ * A small word that belongs to the next, which ends no verse: where the last vowel is elided into it over the verse's
+ * end the two count at fifteen, and it was left behind («Mole graváti críminum ad / te, regína», nine verses of five
+ * hymns, 28 December 2026).
+ */
+const LEADS_ON = /(?<!\p{L})(?:ad|ab|et|in|ut|ac|ex|hac|quæ)$/iu;
+
+/**
  * Two verses on one line («A Patre Unigénite Ad nos venis per Vírginem»), as the scores' phrases ran them
  * together: each on its own, as in most of the book's hymns and in the Liturgia Horarum. Only the
  * measures of short verses (8 and 8, 8 and 7, 6 and 6, the Sapphic's 11 and 5), and only where every line of the hymn keeps the measure.
@@ -230,7 +237,7 @@ export function partVerses(text: string): string {
     // A cæsura the count misses by one (a hiatus, a diaeresis: «Iesu, auctor») is still found, at a capital or a comma first.
     // (Never between a guillemet and its words: «Hosánna David fílio / » claris».)
     const cuts = [...line.matchAll(/(?<!«) (?!»)/g)].map((m) => ({ at: m.index, off: Math.abs(verseSyllables(line.slice(0, m.index)) - short) + Math.abs(verseSyllables(rest(line.slice(m.index))) - (whole - short))
-      + (/^ \p{Lu}/u.test(line.slice(m.index)) ? -0.5 : 0) + (/[,;:.!?]$/.test(line.slice(0, m.index)) ? -0.25 : 0) }))
+      + (/^ \p{Lu}/u.test(line.slice(m.index)) ? -0.5 : 0) + (/[,;:.!?]$/.test(line.slice(0, m.index)) ? -0.25 : 0) + (LEADS_ON.test(line.slice(0, m.index)) ? 3 : 0) }))
       .filter((c) => c.off <= 4).sort((a, b) => a.off - b.off);
     return cuts.length ? `${line.slice(0, cuts[0].at)}\n${line.slice(cuts[0].at + 1)}` : line;
   }).join('\n');
