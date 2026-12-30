@@ -37,6 +37,21 @@ const FIXES: [text: string, right: string, score: RegExp, scoreRight: string][] 
   ['ad montem Dómini, quia de Sion', 'ad montem Dómini, quia de Sion', /ni\.(\([^()]*\) \(;\) qui\()/, 'ni,$1'],
   // The common of several martyrs, its score made from that of one.
   ['Coronávit eos /eas Dóminus coróna iustítiæ et dedit illi nomen', 'Coronávit eos /eas Dóminus coróna iustítiæ et dedit illis nomen', /li\(gf\) no/, 'lis(gf) no'],
+  // Scores under another clef than the one their notes are for (none at all, for Saint Mark's): the melody
+  // ends, and its psalm ending stands, where no antiphon of the tone does.
+  ['Ierúsalem, réspice ad Oriéntem', 'Ierúsalem, réspice ad Oriéntem', /\(c4\)(?=Ie\(ef\)rú\(h\))/, '(c3)'],
+  ['Assúmpta est María in cælum, gaudent', 'Assúmpta est María in cælum, gaudent', /\(c4\)(?=As\(e\)súm\(e\))/, '(c3)'],
+  ['Tu es Petrus, et super hanc petram', 'Tu es Petrus, et super hanc petram', /\(c4\)(?=Tu\(ig\) es\(ij\))/, '(c3)'],
+  ['Próprio Fílio suo non pepércit', 'Próprio Fílio suo non pepércit', /\(c4\)(?=Pró\(g\)pri\(e\))/, '(c2)'],
+  ['Isti sunt viri sancti et amíci', 'Isti sunt viri sancti et amíci', /^((?:[^]*%%\s*)?)(?=Is\(f\)ti\(fg\))/, '$1(c4)'],
+  // Psalm endings written a step, a clef or a syllable off from the tone's own.
+  ['Suscitábo mihi sacerdótem', 'Suscitábo mihi sacerdótem', /a\(i\) e\.\(jh\)/, 'a(j) e.(ih)'],
+  ['Tu es, Dómine, qui restítues', 'Tu es, Dómine, qui restítues', /E\(g\) u\(g\) o\(e\) u\(g\) a\(h\) e\.\(g\)/, 'E(h) u(h) o(f) u(h) a(i) e.(h)'],
+  ['Malos male perdet', 'Malos male perdet', /E\(j\) u\(j\) o\(h\) u/, 'E(j) u(j) o(i) u'],
+  ['Dixit autem Iesus ad mulíerem: Fides', 'Dixit autem Iesus ad mulíerem: Fides', /E\(j\) u\(j\) o\(i\) u\(j\) a\(h\) e\.\(g\)/, 'E(h) u(h) o(g) u(h) a(f) e.(e)'],
+  ['Zachǽe, festínans descénde', 'Zachǽe, festínans descénde', /E\(i\) u\(i\) o\(j\) u\(i\) a\(h\)/, 'E(j) u(j) o(i) u(j) a(h)'],
+  ['Deus adiútor et redémptor', 'Deus adiútor et redémptor', /E\(j\) u\(j\) o\(i\) u\(j\) a\(h\) e\.\(ghg\)/, 'E(h) u(h) o(g) u(h) a(f) e.(efe)'],
+  ['Non turbétur cor vestrum neque formídet', 'Non turbétur cor vestrum neque formídet', /ia,?\(g\) al\(gh\)le\(f\)lú\(f\)ia\.\(h\) E\(h\) u\(f\) o\(gh\) u\(g\) a\(f\) \(::\) e\.\(\)/, 'ia,(fe) al(g)le(gh)lú(f)ia.(f) (::) E(h) u(h) o(f) u(gh) a(g) e.(f)'],
   ['nomen eus vinum', 'nomen eius: vinum', /e\(ji~\)us\(h\) \(;\) vi/, 'e(ji~)ius:(h) (;) vi'],
   // Every antiphon read against its translation (24 December 2026): the Liturgia Horarum prints these words so.
   ['hódie exsúltent iusti', 'hódie exsúltant iusti', /\)tent\(h>\) iu/, ')tant(h>) iu'],
