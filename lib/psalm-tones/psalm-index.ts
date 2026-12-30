@@ -416,6 +416,8 @@ function applyVersesRange(entry: PsalmEntry, versesRange?: string): PsalmEntry |
   for (const { start, lines } of ranges) {
     const at = lines ? filtered.findIndex((v) => v.num === start) : -1;
     if (at >= 0) filtered[at] = { ...filtered[at], text: filtered[at].text.trim().split('\n').slice(lines![0] - 1, lines![1]).join('\n') };
+    // A verse cut before its end closes there («they watch my very footsteps.», Ps 56).
+    if (at >= 0) filtered[at].text = filtered[at].text.replace(/,$/, '.');
     // Words quoted to the end of the verse are now quoted to the end of the line kept («his right hand is exalted.", Ps 118).
     const said = filtered.map((v) => v.text).join('\n');
     if (at >= 0 && said.split('``').length > said.split('"').length) filtered[at].text += '"';
