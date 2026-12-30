@@ -61,6 +61,14 @@ const SOURCE_LINE_MISPRINTS: Record<string, string> = {
   '3:1134:RESPONSORIUM\tCf. Ps 5, 12; 88, 16b-17a': 'RESPONSORIUM\tCf. Ps 5, 12; 88 (89), 16b-17a',
   '3:403:cf. 40 (41), 10b; 2 Sam 19, 1': 'cf. Ps 40 (41), 10b; 2 Sam 19, 1',
   '3:1241:vel:': 'Vel:',
+  // The collect of a virgin or holy woman, whose own words are «quam venerámur», named a man.
+  '3:1641:Deus, qui nos annua beáti N. festivitáte lætíficas,': 'Deus, qui nos ánnua beátæ N. festivitáte lætíficas,',
+  '3:1660:Deus, qui nos ánnua beáti N. festivitáte lætíficas,': 'Deus, qui nos ánnua beátæ N. festivitáte lætíficas,',
+  // The comma that the same collect has in its other eight copies.
+  '1:1244:da, quæ´ sumus, ut quam venerámur offício, étiam piæ': 'da, quæ´ sumus, ut, quam venerámur offício, étiam piæ',
+  '2:1740:da, quæ´ sumus, ut quam venerámur offício, étiam piæ': 'da, quæ´ sumus, ut, quam venerámur offício, étiam piæ',
+  '3:1641:da, quæ´ sumus, ut quam venerámur offício, étiam piæ': 'da, quæ´ sumus, ut, quam venerámur offício, étiam piæ',
+  '4:1627:da, quæ´ sumus, ut quam venerámur offício, étiam piæ': 'da, quæ´ sumus, ut, quam venerámur offício, étiam piæ',
   '3:1200:S. IOSEPHINAE BAKHITA, VIRGINIS': 'S. IOSEPHINÆ BAKHITA, VIRGINIS',
   // A Common cited by a page in the middle of it, or by one of another Common, where the other saints' notes have the Invitatory's.
   '3:1143:De Communi unius martyris, 1531, vel virginum, 1595.': 'De Communi unius martyris, 1531, vel virginum, 1594.',

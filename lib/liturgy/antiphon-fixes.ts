@@ -14,6 +14,9 @@ const FIXES: [text: string, right: string, score: RegExp, scoreRight: string][] 
   ['mittam vobis a Patre, Spíritus veritátis', 'mittam vobis a Patre, Spíritum veritátis', /ri\(dc\)tus\(dewf\) ve\(f\)ri/, 'ri(dc)tum(dewf) ve(f)ri'],
   ['numquid iráscitur per síngulos dies.', 'numquid iráscitur per síngulos dies?', /los\(h\) di\(g\)es\./, 'los(h) di(g)es?'],
   ['Salvos nos fac Dómine cóngrega', 'Salvos nos fac, Dómine, cóngrega', /fac\(ef\) Dó\(g\)mi\(fe\)ne\(d\)/, 'fac,(ef) Dó(g)mi(fe)ne,(d)'],
+  // The chant order's dash between its two sentences; the breviary prints none.
+  ['domum suam. — Hódie huic', 'domum suam. Hódie huic', /-(?=\(:\) Hó\()/, ''],
+  ['domum suam. - Hódie huic', 'domum suam. Hódie huic', /-(?=\(:\) Hó\()/, ''],
   // The third Person's name, as every other doxology has it; its score already does.
   ['cum Fílio, sancto simul Paráclito', 'cum Fílio, Sancto simul Paráclito', /(?!)/, ''],
   // The comma of the vocative, which the source has wherever else it prints the words («Cor mundum crea in me, Deus»).
