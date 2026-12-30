@@ -66,3 +66,8 @@ test('a space typed before a word’s last note goes after it, so that two words
   assert.match(cleanScoreBody('(c4) Quæ (h)ca(g)ri(f)tá(g)tis(g) (::)'), /Quæ\(h\) ca\(g\)/);
   assert.match(cleanScoreBody('(c4) nos(g) (,) et(h) (;) in(g) (::)'), /nos\(g\) \(,\) et\(h\) \(;\) in/);
 });
+
+test('a stop left standing after its word goes back to it', () => {
+  assert.equal(cleanScoreBody('(c4)lí(g)li(g)um(h)  , *(;) Al(h)le(f) (::)'), '(c4)lí(g)li(g)um,(h) <v>\\greheightstar</v>(;) Al(h)le(f) (::)');
+  assert.equal(cleanScoreBody('(c4)ter(hg)ra(g)  ,(,) at(g)trá(g)xit(fe~) (::)'), '(c4)ter(hg)ra,(g) (,) at(g)trá(g)xit(fe~) (::)');
+});

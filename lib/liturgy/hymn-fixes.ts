@@ -140,7 +140,8 @@ export function withAmen(gabc: string, textLa: string): string {
 /**
  * Verses of the Hours' hymns pointed one way in one volume and another in the next («Splendor patérnæ, glóriæ»,
  * «Nunc, Sancte, nobis Spíritus»), or in the tones' appendix: as the Ordinary prints them, everywhere, in the
- * text and in the score, where each syllable has its notes in brackets.
+ * text and in the score, where each syllable has its notes in brackets. One score sets a space before its stop
+ * («me(ghg)rí(fe)di(de)es ;(e)»), which got a second stop, «merídies;;» (29 December 2026).
  */
 const VERSE_POINTS = [
   'Splendor patérnæ', 'Nunc, Sancte, nobis, Spíritus,', 'Christe, qui splendor et dies,', 'tenébras détegis,', 'beátis prǽdicans.',
@@ -153,7 +154,7 @@ const VERSE_POINTS = [
   const words = verse.split(' ');
   const notes = '(?:\\([^()]*\\))*';
   const letters = (w: string) => [...w.replace(/[,;.]/, '')].map(c => (c === 'ǽ' ? "(?:ǽ|'æ)" : c)).join(notes);
-  return [new RegExp(`(?<!\\p{L})${words.map(w => `(${letters(w)})([,;.]?)(${notes})`).join('(\\s+)')}(?!\\p{L})`, 'giu'), words.map(w => /[,;.]$/.exec(w)?.[0] ?? '')];
+  return [new RegExp(`(?<!\\p{L})${words.map(w => `(${letters(w)})((?: ?[,;.])?)(${notes})`).join('(\\s+)')}(?!\\p{L})`, 'giu'), words.map(w => /[,;.]$/.exec(w)?.[0] ?? '')];
 });
 
 export function fixVersePoints(text: string): string {

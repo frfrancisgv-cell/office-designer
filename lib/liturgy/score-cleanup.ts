@@ -38,6 +38,8 @@ export function cleanScoreBody(raw: string, english = false): string {
   body = body.replace(/([\p{L},.;:!?])[ \t]+(\([a-mA-M][^()]*\))(?=\p{L})/gu, '$1$2 ');
   // A verse's full stop left beside the next sign («e(g)ius(h::) .<sp>V/</sp>()»): back to its word.
   body = body.replace(/(\([^()]*\))\s+\.(?=<sp>[VR]\/)/g, '.$1 ');
+  // So with any stop left standing after its word's last note («lí(g)li(g)um(h)  , *(;)», «ter(hg)ra(g)  ,(,) at(g)»).
+  body = body.replace(/(\p{L})(\([^()]*\))[ \t]+([,;:.])(?=[ \t]*[*(])/gu, '$1$3$2 ');
   // What stands before a responsory's verse closes with a stop («Allelúia, allelúia ℣ Die ac nocte»).
   body = body.replace(/([a-zà-ÿæœǽ])(\([^()]*\)\s*(?:\([:;]+\)\s*)?(?:<nlba>)?<sp>V\/<\/sp>)/g, '$1.$2');
   // A score with the St. Gall neumes beside its notes («Cum(g|vi)», Advent IV's
