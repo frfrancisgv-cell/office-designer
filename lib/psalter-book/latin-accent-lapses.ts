@@ -53,7 +53,7 @@ const ACCENTED = `
   fœ́dera fœ́dere fœ́deris græcórum hierosólymam honéstum iámiam ínstrui inténdunt ínterest itáne legátur légerit legísti
   leǽna mágdalæ magístra mardochǽum obláti obláto obœ́diens obœ́diunt offértis operándo paralipómenon poléntam promísi
   província provocáre prœ́lia prœ́lii prœ́lio prœ́lium quémpiam résonent sectátur sériem sigíllis splendénti subvertísset
-  suscípiet vácuæ vária abíu házael ozías ǽstuans æstuánti
+  suscípiet vácuæ vária abíu házael ozías ǽstuans æstuánti immundítiæ
   virórum víscera vítia vivénte vívere vívido vocábitur vocánte volénte voluntátem ætérna ætérne ætérno ætérnum
 `;
 
@@ -127,6 +127,7 @@ const CAPITALS = new Map(`
   óculis óculos óculus ódio ódium óleo ómega ómnia ómnibus ómnium ópera óperam ópere óperis óperit óperum ópifex
   óptima óptimam óptime óptimi óptimum óptimus órdine órdinem órdini órdinis óriens óritur órphanis óstia úbinam
   última último últimum únctio úndecim úndique únice únicus únio únitas úsquequo útere útile útinam útique útpote
+  áfrica ágatha ágatham ámputa áudient émmaus éxitus ímpleat órdines últio ǽquitas ássides édomas émicas
   ǽdibus édite ǽmulor ǽthiops
 `.trim().split(/\s+/).map((word) => word.normalize('NFC')).map((word) => [word.replace(/[áéíóúýǽ]/g, (c) => BARE[c]), word]));
 
