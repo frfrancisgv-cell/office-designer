@@ -327,10 +327,11 @@ export function resolveSourcePages(text: string, sourcePages?: { pages: Record<s
     if (page !== undefined) return String(page);
     return sourcePages?.printed.has(key) ? '?' : DROP;
   });
-  // A book without the Appendix is not to name it («Or another form of blessing, as at Mass (cf. Appendix).»): the words go
-  // with the page. The web page, which knows no pages at all, keeps them.
+  // A book without the Appendix is not to name it («Or another form of blessing, as at Mass (cf. Appendix).»),
+  // nor one without the Table of Movable Celebrations that table: the words go with the page. The web page, which knows no pages at all, keeps them.
   const placed = !sourcePages ? resolved : resolved
     .replace(/\s*\(cf\. Appendix, p\.\u00a0\u0000\)/g, '')
+    .replace(/\s*\(cf\. (?:Tabellam celebrationum mobilium|the Table of Movable Celebrations), p\.\u00a0\u0000\)/g, '')
     .replace(/, as (?:indicated )?in the Appendix \(p\.\u00a0\u0000\)/g, '')
     .replace(/, (?:ut|sicut) in Appendice, p\.\u00a0\u0000(?:, indicatur)?/g, '');
   return placed
