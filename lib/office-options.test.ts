@@ -11,7 +11,7 @@ import { notDrawnOnWeb } from './liturgy/score-cleanup';
 import { scoreLabelsInEnglish } from './liturgy/score-labels';
 import { isReadingTitle, officePage, translationUnder } from './office-page';
 import { normalizeOfficeSettings, paperOf } from './office-settings';
-import { officeSection, toBookBlocks } from './office-to-book';
+import { headCase, officeSection, toBookBlocks } from './office-to-book';
 import { antiphonHeading, antiphonPlace, antiphonYear } from './psalter-book/antiphon-label';
 import { blockLanguageMode, markedScore, sectionsBeside, translationBeside } from './psalter-book/language-display';
 import { precesParts } from './printed-text';
@@ -235,6 +235,14 @@ test('only a long hymn has its translation under its notes in two columns', () =
   assert.ok(translationUnder({ type: 'hymn', gabcScore }));
   assert.ok(!translationUnder({ type: 'responsory', gabcScore }));
   assert.ok(!translationUnder({ type: 'hymn', gabcScore: hymn.gabcScore }));
+});
+
+test('a title in capitals keeps its small words small, in Latin too, and Blessed Miguel Agustín Pro his capital', () => {
+  assert.equal(headCase('BLESSED MIGUEL AGUSTÍN PRO, PRIEST AND MARTYR'), 'Blessed Miguel Agustín Pro, Priest and Martyr');
+  assert.equal(headCase('BLESSED MIGUEL AGUSTÍN PRO'), 'Blessed Miguel Agustín Pro');
+  assert.equal(headCase('MISSA PRO DEFUNCTIS'), 'Missa pro Defunctis');
+  assert.equal(headCase('S. FABIANI, PAPÆ ET MARTYRIS'), 'S. Fabiani, Papæ et Martyris');
+  assert.equal(headCase('THURSDAY OF WEEK III'), 'Thursday of Week III');
 });
 
 test('settings that cannot be are put right', () => {

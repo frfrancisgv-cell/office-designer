@@ -309,7 +309,9 @@ export const officeSection = (title: string): BookSection => ({
 // `headCase` as in lib/latex/book-renderer.ts, which reads files and cannot come to the browser;
 // scripts/sync-from-psalter.sh compares the two.
 const ROMAN = /^(?=[IVXLC])(?:C[D]|D?C{0,3})(?:X[CL]|L?X{0,3})(?:I[XV]|V?I{0,3})$/;
-const MINOR_WORDS = new Set(['de', 'da', 'la', 'a', 'an', 'and', 'at', 'by', 'for', 'from', 'in', 'of', 'on', 'or', 'the', 'to', 'with', 'within', 'after', 'before', 'until']);
+const MINOR_WORDS = new Set(['de', 'da', 'la', 'a', 'an', 'and', 'at', 'by', 'for', 'from', 'in', 'of', 'on', 'or', 'the', 'to', 'with', 'within', 'after', 'before', 'until',
+  // «S. Fabiani, papæ et martyris», «Feria II hebdomadæ I».
+  'et', 'ac', 'ad', 'ex', 'cum', 'pro', 'per', 'iuxta', 'seu', 'vel', 'hebdomadæ']);
 /**
  * A running head in capitals is set in title case, so that the small capitals
  * show it as they show the others: «THURSDAY OF WEEK III» is «Thursday of Week III».
@@ -327,6 +329,8 @@ export function headCase(head: string): string {
       const lower = word.toLowerCase();
       if (!wasFirst && MINOR_WORDS.has(lower)) return lower;
       return lower.charAt(0).toUpperCase() + lower.slice(1);
-    }).replace(/\bDe’ (?=Pazzi)/, 'de’ ').replace('Tae-Gŏn', 'Tae-gŏn').replace('Ha-Sang', 'Ha-sang');
+    }).replace(/\bDe’ (?=Pazzi)/, 'de’ ').replace('Tae-Gŏn', 'Tae-gŏn').replace('Ha-Sang', 'Ha-sang')
+      // No Latin «pro» ends a phrase: this is Blessed Miguel Agustín Pro.
+      .replace(/ pro(?=,|$)/, ' Pro');
   }).join('');
 }
