@@ -69,6 +69,7 @@ test('a space typed before a word’s last note goes after it, so that two words
 
 test('a stop left standing after its word goes back to it', () => {
   assert.equal(cleanScoreBody('(c4)lí(g)li(g)um(h)  , *(;) Al(h)le(f) (::)'), '(c4)lí(g)li(g)um,(h) <v>\\greheightstar</v>(;) Al(h)le(f) (::)');
+  assert.match(cleanScoreBody('(c3)fo(e)ras(e). <i>T.P.</i>(::) fo(e)ras,(ef) al(g)le(e) (::)'), /ras\.\(e\) /);
   assert.equal(cleanScoreBody('(c4)ter(hg)ra(g)  ,(,) at(g)trá(g)xit(fe~) (::)'), '(c4)ter(hg)ra,(g) (,) at(g)trá(g)xit(fe~) (::)');
 });
 
