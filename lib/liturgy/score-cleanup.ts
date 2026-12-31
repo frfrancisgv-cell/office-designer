@@ -159,6 +159,9 @@ export function cleanScoreBody(raw: string, english = false): string {
   body = body.replace(/(\p{L}\([a-m][^():;,]*)[zZ]\)/gu, '$1)');
   // Nor does a bar with a «z» end it: «Allelúia.(::z-) In Lent † sæculórum» spread the ferial tone over five staves.
   body = body.replace(/\(([,;:]{1,2})z[-+]?\)/g, '($1)');
+  // Or with a «Z» while more is to be sung: «mí-se-ros.(::Z-) 3. Ille» made two paragraphs of Auróra lucis, and left «A-men.»
+  // a staff to itself. The answer to a versicle still begins its own staff («apéries. ℟. Et os meum»).
+  body = body.replace(/\(([,;:]{1,2})Z[-+]?\)(?=\s*\S)(?!\s*<sp>R\/)/g, '($1)');
   // A syllable cut from its notes by a line's end or a space lost its hyphen («adiutó ri-um», «Dó mino»).
   body = body.replace(/(\p{L})\s+\((?=[a-m])/gu, '$1(');
   // Nor is «Dómino» two words where the space follows the notes («Dó(h) mi(g)no», Benedicámus Dómino).
