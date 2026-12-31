@@ -105,6 +105,8 @@ export function cleanScoreBody(raw: string, english = false): string {
   body = body.replace(/([^\s()]+)(\([^()]*\))[ \t]+([,;:.?!])(\((?:[,;:]|::?)?\))/g, '$1$3$2 $4');
   // …or set after its notes, before a word or the star («li(h)um(h)  , *(;)», «quo(g), Chri(f)ste»).
   body = body.replace(/([^\s()<>]+)(\([^()]*\))[ \t]*([,;:])(?=[ \t]+(?:\*|<v>|\p{L}))/gu, '$1$3$2');
+  // So with a full stop typed after them («fo(e)ras(e). <i>T.P.</i>», Omne quod dat: «foras .»).
+  body = body.replace(/([^\s()<>.]+)(\([a-m][^()]*\))\.(?=\s)/g, '$1.$2');
   // A bar set against the last syllable of a word («mur.(e.)(:)») left the word open, and at a line's end
   // Gregorio printed a hyphen after its stop («redímimur.-»). Within a word it stays («(f)(,)le(g)»).
   body = body.replace(/(\([^()]*[^()\s][^()]*\))(\([,;:]+\d?'?\))(?=\s|$)/g, '$1 $2');
