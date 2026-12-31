@@ -57,7 +57,10 @@ const FIXES: [text: string, right: string, score: RegExp, scoreRight: string][] 
   ['hódie exsúltent iusti', 'hódie exsúltant iusti', /\)tent\(h>\) iu/, ')tant(h>) iu'],
   ['cæléstis, exércitus', 'cæléstis exércitus', /stis,\(g\) \(;\) ex/, 'stis(g) (;) ex'],
   ['sicut grano sinápis', 'sicut granum sinápis', /no\(hvGF\) si/, 'num(hvGF) si'],
+  ['pro ávibus suis', 'pro óvibus suis', /á\(([^()]*)\)vi\(([^()]*)\)bus/, 'ó($1)vi($2)bus'],
   // The comma before the relative, as the responsories and the psalm print the same words.
+  ['perficiéntur in te quæ dicta sunt', 'perficiéntur in te, quæ dicta sunt', /te(\([^()]*\) \(,\)) quæ/, 'te,$1 quæ'],
+  ['Spíritus Patris vestri qui lóquitur', 'Spíritus Patris vestri, qui lóquitur', /stri(\([^()]*\) \(,\)) qui/, 'stri,$1 qui'],
   ['Virgo María quæ ómnium', 'Virgo María, quæ ómnium', /rí\(gh\)a\(f\) \(,\) quæ/, 'rí(gh)a,(f) (,) quæ'],
   ['Tu es Deus qui facis', 'Tu es Deus, qui facis', /De\(h\)us\(h\)/, 'De(h)us,(h)'],
   ['nisi Pater qui misit me tráxerit', 'nisi Pater, qui misit me, tráxerit', /ter\(j\) qui\(k\) mi\(l\)sit\(jk~\) me\(k\)/, 'ter,(j) qui(k) mi(l)sit(jk~) me,(k)'],
