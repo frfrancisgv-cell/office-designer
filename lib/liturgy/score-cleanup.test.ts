@@ -76,3 +76,9 @@ test('a breath among a word’s first notes, or an elided vowel before them, doe
   assert.equal(cleanScoreBody('(c4)hó(d)di(dh)e(h) stel(`h>)la(g) ma(hg)gos(f) (::)'), '(c4)hó(d)di(dh)e(h) (`) stel(h>)la(g) ma(hg)gos(f) (::)');
   assert.equal(cleanScoreBody('(c4)Quem(ffe) d<i>i</i>()á(dc)bo(ed)lus(g) (::)'), '(c4)Quem(ffe) d<i>i</i>á(dc)bo(ed)lus(g) (::)');
 });
+
+test('a transcriber’s line break at a bar does not end the staff while more is to be sung', () => {
+  assert.equal(cleanScoreBody('(c4)mí(i)se(h)ros.(g) (::Z-) <c>3.</c>  Il(g)le,(h) (::)'), '(c4)mí(i)se(h)ros.(g) (::) <c>3.</c>  Il(g)le,(h) (::)');
+  assert.equal(cleanScoreBody('(c4)mí(i)se(h)ros.(g) (::Z)'), '(c4)mí(i)se(h)ros.(g) (::Z)');
+  assert.match(cleanScoreBody('(c4)a(f)pé(h)ri(h)es.(h) (::Z) <sp>R/</sp> Et(h) os(h) (::)'), /\(::Z\) <sp>R\//);
+});
