@@ -71,3 +71,8 @@ test('a stop left standing after its word goes back to it', () => {
   assert.equal(cleanScoreBody('(c4)lí(g)li(g)um(h)  , *(;) Al(h)le(f) (::)'), '(c4)lí(g)li(g)um,(h) <v>\\greheightstar</v>(;) Al(h)le(f) (::)');
   assert.equal(cleanScoreBody('(c4)ter(hg)ra(g)  ,(,) at(g)trá(g)xit(fe~) (::)'), '(c4)ter(hg)ra,(g) (,) at(g)trá(g)xit(fe~) (::)');
 });
+
+test('a breath among a word’s first notes, or an elided vowel before them, does not part the word', () => {
+  assert.equal(cleanScoreBody('(c4)hó(d)di(dh)e(h) stel(`h>)la(g) ma(hg)gos(f) (::)'), '(c4)hó(d)di(dh)e(h) (`) stel(h>)la(g) ma(hg)gos(f) (::)');
+  assert.equal(cleanScoreBody('(c4)Quem(ffe) d<i>i</i>()á(dc)bo(ed)lus(g) (::)'), '(c4)Quem(ffe) d<i>i</i>á(dc)bo(ed)lus(g) (::)');
+});
