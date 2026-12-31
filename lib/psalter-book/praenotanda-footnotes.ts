@@ -134,6 +134,7 @@ export function extractFootnotes(pages: RawLiturgiaPage[]): { pages: RawLiturgia
 export function tidyFootnote(note: string): string {
   return note.replace(/(\binfra), pp\. 95-96/, '$1').replace(/^((?:Cf\. )?(?:[123] )?[A-Z][a-z]{1,4} \d+),(?=\d)/, '$1, ')
     .replace(/\bIdt 20\b/, 'Iud 20') // Jude 20, «in Spíritu Sancto orántes»: Judith has sixteen chapters.
+    .replace(/(\d) - (?=\d+, )/g, '$1 — ') // «Heb 3, 7 - 4, 16»: from chapter to chapter a long dash, as in the readings.
     .replace(/(n\. 111)$/, '$1.').replace('. Pater ....', '. Pater…').replace('Pater ....', 'Pater…');
 }
 
