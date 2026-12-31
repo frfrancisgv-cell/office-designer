@@ -118,9 +118,11 @@ export function cleanScoreBody(raw: string, english = false): string {
   // an elided «pe(h)tr<i>a</i>()») printed apart from it, with no hyphen
   // («accín cti», «Ante mun di»): it joins the syllable before.
   body = body.replace(/([^\s()]+)\(([^()]*)\)([^\s()]+)\(\)/g, '$1$3($2)');
+  // …or the one after it, where it opens the word («d<i>i</i>()á(dc)bo(ed)lus»: «di á-bo-lus», a hymn of Easter Time).
+  body = body.replace(/(^|\s)(\p{L}*<i>\p{L}+<\/i>)\(\)(?=\p{L}+\([a-m])/gu, '$1$2');
   // A bar written among the notes of a word's first syllable, before them («Vír(,f)gi(hg)nis»), took the
-  // hyphen from the word («Vír ginis», 8 December): it goes before the word.
-  body = body.replace(/(^|\s)([^\s()]*\p{L}[^\s()]*)\(([,;:]+)([a-m][^()]*)\)/gu, '$1($3) $2($4)');
+  // hyphen from the word («Vír ginis», 8 December): it goes before the word. So does a breath («stel(`h>)la(g)», Epiphany).
+  body = body.replace(/(^|\s)([^\s()]*\p{L}[^\s()]*)\(([`,;:]+)([a-m][^()]*)\)/gu, '$1($3) $2($4)');
   // Strip any leading V/ or stanza number before the first syllable so GregorioTeX uses the first letter as drop-cap
   body = body.replace(
     /^(\s*\([cfCF][1-4]b?\)\s*)(?:<sp>[VR]\/<\/sp>\.?\s*|℣\.?\s*|\d+\.?\s*)/,
