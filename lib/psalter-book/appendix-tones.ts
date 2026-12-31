@@ -214,6 +214,7 @@ export function veniteStropheEnglish(latin: string): string | undefined {
  */
 export function tidyVeniteStrophe(gabc: string): string {
   let out = gabc
+    .replace(/'ae(?=\()/g, 'ǽ')
     .replace(/«\s*\(,\)\s*/g, '(,) « ')
     .replace(/«\s*(?=\p{L})/gu, '« ')
     .replace(/\s*»/g, ' »')
@@ -224,6 +225,43 @@ export function tidyVeniteStrophe(gabc: string): string {
     out = out.replace(/am\.(?=\([^)]*\)\s*(?:\([^)]*\)\s*)*$)/, 'am. »');
   }
   return out;
+}
+
+/**
+ * The strophe with the accents, points and small letters of the Ordinary's setting: the two of tone 4 write «Rex magnus»,
+ * «Quoniam» and fewer commas. Only the letters and points under the notes change; a strophe with other words is left alone.
+ */
+export function veniteWordsAs(model: string, gabc: string): string {
+  const read = (score: string) => {
+    const parts = score.match(/\([^)]*\)|<[^>]*>|\s+|[^]/gu) ?? [];
+    const words: Array<{ letters: number[]; points: number[] }> = [];
+    let open = false;
+    parts.forEach((part, i) => {
+      if (/^\s/.test(part)) open = false;
+      else if (/^\p{L}$/u.test(part)) {
+        if (!open) words.push({ letters: [], points: [] });
+        open = true;
+        words[words.length - 1].letters.push(i);
+      } else if (open && /^[,;:.]$/.test(part)) words[words.length - 1].points.push(i);
+    });
+    return { parts, words };
+  };
+  const plain = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+  const of = (score: ReturnType<typeof read>) => score.words.map(w => plain(w.letters.map(i => score.parts[i]).join('')));
+  const right = read(model.normalize('NFC'));
+  const own = read(gabc.normalize('NFC'));
+  if (of(right).join(' ') !== of(own).join(' ')) return gabc;
+  own.words.forEach((word, n) => {
+    const as = right.words[n];
+    word.letters.forEach((at, i) => {
+      const letter = right.parts[as.letters[i]];
+      // A great initial («VE-níte») keeps its capitals.
+      if (letter.toLowerCase() !== own.parts[at].toLowerCase() || (i === 0 && letter !== letter.toUpperCase())) own.parts[at] = letter;
+    });
+    word.points.forEach(at => { own.parts[at] = ''; });
+    own.parts[word.letters[word.letters.length - 1]] += as.points.map(i => right.parts[i]).join('');
+  });
+  return own.parts.join('');
 }
 
 /**
@@ -253,7 +291,9 @@ export function veniteBlocks(mode: string, anchor: boolean): NewBlock[] {
     });
     return out;
   }
-  for (const strophe of splitInvitatoryTone(tone.gabc).map(tidyVeniteStrophe)) {
+  const model = splitInvitatoryTone(invitatoryToneByMode(ORDINARY_VENITE_MODE)?.gabc ?? '').map(tidyVeniteStrophe);
+  const strophes = splitInvitatoryTone(tone.gabc).map(tidyVeniteStrophe).map((s, i) => (model[i] ? veniteWordsAs(model[i], s) : s));
+  for (const strophe of strophes) {
     const words = gabcText(strophe);
     const english = veniteStropheEnglish(words);
     out.push({
