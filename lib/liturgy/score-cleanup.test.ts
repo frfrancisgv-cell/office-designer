@@ -83,3 +83,9 @@ test('a transcriber’s line break at a bar does not end the staff while more is
   assert.equal(cleanScoreBody('(c4)mí(i)se(h)ros.(g) (::Z)'), '(c4)mí(i)se(h)ros.(g) (::Z)');
   assert.match(cleanScoreBody('(c4)a(f)pé(h)ri(h)es.(h) (::Z) <sp>R/</sp> Et(h) os(h) (::)'), /\(::Z\) <sp>R\//);
 });
+
+test('the words taken up again in Easter Time have a comma before their alleluia', () => {
+  const s = (comma: string) => `vo(h)cá(g)bi(g)tur.(g) <i>T.P.</i><v>\\ \\GreDagger</v>(::) vo(h)cá(g)bi(g)tur${comma}(gvFD) al(f)le(fg)lú(g)ia.(g) (::)`;
+  assert.match(cleanScoreBody(s('')), /tur,\(gvFD\) al\(f\)/);
+  assert.equal(cleanScoreBody(s('')), cleanScoreBody(s(',')));
+});
