@@ -279,8 +279,8 @@ export function veniteBlocks(mode: string, anchor: boolean): NewBlock[] {
   if (antiphons.length) {
     out.push({
       type: 'rubric', area: 'rubrics', hourKey: 'invitatory', enSource: 'revised-2nd-ed',
-      textLa: `Cum antiphonis: ${antiphons.join('; ')}.`,
-      textEn: `With the antiphons: ${antiphons.join('; ')}.`,
+      textLa: `${antiphons.length > 1 ? 'Cum antiphonis' : 'Cum antiphona'}: ${antiphons.join('; ')}.`,
+      textEn: `With the ${antiphons.length > 1 ? 'antiphons' : 'antiphon'}: ${antiphons.join('; ')}.`,
     });
   }
   if (!tone) {
