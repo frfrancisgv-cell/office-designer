@@ -105,6 +105,9 @@ export function cleanScoreBody(raw: string, english = false): string {
   body = body.replace(/([^\s()]+)(\([^()]*\))[ \t]+([,;:.?!])(\((?:[,;:]|::?)?\))/g, '$1$3$2 $4');
   // …or set after its notes, before a word or the star («li(h)um(h)  , *(;)», «quo(g), Chri(f)ste»).
   body = body.replace(/([^\s()<>]+)(\([^()]*\))[ \t]*([,;:])(?=[ \t]+(?:\*|<v>|\p{L}))/gu, '$1$3$2');
+  // The words an antiphon takes up again in Easter Time have a comma before their alleluia, as in the texts; three
+  // scores left it out («T.P. † vo(h)cá(g)bi(g)tur(gvFD) al(f)le(fg)lú(g)ia.», Saint Joseph, 1 January 2027).
+  body = body.replace(/(<i>T\. ?P\.<\/i>(?:<v>[^<]*<\/v>|<c>†<\/c>\(\))?\s*\(::\)[^:]*?\p{L})(\([^()]*\)\s+al\([^()]*\)le\()/gu, '$1,$2');
   // So with a full stop typed after them («fo(e)ras(e). <i>T.P.</i>», Omne quod dat: «foras .»).
   body = body.replace(/([^\s()<>.]+)(\([a-m][^()]*\))\.(?=\s)/g, '$1.$2');
   // A bar set against the last syllable of a word («mur.(e.)(:)») left the word open, and at a line's end
